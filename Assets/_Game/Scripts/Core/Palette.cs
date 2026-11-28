@@ -43,6 +43,17 @@ namespace ElGato
         public static readonly Color Cardboard = H("#B98A55");
         public static readonly Color BossBubble = H("#FBE3C4");
 
+        // Street and shops (Chapter 3)
+        public static readonly Color DuskSky = H("#6C5B8C");
+        public static readonly Color DuskSkyLow = H("#C07A7A");
+        public static readonly Color Asphalt = H("#3A3A48");
+        public static readonly Color Sidewalk = H("#6E6A7A");
+        public static readonly Color HouseA = H("#8C6E7E");
+        public static readonly Color HouseB = H("#5E7A8C");
+        public static readonly Color ShopWall = H("#3F4A63");
+        public static readonly Color Parrot = H("#4FB06A");
+        public static readonly Color Shell = H("#6B8E4E");
+
         // Character
         public static readonly Color FurPrimary = H("#9A9AB0");
         public static readonly Color FurShade = H("#7C7C94");
