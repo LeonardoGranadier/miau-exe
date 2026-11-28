@@ -565,8 +565,12 @@ namespace ElGato
             ShowEndCard(true);
         }
 
+        public const string BipKindKey = "ElGato.BipKind"; // read by Chapter 5
+
         void ShowEndCard(bool kind)
         {
+            PlayerPrefs.SetInt(BipKindKey, kind ? 1 : 0);
+            PlayerPrefs.Save();
             _fader.blocksRaycasts = true;
             var card = UIKit.Stretch(UIKit.Node("EndCard", _fader.transform));
             var a = UIKit.Label(card, "Fim do Capítulo 4", 84, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
@@ -581,9 +585,11 @@ namespace ElGato
             UIKit.Place(tip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1600, 50));
             var d = UIKit.Label(card, kind ? "Próximo: Capítulo 5 - A Fuga (com o BIP do seu lado)" : "Próximo: Capítulo 5 - Fuga das Máquinas", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
             UIKit.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(1500, 60));
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Glow, Palette.Ink, 36,
-                () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), 36);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(380, 90));
+            var next = UIKit.Button(card, "Continuar: Capítulo 5", Palette.Glow, Palette.Ink, 36, () => SceneManager.LoadScene("Chapter5"), 36);
+            UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(520, 90));
+            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 30,
+                () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), 30);
+            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(340, 74));
             UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
             Debug.Log("[Chapter4] End card shown (" + (kind ? "kind" : "evil") + ").");
         }
