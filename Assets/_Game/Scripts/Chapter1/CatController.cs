@@ -20,13 +20,25 @@ namespace ElGato
         float _facing = 1f, _walkT, _jumpY, _squash = 1f, _lastStepPhase;
         float _lidBase = 0.45f, _browAngle, _browLift, _blink;
         bool _happy;
+        SpriteRenderer _art;
+        float _frustration;
 
         const int O = 18; // base sorting order
 
-        void Awake()
+        // art == null: build the code-drawn placeholder cat. Otherwise use the drawn sprite, scaled to height.
+        public void Init(Sprite art, float height)
         {
-            Build();
-            StartCoroutine(BlinkLoop());
+            if (art == null)
+            {
+                Build();
+                StartCoroutine(BlinkLoop());
+                return;
+            }
+            _visual = new GameObject("Visual").transform;
+            _visual.SetParent(transform, false);
+            _art = SpriteFactory.Make("Art", _visual, art, Vector3.zero, O + 5);
+            float s = height / art.bounds.size.y;
+            _art.transform.localScale = new Vector3(s, s, 1f);
         }
 
         void Build()
@@ -99,6 +111,7 @@ namespace ElGato
 
         void Update()
         {
+            if (_visual == null) return;
             float x = 0f;
             if (inputEnabled)
             {
@@ -122,7 +135,44 @@ namespace ElGato
             if (IsMoving) _facing = Mathf.Sign(x);
             if (wasMoving && !IsMoving) _squash = 0.9f; // little settle on stop
 
-            Animate();
+            if (_art != null) AnimateArt();
+            else Animate();
+        }
+
+        // Paper-puppet motion for the single drawn sprite: waddle, bob, breathe, squash.
+        void AnimateArt()
+        {
+            float dt = Time.deltaTime;
+            var s = _visual.localScale;
+            s.x = Mathf.MoveTowards(s.x, _facing, dt * 9f);
+            _squash = Mathf.Lerp(_squash, 1f, 1f - Mathf.Exp(-12f * dt));
+
+            float bob, tilt, breathe = 0f;
+            if (IsMoving)
+            {
+                _walkT += dt * 10f;
+                bob = Mathf.Abs(Mathf.Sin(_walkT)) * 0.09f;
+                tilt = Mathf.Sin(_walkT) * 3.5f - _facing * 2f;
+                float phase = Mathf.Floor(_walkT / Mathf.PI);
+                if (phase != _lastStepPhase)
+                {
+                    _lastStepPhase = phase;
+                    Sfx.Play("step", 0.18f);
+                }
+            }
+            else
+            {
+                _walkT = 0f;
+                bob = 0f;
+                breathe = Mathf.Sin(Time.time * 2f * Mathf.PI * 0.5f) * 0.012f;
+                // Furious El Gato trembles a little.
+                tilt = _frustration > 0.6f && !_happy ? Mathf.Sin(Time.time * 45f) * (_frustration - 0.6f) * 2.5f : 0f;
+            }
+
+            s.y = _squash + breathe;
+            _visual.localScale = s;
+            _visual.localPosition = new Vector3(0f, bob + _jumpY, 0f);
+            _visual.localRotation = Quaternion.Euler(0f, 0f, tilt);
         }
 
         void Animate()
@@ -192,6 +242,7 @@ namespace ElGato
         public void SetFrustration(float v)
         {
             _happy = false;
+            _frustration = v;
             _lidBase = Mathf.Lerp(0.45f, 0.3f, v);
             _browAngle = Mathf.Lerp(0f, 24f, v);
             _browLift = 0f;

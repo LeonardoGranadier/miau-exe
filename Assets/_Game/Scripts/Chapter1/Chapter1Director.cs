@@ -16,10 +16,15 @@ namespace ElGato
     {
         [SerializeField] Material spriteMaterial;
         [SerializeField] bool forceTouchControls;
+        [Header("Art (leave empty to use the code-drawn placeholders)")]
+        [SerializeField] Sprite roomArt;
+        [SerializeField] Sprite catArt;
+        [SerializeField] float catHeight = 3.7f;
 
         enum State { Intro, Explore, Phone, Ending }
 
-        const float FloorY = -2.6f;
+        const float RoomH = 9.2f, CamY = 0.6f;
+        float _floorY = -2.6f, _roomW;
 
         State _state = State.Intro;
         Camera _cam;
@@ -43,7 +48,8 @@ namespace ElGato
             _isTouch = forceTouchControls || Application.isMobilePlatform || Touchscreen.current != null;
             SetupCamera();
             EnsureEventSystem();
-            BuildRoom();
+            if (roomArt != null) BuildArtRoom();
+            else BuildRoom();
             BuildCat();
             BuildHud();
             BuildPhone();
@@ -68,7 +74,11 @@ namespace ElGato
         void FitCamera()
         {
             // Keep at least ~16 units of room visible on narrow screens.
-            _cam.orthographicSize = Mathf.Max(4.6f, 8.2f / Mathf.Max(0.1f, _cam.aspect));
+            if (roomArt != null && _roomW <= 0f) return; // room not built yet
+            float aspect = Mathf.Max(0.1f, _cam.aspect);
+            _cam.orthographicSize = roomArt != null
+                ? Mathf.Min(RoomH / 2f, _roomW / 2f / aspect) // never show past the background image
+                : Mathf.Max(4.6f, 8.2f / aspect);
         }
 
         void EnsureEventSystem()
@@ -88,7 +98,7 @@ namespace ElGato
         void BuildRoom()
         {
             var room = new GameObject("Room").transform;
-            const float F = FloorY;
+            float F = _floorY;
 
             // Walls and floor
             R("Wall", room, new Vector2(0f, 2.0f), new Vector2(44f, 9.2f), Palette.Wall, 0);
@@ -205,6 +215,59 @@ namespace ElGato
                 "Nem o PC acredita mais em mim."));
         }
 
+        // ---------------- Drawn room (Room_Bedroom.png) ----------------
+
+        // Pixel position in the 1672x941 bedroom image -> world position.
+        Vector2 Img(float px, float py) =>
+            new Vector2((px / 1672f - 0.5f) * _roomW, CamY + (0.5f - py / 941f) * RoomH);
+
+        void BuildArtRoom()
+        {
+            var room = new GameObject("Room").transform;
+            var bg = SpriteFactory.Make("Background", room, roomArt, new Vector3(0f, CamY, 0f), 0);
+            float scale = RoomH / roomArt.bounds.size.y;
+            bg.transform.localScale = new Vector3(scale, scale, 1f);
+            _roomW = roomArt.bounds.size.x * scale;
+            _floorY = Img(0, 805).y;
+
+            // A little life on top of the painting: monitor and lamp glow.
+            SpriteFactory.GlowAt("MonitorGlow", room, Img(1220, 450), 5f, Palette.WithAlpha(Palette.Glow, 0.1f), 1);
+            SpriteFactory.GlowAt("LampGlow", room, Img(855, 85), 4f, Palette.WithAlpha(Palette.Warn, 0.07f), 1);
+
+            // THE phone, on the nightstand
+            var phonePos = Img(148, 548);
+            S("Phone", room, 0.24f, 0.4f, 0.05f, Palette.Ink, phonePos, 13, 14f);
+            S("PhoneScreen", room, 0.16f, 0.28f, 0.03f, Palette.Glow, phonePos, 14, 14f, Palette.Glow, 0f);
+
+            Add("Phone", phonePos, "Pegar o celular", 0.5f, 0.7f, 1.4f, 1, OpenPhone);
+            Add("Window", Img(230, 330), "Olhar a janela", 0.5f, 1.9f, 3f, 1, Lines(
+                "A cidade toda trabalhando... menos eu.",
+                "Até aquele pombo tem mais carteira assinada que eu."));
+            Add("Bed", Img(420, 610), "Deitar na cama", 0.8f, 1.1f, 3f, 1, Lines(
+                "Dormir agora? Não. Preciso de um emprego.",
+                "Tá, talvez só 5 minutinhos... NÃO! Foco!"));
+            Add("Posters", Img(560, 300), "Ver os pôsteres", 0.7f, 1.6f, 3.4f, 1, Lines(
+                "Meus jogos favoritos. Um dia o MEU vai estar aqui.",
+                "\"Faça o que você ama\", eles disseram. Ninguém falou que ia pagar."));
+            Add("Miojo", Img(810, 545), "Ver o miojo", 0.7f, 0.9f, 2.4f, 1, Lines(
+                "Miojo. Terceiro do dia.",
+                "Miojo de novo. É o que dá pra pagar.",
+                "Eu SOU o miojo agora."));
+            Add("Chair", Img(1030, 620), "Sentar na cadeira", 0.7f, 1.4f, 3f, 1, Lines(
+                "Cadeira gamer. Mais fita do que cadeira.",
+                "Ela range quando eu choro. Ou seja, sempre."));
+            Add("PC", Img(1220, 450), "Mexer no PC", 0.8f, 1.1f, 3.4f, 1, Lines(
+                "Meu jogo dos sonhos... um dia eu termino.",
+                "Pasta 'jogo_final_v2_AGORA_VAI'. Faz 3 anos.",
+                "Nem o PC acredita mais em mim."));
+            Add("Trash", Img(1490, 720), "Olhar a lixeira", 0.6f, 0.9f, 2f, 1, Lines(
+                "Currículos impressos. A lixeira é minha maior fã.",
+                "Até a lixeira tá cheia. Eu não."));
+            Add("Door", Img(1590, 480), "Sair do quarto", 0.6f, 1.9f, 3f, 1, Lines(
+                "Sair? Lá fora tem gente. Não, obrigado.",
+                "Primeiro o emprego. Depois a vida social. Talvez."));
+        }
+
         void Cup(Transform room, Vector2 pos)
         {
             S("Cup", room, 0.38f, 0.42f, 0.06f, Palette.Paper, pos, 15);
@@ -250,8 +313,14 @@ namespace ElGato
         void BuildCat()
         {
             var go = new GameObject("ElGato");
-            go.transform.position = new Vector3(-2.2f, FloorY, 0f);
+            go.transform.position = new Vector3(roomArt != null ? -2.0f : -2.2f, _floorY, 0f);
             _cat = go.AddComponent<CatController>();
+            _cat.Init(catArt, catHeight);
+            if (roomArt != null)
+            {
+                _cat.minX = -_roomW / 2f + 0.9f;
+                _cat.maxX = _roomW / 2f - 0.8f;
+            }
         }
 
         void BuildHud()
@@ -277,7 +346,7 @@ namespace ElGato
 
             // Controls hint
             var hintBg = UIKit.Panel(_hudRect, "Hint", Palette.WithAlpha(Palette.Ink, 0.75f), 26);
-            _hint = UIKit.Place(hintBg.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 36), new Vector2(980, 64));
+            _hint = UIKit.Place(hintBg.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -110), new Vector2(980, 64));
             _hintText = UIKit.Label(_hint, "", 28, Palette.Paper);
             UIKit.Stretch(_hintText.rectTransform, 16, 16, 4, 4);
             _hint.gameObject.SetActive(false);
@@ -467,7 +536,7 @@ namespace ElGato
             _bubbleGroup.alpha = Mathf.MoveTowards(_bubbleGroup.alpha, show ? 1f : 0f, Time.deltaTime * 6f);
             if (_bubbleGroup.alpha > 0f)
             {
-                var pos = WorldToHud(_cat.transform.position + new Vector3(0.1f, 2.85f, 0f));
+                var pos = WorldToHud(_cat.transform.position + new Vector3(0.1f, catArt != null ? catHeight + 0.25f : 2.85f, 0f));
                 float half = _hudRect.rect.width / 2f - _bubble.sizeDelta.x / 2f - 20f;
                 pos.x = Mathf.Clamp(pos.x, -half, half);
                 _bubble.anchoredPosition = pos;

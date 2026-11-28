@@ -213,6 +213,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   spriteMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
   forceTouchControls: 0
+  roomArt: {fileID: 21300000, guid: c7b6780644991d98fa67a75828e1cf89, type: 3}
+  catArt: {fileID: 21300000, guid: b564b20096904f948891f6471ebe4ca3, type: 3}
+  catHeight: 3.7
 --- !u!4 &358740024
 Transform:
   m_ObjectHideFlags: 0
