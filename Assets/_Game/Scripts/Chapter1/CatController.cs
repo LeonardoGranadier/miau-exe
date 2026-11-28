@@ -23,6 +23,14 @@ namespace ElGato
         SpriteRenderer _art;
         float _frustration;
 
+        public enum Pose { Idle, Phone, Angry, Happy, Typing }
+        Sprite _idleSprite;
+        Sprite[] _walkFrames;
+        readonly System.Collections.Generic.Dictionary<Pose, Sprite> _poses = new System.Collections.Generic.Dictionary<Pose, Sprite>();
+        Pose _pose = Pose.Idle;
+        float _poseUntil, _artHeight, _walkFrameTime;
+        int _walkFrame;
+
         const int O = 18; // base sorting order
 
         // art == null: build the code-drawn placeholder cat. Otherwise use the drawn sprite, scaled to height.
@@ -36,9 +44,65 @@ namespace ElGato
             }
             _visual = new GameObject("Visual").transform;
             _visual.SetParent(transform, false);
+            _idleSprite = art;
+            _artHeight = height;
             _art = SpriteFactory.Make("Art", _visual, art, Vector3.zero, O + 5);
-            float s = height / art.bounds.size.y;
+            ShowSprite(art, false);
+        }
+
+        // Optional drawn poses and walk cycle (any can be null).
+        public void SetPoseArt(Sprite[] walk, Sprite phone, Sprite angry, Sprite happy, Sprite typing)
+        {
+            if (walk != null && walk.Length > 0 && System.Array.TrueForAll(walk, f => f != null)) _walkFrames = walk;
+            if (phone != null) _poses[Pose.Phone] = phone;
+            if (angry != null) _poses[Pose.Angry] = angry;
+            if (happy != null) _poses[Pose.Happy] = happy;
+            if (typing != null) _poses[Pose.Typing] = typing;
+        }
+
+        // Hold a pose for some seconds (0 = until changed). Walking interrupts timed poses.
+        public void SetPose(Pose pose, float seconds = 0f)
+        {
+            _pose = pose;
+            _poseUntil = seconds > 0f ? Time.time + seconds : float.MaxValue;
+        }
+
+        public void ClearPose() => _pose = Pose.Idle;
+
+        public void FaceRight(bool right = true)
+        {
+            _facing = right ? 1f : -1f;
+            if (_visual != null) _visual.localScale = new Vector3(_facing, 1f, 1f);
+        }
+
+        // Full-canvas poses share the idle scale; walk frames are cropped, so they scale to the cat height.
+        void ShowSprite(Sprite sprite, bool cropped)
+        {
+            if (_art.sprite == sprite) return;
+            _art.sprite = sprite;
+            float s = cropped ? _artHeight / sprite.bounds.size.y * 0.985f : _artHeight / _idleSprite.bounds.size.y;
             _art.transform.localScale = new Vector3(s, s, 1f);
+        }
+
+        void UpdateArtSprite()
+        {
+            if (_pose != Pose.Idle && (Time.time > _poseUntil || (IsMoving && _poseUntil != float.MaxValue))) _pose = Pose.Idle;
+
+            if (IsMoving && _walkFrames != null && _pose == Pose.Idle)
+            {
+                _walkFrameTime += Time.deltaTime;
+                if (_walkFrameTime >= 0.1f)
+                {
+                    _walkFrameTime -= 0.1f;
+                    _walkFrame = (_walkFrame + 1) % _walkFrames.Length;
+                    if (_walkFrame % 3 == 0) Sfx.Play("step", 0.18f);
+                }
+                ShowSprite(_walkFrames[_walkFrame], true);
+                return;
+            }
+            _walkFrameTime = 0f;
+            if (_pose != Pose.Idle && _poses.TryGetValue(_pose, out var poseSprite)) ShowSprite(poseSprite, false);
+            else ShowSprite(_idleSprite, false);
         }
 
         void Build()
@@ -142,6 +206,8 @@ namespace ElGato
         // Paper-puppet motion for the single drawn sprite: waddle, bob, breathe, squash.
         void AnimateArt()
         {
+            UpdateArtSprite();
+            bool framed = _walkFrames != null && _pose == Pose.Idle;
             float dt = Time.deltaTime;
             var s = _visual.localScale;
             s.x = Mathf.MoveTowards(s.x, _facing, dt * 9f);
@@ -151,10 +217,10 @@ namespace ElGato
             if (IsMoving)
             {
                 _walkT += dt * 10f;
-                bob = Mathf.Abs(Mathf.Sin(_walkT)) * 0.09f;
-                tilt = Mathf.Sin(_walkT) * 3.5f - _facing * 2f;
+                bob = framed ? 0f : Mathf.Abs(Mathf.Sin(_walkT)) * 0.09f;
+                tilt = framed ? 0f : Mathf.Sin(_walkT) * 3.5f - _facing * 2f;
                 float phase = Mathf.Floor(_walkT / Mathf.PI);
-                if (phase != _lastStepPhase)
+                if (!framed && phase != _lastStepPhase)
                 {
                     _lastStepPhase = phase;
                     Sfx.Play("step", 0.18f);
@@ -166,7 +232,7 @@ namespace ElGato
                 bob = 0f;
                 breathe = Mathf.Sin(Time.time * 2f * Mathf.PI * 0.5f) * 0.012f;
                 // Furious El Gato trembles a little.
-                tilt = _frustration > 0.6f && !_happy ? Mathf.Sin(Time.time * 45f) * (_frustration - 0.6f) * 2.5f : 0f;
+                tilt = (_frustration > 0.6f || _pose == Pose.Angry) && !_happy ? Mathf.Sin(Time.time * 45f) * Mathf.Max(0.25f, _frustration - 0.6f) * 2.5f : 0f;
             }
 
             s.y = _squash + breathe;
@@ -251,6 +317,7 @@ namespace ElGato
         public void SetHappy()
         {
             _happy = true;
+            SetPose(Pose.Happy);
             _lidBase = 0f;
             _browAngle = -10f;
             _browLift = 0.06f;

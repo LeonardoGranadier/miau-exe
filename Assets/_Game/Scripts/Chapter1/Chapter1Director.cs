@@ -20,6 +20,8 @@ namespace ElGato
         [SerializeField] Sprite roomArt;
         [SerializeField] Sprite catArt;
         [SerializeField] float catHeight = 3.7f;
+        [SerializeField] Sprite[] catWalk;
+        [SerializeField] Sprite catPhone, catAngry, catHappy, catTyping;
 
         enum State { Intro, Explore, Phone, Ending }
 
@@ -256,10 +258,13 @@ namespace ElGato
             Add("Chair", Img(1030, 620), "Sentar na cadeira", 0.7f, 1.4f, 3f, 1, Lines(
                 "Cadeira gamer. Mais fita do que cadeira.",
                 "Ela range quando eu choro. Ou seja, sempre."));
-            Add("PC", Img(1220, 450), "Mexer no PC", 0.8f, 1.1f, 3.4f, 1, Lines(
+            var pcLines = Lines(
                 "Meu jogo dos sonhos... um dia eu termino.",
                 "Pasta 'jogo_final_v2_AGORA_VAI'. Faz 3 anos.",
-                "Nem o PC acredita mais em mim."));
+                "Nem o PC acredita mais em mim.");
+            int pcIndex = 0;
+            Add("PC", Img(1220, 450), "Mexer no PC", 0.8f, 1.1f, 3.4f, 1,
+                () => UsePc(pcLines[Mathf.Min(pcIndex++, pcLines.Length - 1)]));
             Add("Trash", Img(1490, 720), "Olhar a lixeira", 0.6f, 0.9f, 2f, 1, Lines(
                 "Currículos impressos. A lixeira é minha maior fã.",
                 "Até a lixeira tá cheia. Eu não."));
@@ -316,6 +321,7 @@ namespace ElGato
             go.transform.position = new Vector3(roomArt != null ? -2.0f : -2.2f, _floorY, 0f);
             _cat = go.AddComponent<CatController>();
             _cat.Init(catArt, catHeight);
+            _cat.SetPoseArt(catWalk, catPhone, catAngry, catHappy, catTyping);
             if (roomArt != null)
             {
                 _cat.minX = -_roomW / 2f + 0.9f;
@@ -394,6 +400,7 @@ namespace ElGato
             var canvas = UIKit.CreateCanvas("PhoneCanvas", 20);
             _phone = PhoneApp.Create(canvas.transform);
             _phone.rejectionsToApproval = 6;
+            _phone.SetPortraits(catPhone, catAngry, catHappy);
             _phone.Rejected += OnRejected;
             _phone.Approved += OnApproved;
             _phone.Closed += OnPhoneClosed;
@@ -448,7 +455,40 @@ namespace ElGato
             _touchRoot.gameObject.SetActive(false);
             _prompt.gameObject.SetActive(false);
             _bubbleUntil = 0f;
-            _phone.Open();
+            _cat.SetPose(CatController.Pose.Phone);
+            Tween.Delay(catPhone != null ? 0.7f : 0f, () => _phone.Open());
+        }
+
+        // Sit at the desk and type for a while.
+        void UsePc(string line)
+        {
+            if (catTyping == null)
+            {
+                Say(line, 3f);
+                return;
+            }
+            StartCoroutine(TypingRoutine(line));
+        }
+
+        IEnumerator TypingRoutine(string line)
+        {
+            _state = State.Ending; // blocks interaction while seated
+            _cat.inputEnabled = false;
+            _prompt.gameObject.SetActive(false);
+            var back = _cat.transform.position;
+            _cat.transform.position = new Vector3(Img(1000, 0).x, _floorY, 0f);
+            _cat.FaceRight();
+            _cat.SetPose(CatController.Pose.Typing);
+            Say(line, 3.2f);
+            for (int i = 0; i < 12; i++)
+            {
+                Sfx.Play("tap", 0.25f);
+                yield return Wait(0.27f);
+            }
+            _cat.ClearPose();
+            _cat.transform.position = new Vector3(Img(1080, 0).x, back.y, 0f);
+            _cat.inputEnabled = true;
+            _state = State.Explore;
         }
 
         void OnRejected(int count)
@@ -472,7 +512,17 @@ namespace ElGato
             _state = State.Explore;
             _cat.inputEnabled = true;
             _touchRoot.gameObject.SetActive(_isTouch);
-            Say(_phone.Sent == 0 ? "Depois eu olho..." : "Preciso de uma pausa. Mas eu volto.", 2.6f);
+            if (_phone.Sent >= 4)
+            {
+                _cat.SetPose(CatController.Pose.Angry, 2.6f);
+                Say("AAAAH! Por que NINGUÉM me contrata?!", 2.6f);
+                Sfx.Play("buzz", 0.3f);
+            }
+            else
+            {
+                _cat.SetPose(CatController.Pose.Phone, 1.8f);
+                Say(_phone.Sent == 0 ? "Depois eu olho..." : "Preciso de uma pausa. Mas eu volto.", 2.6f);
+            }
         }
 
         IEnumerator EndingRoutine()
@@ -539,6 +589,9 @@ namespace ElGato
                 var pos = WorldToHud(_cat.transform.position + new Vector3(0.1f, catArt != null ? catHeight + 0.25f : 2.85f, 0f));
                 float half = _hudRect.rect.width / 2f - _bubble.sizeDelta.x / 2f - 20f;
                 pos.x = Mathf.Clamp(pos.x, -half, half);
+                // Never sit on top of the interaction prompt: stack above it.
+                if (_prompt.gameObject.activeSelf && Mathf.Abs(_prompt.anchoredPosition.x - pos.x) < (_bubble.sizeDelta.x + _prompt.sizeDelta.x) / 2f)
+                    pos.y = Mathf.Max(pos.y, _prompt.anchoredPosition.y + _prompt.sizeDelta.y + 26f);
                 _bubble.anchoredPosition = pos;
                 _visibleChars += Time.deltaTime * 50f;
                 _bubbleText.maxVisibleCharacters = (int)_visibleChars;

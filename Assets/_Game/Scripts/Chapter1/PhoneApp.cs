@@ -39,6 +39,8 @@ namespace ElGato
         int _nextJob, _rejections;
         bool _busy, _finalShown, _done;
         Coroutine _toastTween;
+        Image _portrait;
+        Sprite _portraitSad, _portraitAngry, _portraitHappy;
 
         public static PhoneApp Create(Transform canvas)
         {
@@ -103,6 +105,14 @@ namespace ElGato
             _reactionGroup.alpha = 0f;
             _reactionText = UIKit.Label(_reaction, "", 32, Palette.Ink, TextAlignmentOptions.Left);
             UIKit.Stretch(_reactionText.rectTransform, 28, 28, 18, 18);
+
+            // El Gato's face while he reads the answers (drawn poses, optional)
+            var portraitRt = UIKit.Node("Portrait", root);
+            UIKit.Place(portraitRt, new Vector2(0.5f, 0.5f), new Vector2(430, -490), new Vector2(400, 540), new Vector2(0.5f, 0f));
+            _portrait = portraitRt.gameObject.AddComponent<Image>();
+            _portrait.preserveAspect = true;
+            _portrait.raycastTarget = false;
+            _portrait.enabled = false;
         }
 
         JobCard CreateCard(int slot)
@@ -230,8 +240,26 @@ namespace ElGato
 
         void SetToastY(float y) => _toast.anchoredPosition = new Vector2(_toast.anchoredPosition.x, y);
 
+        public void SetPortraits(Sprite sad, Sprite angry, Sprite happy)
+        {
+            _portraitSad = sad;
+            _portraitAngry = angry;
+            _portraitHappy = happy;
+        }
+
+        void UpdatePortrait()
+        {
+            var sprite = _done ? _portraitHappy : _rejections >= 3 ? _portraitAngry : _portraitSad;
+            if (sprite == null) sprite = _portraitSad;
+            _portrait.enabled = sprite != null;
+            if (sprite == null || _portrait.sprite == sprite) return;
+            _portrait.sprite = sprite;
+            UIKit.Pop(_portrait.rectTransform, 0.08f, 0.3f);
+        }
+
         public void ShowReaction(string text)
         {
+            UpdatePortrait();
             _reactionText.text = "<b>El Gato:</b> " + text;
             _reactionGroup.alpha = 1f;
             UIKit.Pop(_reaction, 0.12f, 0.3f);

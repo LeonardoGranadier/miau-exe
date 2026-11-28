@@ -216,6 +216,17 @@ MonoBehaviour:
   roomArt: {fileID: 21300000, guid: c7b6780644991d98fa67a75828e1cf89, type: 3}
   catArt: {fileID: 21300000, guid: b564b20096904f948891f6471ebe4ca3, type: 3}
   catHeight: 3.7
+  catWalk:
+  - {fileID: 21300000, guid: a3e28478ac8b6342eb54767f13e75434, type: 3}
+  - {fileID: 21300000, guid: d91bab58809bbd418904859d4f91481b, type: 3}
+  - {fileID: 21300000, guid: 00062e1edc69838229b4b73307fb1a2a, type: 3}
+  - {fileID: 21300000, guid: 44921b0516353dcb2bebb155e91deeaf, type: 3}
+  - {fileID: 21300000, guid: e8c3cc32dcb22a505ade2cd822fbc210, type: 3}
+  - {fileID: 21300000, guid: 5cbd643432c6ea756b80f9dc80b6e29a, type: 3}
+  catPhone: {fileID: 21300000, guid: 109e46c11128289169ddeedebd91f0fa, type: 3}
+  catAngry: {fileID: 21300000, guid: 5ad25ff40b0590ae98ae085d81ee92a9, type: 3}
+  catHappy: {fileID: 21300000, guid: df0675c77133b7cd3bc5f7e0a0a23fbd, type: 3}
+  catTyping: {fileID: 21300000, guid: ad1c814924b478999833a1200533c05d, type: 3}
 --- !u!4 &358740024
 Transform:
   m_ObjectHideFlags: 0
