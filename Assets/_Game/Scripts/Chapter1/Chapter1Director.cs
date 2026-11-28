@@ -1,0 +1,606 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace ElGato
+{
+    // Chapter 1 - "Procura-se Vaga": El Gato's bedroom, the job app and the first (fake) victory.
+    public class Chapter1Director : MonoBehaviour
+    {
+        [SerializeField] Material spriteMaterial;
+        [SerializeField] bool forceTouchControls;
+
+        enum State { Intro, Explore, Phone, Ending }
+
+        const float FloorY = -2.6f;
+
+        State _state = State.Intro;
+        Camera _cam;
+        CatController _cat;
+        PhoneApp _phone;
+        Canvas _hud, _overlay;
+        RectTransform _hudRect, _bubble, _prompt, _hint, _touchRoot;
+        TextMeshProUGUI _bubbleText, _promptText, _hintText;
+        Image _frustrationFill;
+        CanvasGroup _bubbleGroup, _fader;
+        Button _interactButton;
+        readonly List<Interactable> _interactables = new List<Interactable>();
+        Interactable _focused;
+        float _bubbleUntil, _visibleChars, _frustration;
+        bool _isTouch, _hintDismissed, _approved;
+        Coroutine _frustrationTween;
+
+        void Awake()
+        {
+            SpriteFactory.SpriteMaterial = spriteMaterial;
+            _isTouch = forceTouchControls || Application.isMobilePlatform || Touchscreen.current != null;
+            SetupCamera();
+            EnsureEventSystem();
+            BuildRoom();
+            BuildCat();
+            BuildHud();
+            BuildPhone();
+            BuildOverlay();
+        }
+
+        void Start() => StartCoroutine(IntroRoutine());
+
+        // ---------------- Setup ----------------
+
+        void SetupCamera()
+        {
+            _cam = Camera.main;
+            if (_cam == null) _cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
+            _cam.orthographic = true;
+            _cam.transform.position = new Vector3(0f, 0.6f, -10f);
+            _cam.clearFlags = CameraClearFlags.SolidColor;
+            _cam.backgroundColor = Palette.Sky;
+            FitCamera();
+        }
+
+        void FitCamera()
+        {
+            // Keep at least ~16 units of room visible on narrow screens.
+            _cam.orthographicSize = Mathf.Max(4.6f, 8.2f / Mathf.Max(0.1f, _cam.aspect));
+        }
+
+        void EnsureEventSystem()
+        {
+            if (FindAnyObjectByType<EventSystem>() != null) return;
+            var es = new GameObject("EventSystem", typeof(EventSystem));
+            es.AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
+        }
+
+        static SpriteRenderer S(string name, Transform p, float w, float h, float r, Color fill, Vector2 pos, int order,
+            float rot = 0f, Color? outline = null, float ow = 0.05f)
+            => SpriteFactory.ShapeAt(name, p, w, h, r, fill, pos, order, rot, outline, ow);
+
+        static SpriteRenderer R(string name, Transform p, Vector2 pos, Vector2 size, Color c, int order)
+            => SpriteFactory.Rect(name, p, pos, size, c, order);
+
+        void BuildRoom()
+        {
+            var room = new GameObject("Room").transform;
+            const float F = FloorY;
+
+            // Walls and floor
+            R("Wall", room, new Vector2(0f, 2.0f), new Vector2(44f, 9.2f), Palette.Wall, 0);
+            for (float x = -22f; x <= 22f; x += 1.3f)
+                R("Stripe", room, new Vector2(x, 2.0f), new Vector2(0.38f, 9.2f), Palette.WallStripe, 1);
+            R("Floor", room, new Vector2(0f, F - 2f), new Vector2(44f, 4f), Palette.Floor, 2);
+            for (int i = 0; i < 3; i++)
+                R("Plank", room, new Vector2(0f, F - 0.4f - i * 0.45f), new Vector2(44f, 0.04f), Palette.FloorLine, 3);
+            R("Baseboard", room, new Vector2(0f, F + 0.1f), new Vector2(44f, 0.24f), Palette.WallTrim, 4);
+            S("Rug", room, 4.4f, 0.32f, 0.16f, Palette.Rug, new Vector2(0.3f, F - 0.3f), 4);
+
+            // Window with the sleeping city
+            float wx = -1.6f, wy = 1.5f;
+            SpriteFactory.GlowAt("MoonGlow", room, new Vector2(wx, wy), 4.6f, Palette.WithAlpha(Palette.Moon, 0.14f), 3);
+            S("WindowFrame", room, 2.7f, 2.3f, 0.14f, Palette.Props, new Vector2(wx, wy), 5);
+            S("Glass", room, 2.36f, 1.96f, 0.06f, Palette.Sky, new Vector2(wx, wy), 6, 0f, Palette.Ink, 0.03f);
+            S("Moon", room, 0.46f, 0.46f, 0.23f, Palette.Moon, new Vector2(wx - 0.6f, wy + 0.5f), 7, 0f, Palette.Moon, 0f);
+            float gb = wy - 0.98f;
+            float[] bx = { -0.85f, -0.32f, 0.22f, 0.72f }, bw = { 0.5f, 0.55f, 0.5f, 0.55f }, bh = { 0.8f, 1.25f, 0.65f, 1.05f };
+            for (int i = 0; i < bx.Length; i++)
+            {
+                R("Building", room, new Vector2(wx + bx[i], gb + bh[i] / 2f), new Vector2(bw[i], bh[i]), Palette.City, 7);
+                for (int j = 0; j < 3; j++)
+                    if ((i + j) % 2 == 0)
+                        R("LitWindow", room, new Vector2(wx + bx[i] - 0.1f + (j % 2) * 0.2f, gb + bh[i] - 0.2f - j * 0.2f),
+                            new Vector2(0.1f, 0.12f), Palette.Warn, 8);
+            }
+            R("BarV", room, new Vector2(wx, wy), new Vector2(0.1f, 1.96f), Palette.Props, 9);
+            R("BarH", room, new Vector2(wx, wy), new Vector2(2.36f, 0.1f), Palette.Props, 9);
+            S("Sill", room, 3.0f, 0.22f, 0.08f, Palette.PropsLight, new Vector2(wx, wy - 1.2f), 10);
+
+            // Poster of the dream game
+            float px = 1.0f, py = 2.1f;
+            S("Poster", room, 1.3f, 1.8f, 0.06f, Palette.Warn, new Vector2(px, py), 5);
+            S("PosterHero", room, 0.7f, 0.66f, 0.3f, Palette.Hoodie, new Vector2(px, py + 0.25f), 6);
+            S("PosterEarL", room, 0.2f, 0.3f, 0.06f, Palette.Hoodie, new Vector2(px - 0.22f, py + 0.6f), 5, 15f);
+            S("PosterEarR", room, 0.2f, 0.3f, 0.06f, Palette.Hoodie, new Vector2(px + 0.22f, py + 0.6f), 5, -15f);
+            R("PosterLine", room, new Vector2(px, py - 0.4f), new Vector2(0.9f, 0.09f), Palette.Ink, 6);
+            R("PosterLine", room, new Vector2(px, py - 0.6f), new Vector2(0.6f, 0.07f), Palette.Ink, 6);
+
+            // Bed
+            float bedX = -6.4f;
+            S("Headboard", room, 0.36f, 1.9f, 0.14f, Palette.Props, new Vector2(bedX - 1.75f, F + 0.95f), 10);
+            S("BedFrame", room, 3.5f, 0.55f, 0.12f, Palette.Props, new Vector2(bedX, F + 0.45f), 11);
+            S("Mattress", room, 3.3f, 0.42f, 0.16f, Palette.Paper, new Vector2(bedX, F + 0.88f), 12);
+            S("Pillow", room, 0.95f, 0.45f, 0.2f, Palette.Paper, new Vector2(bedX - 1.15f, F + 1.2f), 13, 8f);
+            S("Blanket", room, 2.3f, 0.5f, 0.22f, Palette.PropsLight, new Vector2(bedX + 0.4f, F + 1.05f), 14, -3f);
+            S("Sock", room, 0.32f, 0.16f, 0.08f, Palette.Hoodie, new Vector2(bedX + 2.0f, F + 0.08f), 15, 10f);
+
+            // Nightstand, lamp and THE phone
+            float nx = -3.9f, top = F + 1.05f;
+            S("Nightstand", room, 1.0f, 1.05f, 0.1f, Palette.Props, new Vector2(nx, F + 0.52f), 11);
+            R("Drawer", room, new Vector2(nx, F + 0.55f), new Vector2(0.75f, 0.04f), Palette.Ink, 12);
+            S("Knob", room, 0.1f, 0.1f, 0.05f, Palette.Warn, new Vector2(nx, F + 0.38f), 12);
+            SpriteFactory.GlowAt("LampGlow", room, new Vector2(nx - 0.25f, top + 0.9f), 3.4f, Palette.WithAlpha(Palette.Warn, 0.2f), 3);
+            S("LampBase", room, 0.14f, 0.55f, 0.07f, Palette.Ink, new Vector2(nx - 0.25f, top + 0.27f), 12);
+            S("LampShade", room, 0.62f, 0.42f, 0.1f, Palette.Warn, new Vector2(nx - 0.25f, top + 0.68f), 13);
+            var phonePos = new Vector2(nx + 0.25f, top + 0.21f);
+            S("Phone", room, 0.26f, 0.42f, 0.06f, Palette.Ink, phonePos, 13, 15f);
+            S("PhoneScreen", room, 0.18f, 0.3f, 0.04f, Palette.Glow, phonePos, 14, 15f, Palette.Glow, 0f);
+
+            // Miojo and energy drinks on the floor
+            float mx = 2.4f;
+            Cup(room, new Vector2(mx - 0.25f, F + 0.21f));
+            Cup(room, new Vector2(mx + 0.2f, F + 0.21f));
+            Cup(room, new Vector2(mx - 0.02f, F + 0.63f));
+            S("CupDown", room, 0.38f, 0.42f, 0.06f, Palette.Paper, new Vector2(mx + 0.72f, F + 0.17f), 15, 86f);
+            S("Can", room, 0.17f, 0.34f, 0.06f, Palette.Glow, new Vector2(mx + 1.15f, F + 0.17f), 15);
+            S("Can", room, 0.17f, 0.34f, 0.06f, Palette.Danger, new Vector2(mx + 1.45f, F + 0.09f), 15, 90f);
+
+            // Desk with the dream-game PC
+            float dx = 5.2f, deskTop = F + 1.25f;
+            SpriteFactory.GlowAt("MonitorGlow", room, new Vector2(dx, deskTop + 0.9f), 5.4f, Palette.WithAlpha(Palette.Glow, 0.22f), 3);
+            S("Shelf", room, 2.8f, 0.14f, 0.06f, Palette.PropsLight, new Vector2(dx, 1.6f), 5);
+            float[] bookH = { 0.55f, 0.45f, 0.6f, 0.4f };
+            Color[] bookC = { Palette.Hoodie, Palette.Glow, Palette.Warn, Palette.Props };
+            for (int i = 0; i < bookH.Length; i++)
+                S("Book", room, 0.16f, bookH[i], 0.04f, bookC[i], new Vector2(dx - 1.1f + i * 0.2f, 1.67f + bookH[i] / 2f), 6, 0f, null, 0.03f);
+            S("Gamepad", room, 0.52f, 0.26f, 0.13f, Palette.Ink, new Vector2(dx + 0.3f, 1.8f), 6);
+            S("Trophy", room, 0.22f, 0.32f, 0.08f, Palette.Warn, new Vector2(dx + 0.95f, 1.83f), 6);
+
+            S("DeskLegL", room, 0.16f, 1.25f, 0.06f, Palette.Props, new Vector2(dx - 1.5f, F + 0.62f), 10);
+            S("Drawers", room, 0.9f, 1.05f, 0.08f, Palette.Props, new Vector2(dx + 1.05f, F + 0.53f), 10);
+            S("DeskTop", room, 3.5f, 0.2f, 0.06f, Palette.PropsLight, new Vector2(dx, deskTop), 11);
+            Monitor(room, dx - 0.75f, deskTop, 1.4f, 0.92f);
+            Monitor(room, dx + 0.78f, deskTop, 1.2f, 0.84f);
+            S("Keyboard", room, 1.1f, 0.1f, 0.04f, Palette.Ink, new Vector2(dx - 0.6f, deskTop + 0.15f), 15);
+            S("Mug", room, 0.24f, 0.28f, 0.06f, Palette.Hoodie, new Vector2(dx + 1.5f, deskTop + 0.24f), 15);
+
+            // Old gamer chair, pushed aside
+            S("ChairBack", room, 0.95f, 1.5f, 0.3f, Palette.Chair, new Vector2(dx + 2.25f, F + 1.35f), 12, 6f);
+            S("ChairSeat", room, 1.1f, 0.24f, 0.1f, Palette.Chair, new Vector2(dx + 1.95f, F + 0.75f), 13);
+            S("ChairPole", room, 0.12f, 0.6f, 0.05f, Palette.Ink, new Vector2(dx + 1.95f, F + 0.38f), 12);
+            S("ChairBase", room, 0.9f, 0.1f, 0.05f, Palette.Ink, new Vector2(dx + 1.95f, F + 0.07f), 12);
+
+            // Things El Gato can use
+            Add("Bed", new Vector2(bedX, F + 1.0f), "Deitar na cama", 1.3f, 1.0f, 3f, 9, Lines(
+                "Dormir agora? Não. Preciso de um emprego.",
+                "Tá, talvez só 5 minutinhos... NÃO! Foco!"));
+            Add("Phone", phonePos, "Pegar o celular", 0.95f, 0.75f, 1.3f, 9, OpenPhone);
+            Add("Window", new Vector2(wx, wy), "Olhar a janela", 1.0f, 1.45f, 3f, 4, Lines(
+                "A cidade toda trabalhando... menos eu.",
+                "Até aquele pombo tem mais carteira assinada que eu."));
+            Add("Poster", new Vector2(px, py), "Ver o pôster", 0.8f, 1.2f, 2.2f, 4, Lines(
+                "\"Faça o que você ama\", eles disseram.",
+                "Ninguém falou que ia pagar."));
+            Add("Miojo", new Vector2(mx + 0.3f, F + 0.4f), "Ver o miojo", 0.8f, 0.85f, 2.2f, 9, Lines(
+                "Miojo. Terceiro do dia.",
+                "Miojo de novo. É o que dá pra pagar.",
+                "Eu SOU o miojo agora."));
+            Add("PC", new Vector2(dx - 0.4f, deskTop + 0.8f), "Mexer no PC", 1.1f, 0.95f, 3.2f, 9, Lines(
+                "Meu jogo dos sonhos... um dia eu termino.",
+                "Pasta 'jogo_final_v2_AGORA_VAI'. Faz 3 anos.",
+                "Nem o PC acredita mais em mim."));
+        }
+
+        void Cup(Transform room, Vector2 pos)
+        {
+            S("Cup", room, 0.38f, 0.42f, 0.06f, Palette.Paper, pos, 15);
+            R("CupBand", room, pos + new Vector2(0f, 0.06f), new Vector2(0.33f, 0.08f), Palette.Danger, 16);
+        }
+
+        void Monitor(Transform room, float x, float deskTop, float w, float h)
+        {
+            float cy = deskTop + 0.35f + h / 2f;
+            S("MonitorStand", room, 0.12f, 0.4f, 0.05f, Palette.Ink, new Vector2(x, deskTop + 0.22f), 12);
+            S("MonitorFrame", room, w, h, 0.08f, Palette.Ink, new Vector2(x, cy), 13);
+            S("MonitorScreen", room, w - 0.14f, h - 0.14f, 0.05f, Palette.Glow, new Vector2(x, cy), 14, 0f, Palette.Ink, 0.02f);
+            float left = x - (w - 0.14f) / 2f + 0.1f;
+            float[] widths = { 0.5f, 0.75f, 0.35f, 0.6f };
+            for (int i = 0; i < widths.Length; i++)
+            {
+                float lw = Mathf.Min(widths[i], w - 0.4f);
+                R("Code", room, new Vector2(left + lw / 2f + (i % 2) * 0.12f, cy + h / 2f - 0.2f - i * 0.15f), new Vector2(lw, 0.05f), Palette.CodeLine, 15);
+            }
+        }
+
+        static string[] Lines(params string[] lines) => lines;
+
+        void Add(string name, Vector2 pos, string prompt, float radius, float promptY, float glowSize, int glowOrder, Action action)
+        {
+            var go = new GameObject("Interact_" + name);
+            go.transform.position = pos;
+            var it = go.AddComponent<Interactable>();
+            it.prompt = prompt;
+            it.radius = radius;
+            it.promptOffset = new Vector3(0f, promptY, 0f);
+            it.onInteract = action;
+            it.glow = SpriteFactory.GlowAt("Highlight", go.transform, Vector2.zero, glowSize, Palette.WithAlpha(Palette.Glow, 0f), glowOrder);
+            _interactables.Add(it);
+        }
+
+        void Add(string name, Vector2 pos, string prompt, float radius, float promptY, float glowSize, int glowOrder, string[] lines)
+        {
+            int i = 0;
+            Add(name, pos, prompt, radius, promptY, glowSize, glowOrder, () => Say(lines[Mathf.Min(i++, lines.Length - 1)], 3f));
+        }
+
+        void BuildCat()
+        {
+            var go = new GameObject("ElGato");
+            go.transform.position = new Vector3(-2.2f, FloorY, 0f);
+            _cat = go.AddComponent<CatController>();
+        }
+
+        void BuildHud()
+        {
+            _hud = UIKit.CreateCanvas("HUD", 10);
+            _hudRect = (RectTransform)_hud.transform;
+
+            // Frustration meter
+            var meter = UIKit.Panel(_hudRect, "Frustration", Palette.WithAlpha(Palette.Ink, 0.85f), 24).rectTransform;
+            UIKit.Place(meter, new Vector2(0f, 1f), new Vector2(32, -28), new Vector2(460, 110));
+            var label = UIKit.Label(meter, "FRUSTRAÇÃO", 24, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(label.rectTransform, 34, 14, 22, 22);
+            var barBg = UIKit.Panel(meter, "BarBg", Palette.Wall, 16).rectTransform;
+            UIKit.TopStretch(barBg, 36, 56, 22, 22);
+            _frustrationFill = UIKit.Panel(barBg, "Fill", Palette.Warn, 14);
+            var fr = _frustrationFill.rectTransform;
+            fr.anchorMin = Vector2.zero;
+            fr.pivot = new Vector2(0f, 0.5f);
+            SetFrustrationBar(0.1f);
+
+            var chapter = UIKit.Label(_hudRect, "Capítulo 1 - Procura-se Vaga", 26, Palette.Paper, TextAlignmentOptions.Right, FontStyles.Bold);
+            UIKit.Place(chapter.rectTransform, new Vector2(1f, 1f), new Vector2(-32, -30), new Vector2(700, 40));
+
+            // Controls hint
+            var hintBg = UIKit.Panel(_hudRect, "Hint", Palette.WithAlpha(Palette.Ink, 0.75f), 26);
+            _hint = UIKit.Place(hintBg.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 36), new Vector2(980, 64));
+            _hintText = UIKit.Label(_hint, "", 28, Palette.Paper);
+            UIKit.Stretch(_hintText.rectTransform, 16, 16, 4, 4);
+            _hint.gameObject.SetActive(false);
+
+            // Interaction prompt (follows the focused object)
+            var promptBg = UIKit.Panel(_hudRect, "Prompt", Palette.Paper, 22);
+            _prompt = UIKit.Place(promptBg.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(360, 62), new Vector2(0.5f, 0f));
+            _promptText = UIKit.Label(_prompt, "", 26, Palette.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Stretch(_promptText.rectTransform, 10, 10, 2, 2);
+            _prompt.gameObject.SetActive(false);
+
+            // Speech bubble (follows El Gato's head)
+            var bubbleBg = UIKit.Panel(_hudRect, "Bubble", Palette.Paper, 30);
+            _bubble = UIKit.Place(bubbleBg.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(540, 100), new Vector2(0.5f, 0f));
+            var tail = UIKit.Panel(_bubble, "Tail", Palette.Paper, 6).rectTransform;
+            UIKit.Place(tail, new Vector2(0.5f, 0f), new Vector2(0, 2), new Vector2(34, 34), new Vector2(0.5f, 0.5f));
+            tail.localRotation = Quaternion.Euler(0, 0, 45f);
+            tail.SetAsFirstSibling();
+            _bubbleText = UIKit.Label(_bubble, "", 30, Palette.Ink);
+            UIKit.Stretch(_bubbleText.rectTransform, 24, 24, 14, 14);
+            _bubbleGroup = _bubble.gameObject.AddComponent<CanvasGroup>();
+            _bubbleGroup.alpha = 0f;
+
+            // Touch controls
+            _touchRoot = UIKit.Stretch(UIKit.Node("TouchControls", _hudRect));
+            _cat.leftButton = HoldArrow("<", new Vector2(50, 40));
+            _cat.rightButton = HoldArrow(">", new Vector2(240, 40));
+            _interactButton = UIKit.Button(_touchRoot, "Interagir", Palette.Glow, Palette.Ink, 36, TryInteract, 40);
+            UIKit.Place((RectTransform)_interactButton.transform, new Vector2(1f, 0f), new Vector2(-50, 40), new Vector2(300, 150));
+            _touchRoot.gameObject.SetActive(_isTouch);
+        }
+
+        HoldButton HoldArrow(string label, Vector2 pos)
+        {
+            var bg = UIKit.Panel(_touchRoot, "Arrow" + label, Palette.WithAlpha(Palette.Ink, 0.6f), 75);
+            UIKit.Place(bg.rectTransform, Vector2.zero, pos, new Vector2(170, 150));
+            var t = UIKit.Label(bg.transform, label, 80, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Stretch(t.rectTransform);
+            bg.gameObject.AddComponent<ButtonFeel>();
+            return bg.gameObject.AddComponent<HoldButton>();
+        }
+
+        void BuildPhone()
+        {
+            var canvas = UIKit.CreateCanvas("PhoneCanvas", 20);
+            _phone = PhoneApp.Create(canvas.transform);
+            _phone.rejectionsToApproval = 6;
+            _phone.Rejected += OnRejected;
+            _phone.Approved += OnApproved;
+            _phone.Closed += OnPhoneClosed;
+        }
+
+        void BuildOverlay()
+        {
+            _overlay = UIKit.CreateCanvas("Overlay", 30);
+            var bg = UIKit.Node("Fader", _overlay.transform);
+            UIKit.Stretch(bg);
+            bg.gameObject.AddComponent<Image>().color = Palette.Ink;
+            _fader = bg.gameObject.AddComponent<CanvasGroup>();
+            _fader.alpha = 1f;
+        }
+
+        // ---------------- Flow ----------------
+
+        IEnumerator IntroRoutine()
+        {
+            var card = UIKit.Node("IntroCard", _fader.transform);
+            UIKit.Stretch(card);
+            var c1 = UIKit.Label(card, "CAPÍTULO 1", 40, Palette.Glow, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Place(c1.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(1400, 60));
+            var c2 = UIKit.Label(card, "Procura-se Vaga", 96, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Place(c2.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1400, 130));
+            var c3 = UIKit.Label(card, "Um gato. Um sonho. Zero vagas.", 34, Palette.Warn);
+            UIKit.Place(c3.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(1400, 60));
+            UIKit.Pop(c2.rectTransform, 0.1f, 0.5f);
+            Sfx.Play("chime", 0.35f);
+
+            _cat.inputEnabled = false;
+            yield return Wait(2.6f);
+            yield return Fade(1f, 0f, 1f);
+            Destroy(card.gameObject);
+            _fader.blocksRaycasts = false;
+
+            _state = State.Explore;
+            Say("Mais um dia sem emprego...", 2.6f);
+            yield return Wait(2.8f);
+            Say("Bora ver se apareceu alguma vaga no celular.", 3f);
+            _cat.inputEnabled = true;
+            _hintText.text = _isTouch
+                ? "Use < e > para andar  ·  Interagir para usar as coisas"
+                : "A/D ou setas para andar  ·  E para interagir";
+            _hint.gameObject.SetActive(!_hintDismissed);
+        }
+
+        void OpenPhone()
+        {
+            _state = State.Phone;
+            _cat.inputEnabled = false;
+            _touchRoot.gameObject.SetActive(false);
+            _prompt.gameObject.SetActive(false);
+            _bubbleUntil = 0f;
+            _phone.Open();
+        }
+
+        void OnRejected(int count)
+        {
+            float v = count / (float)_phone.rejectionsToApproval;
+            SetFrustration(0.1f + 0.9f * Mathf.Clamp01(v));
+            _cat.SetFrustration(Mathf.Clamp01(v));
+            Debug.Log($"[Chapter1] Rejection #{count}, frustration {v:0.00}");
+        }
+
+        void OnApproved()
+        {
+            _approved = true;
+            Debug.Log("[Chapter1] Approved! Starting ending.");
+            StartCoroutine(EndingRoutine());
+        }
+
+        void OnPhoneClosed()
+        {
+            if (_approved) return;
+            _state = State.Explore;
+            _cat.inputEnabled = true;
+            _touchRoot.gameObject.SetActive(_isTouch);
+            Say(_phone.Sent == 0 ? "Depois eu olho..." : "Preciso de uma pausa. Mas eu volto.", 2.6f);
+        }
+
+        IEnumerator EndingRoutine()
+        {
+            yield return Wait(2.6f);
+            _phone.Close();
+            _state = State.Ending;
+            _cat.inputEnabled = false;
+            yield return Wait(0.5f);
+            _cat.SetHappy();
+            SetFrustration(0f);
+            _cat.Celebrate();
+            Sfx.Play("fanfare", 0.5f);
+            Confetti();
+            Say("EU CONSEGUI!!! EU TENHO UM EMPREGO!!!", 3f);
+            yield return Wait(3.3f);
+            Say("Segunda, 8h. Vai ser o emprego dos sonhos!", 2.8f);
+            yield return Wait(3.2f);
+            _fader.blocksRaycasts = true;
+            yield return Fade(0f, 1f, 1.2f);
+            ShowEndCard();
+        }
+
+        void ShowEndCard()
+        {
+            var card = UIKit.Node("EndCard", _fader.transform);
+            UIKit.Stretch(card);
+            var a = UIKit.Label(card, "Fim do Capítulo 1", 84, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 230), new Vector2(1500, 110));
+            var b = UIKit.Label(card, "El Gato conseguiu um emprego. O que poderia dar errado?", 36, Palette.Glow);
+            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(1500, 60));
+            var c = UIKit.Label(card, $"Currículos enviados: {_phone.Sent}", 30, Palette.Paper);
+            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1500, 50));
+            var d = UIKit.Label(card, "Próximo: Capítulo 2 - O Emprego dos Sonhos (só que não)", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1500, 60));
+            var again = UIKit.Button(card, "Jogar de novo", Palette.Glow, Palette.Ink, 36,
+                () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), 36);
+            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(380, 90));
+            UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
+            Debug.Log("[Chapter1] End card shown.");
+        }
+
+        // ---------------- Per frame ----------------
+
+        void Update()
+        {
+            FitCamera();
+            if (_state == State.Explore) UpdateInteraction();
+            else if (_state == State.Phone)
+            {
+                var k = Keyboard.current;
+                if (k != null && k.escapeKey.wasPressedThisFrame) _phone.Close();
+            }
+            if (!_hintDismissed && _cat.IsMoving && _hint.gameObject.activeSelf && Time.time > 9f) DismissHint();
+        }
+
+        void LateUpdate()
+        {
+            // Bubble follows the head, with a typewriter reveal.
+            bool show = Time.time < _bubbleUntil && _state != State.Phone;
+            _bubbleGroup.alpha = Mathf.MoveTowards(_bubbleGroup.alpha, show ? 1f : 0f, Time.deltaTime * 6f);
+            if (_bubbleGroup.alpha > 0f)
+            {
+                var pos = WorldToHud(_cat.transform.position + new Vector3(0.1f, 2.85f, 0f));
+                float half = _hudRect.rect.width / 2f - _bubble.sizeDelta.x / 2f - 20f;
+                pos.x = Mathf.Clamp(pos.x, -half, half);
+                _bubble.anchoredPosition = pos;
+                _visibleChars += Time.deltaTime * 50f;
+                _bubbleText.maxVisibleCharacters = (int)_visibleChars;
+            }
+        }
+
+        void UpdateInteraction()
+        {
+            Interactable best = null;
+            float bestDist = float.MaxValue;
+            float catX = _cat.transform.position.x;
+            foreach (var it in _interactables)
+            {
+                float d = Mathf.Abs(it.transform.position.x - catX);
+                if (d < it.radius && d < bestDist)
+                {
+                    best = it;
+                    bestDist = d;
+                }
+            }
+
+            if (best != _focused)
+            {
+                if (_focused != null) _focused.SetFocused(false);
+                _focused = best;
+                if (_focused != null)
+                {
+                    _focused.SetFocused(true);
+                    UIKit.Pop(_prompt, 0.12f, 0.2f);
+                }
+            }
+
+            _prompt.gameObject.SetActive(_focused != null);
+            if (_focused != null)
+            {
+                _promptText.text = _isTouch ? _focused.prompt : "[E] " + _focused.prompt;
+                _prompt.anchoredPosition = WorldToHud(_focused.transform.position + _focused.promptOffset);
+            }
+            _interactButton.interactable = _focused != null;
+
+            var k = Keyboard.current;
+            if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
+                TryInteract();
+        }
+
+        void TryInteract()
+        {
+            if (_state != State.Explore || _focused == null) return;
+            DismissHint();
+            Sfx.Play("tap", 0.4f);
+            _focused.onInteract?.Invoke();
+        }
+
+        void DismissHint()
+        {
+            _hintDismissed = true;
+            if (_hint != null) _hint.gameObject.SetActive(false);
+        }
+
+        // ---------------- Helpers ----------------
+
+        void Say(string text, float seconds)
+        {
+            _bubbleText.text = text;
+            float h = _bubbleText.GetPreferredValues(text, _bubble.sizeDelta.x - 48f, 0f).y + 30f;
+            _bubble.sizeDelta = new Vector2(_bubble.sizeDelta.x, Mathf.Max(70f, h));
+            _visibleChars = 0f;
+            _bubbleText.maxVisibleCharacters = 0;
+            _bubbleUntil = Time.time + seconds;
+            UIKit.Pop(_bubble, 0.1f, 0.25f);
+            Sfx.Play("talk", 0.3f);
+        }
+
+        Vector2 WorldToHud(Vector3 world)
+        {
+            var screen = _cam.WorldToScreenPoint(world);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(_hudRect, screen, null, out var local);
+            return local;
+        }
+
+        void SetFrustration(float target)
+        {
+            Tween.Stop(_frustrationTween);
+            float from = _frustration;
+            _frustrationTween = Tween.Run(0.6f, t => SetFrustrationBar(Mathf.Lerp(from, target, Tween.OutCubic(t))));
+        }
+
+        void SetFrustrationBar(float v)
+        {
+            _frustration = v;
+            var fr = _frustrationFill.rectTransform;
+            fr.anchorMax = new Vector2(Mathf.Clamp(v, 0.05f, 1f), 1f);
+            fr.offsetMin = new Vector2(4f, 4f);
+            fr.offsetMax = new Vector2(-4f, -4f);
+            _frustrationFill.color = Color.Lerp(Palette.Warn, Palette.Danger, v);
+        }
+
+        void Confetti()
+        {
+            var root = new GameObject("Confetti").transform;
+            for (int i = 0; i < 70; i++)
+            {
+                var color = Palette.Confetti[i % Palette.Confetti.Length];
+                var start = new Vector2(UnityEngine.Random.Range(-9f, 9f), UnityEngine.Random.Range(5.5f, 8f));
+                var piece = SpriteFactory.Rect("Piece", root, start, new Vector2(0.14f, 0.22f), color, 40);
+                float speed = UnityEngine.Random.Range(2.5f, 4.5f), spin = UnityEngine.Random.Range(-400f, 400f);
+                float sway = UnityEngine.Random.Range(0.5f, 1.5f), delay = UnityEngine.Random.Range(0f, 0.8f);
+                var tr = piece.transform;
+                Tween.Run(4f + delay, t =>
+                {
+                    if (tr == null) return;
+                    float time = Mathf.Max(0f, t * (4f + delay) - delay);
+                    tr.position = new Vector3(start.x + Mathf.Sin(time * 3f) * sway, start.y - time * speed, 0f);
+                    tr.rotation = Quaternion.Euler(0, 0, time * spin);
+                });
+            }
+            Destroy(root.gameObject, 5.5f);
+        }
+
+        IEnumerator Fade(float from, float to, float seconds)
+        {
+            float t = 0f;
+            while (t < seconds)
+            {
+                t += Time.deltaTime;
+                _fader.alpha = Mathf.Lerp(from, to, Tween.InOutSine(Mathf.Clamp01(t / seconds)));
+                yield return null;
+            }
+            _fader.alpha = to;
+        }
+
+        static WaitForSeconds Wait(float s) => new WaitForSeconds(s);
+    }
+}

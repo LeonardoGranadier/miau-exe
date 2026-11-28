@@ -1,0 +1,65 @@
+using UnityEngine;
+
+namespace ElGato
+{
+    // Art bible (single source of every color in the game)
+    // Style: flat 2D cartoon, chunky rounded shapes with thick ink outlines, slightly exaggerated.
+    // Mood: late night in a tiny bedroom; cool navy dark, cyan monitor glow and a warm lamp.
+    public static class Palette
+    {
+        static Color H(string hex)
+        {
+            ColorUtility.TryParseHtmlString(hex, out var c);
+            return c;
+        }
+
+        // Room
+        public static readonly Color Wall = H("#2E3A5C");
+        public static readonly Color WallStripe = H("#34416A");
+        public static readonly Color WallTrim = H("#222B47");
+        public static readonly Color Floor = H("#5A4A6B");
+        public static readonly Color FloorLine = H("#4B3D5B");
+        public static readonly Color Rug = H("#6B4E7A");
+        public static readonly Color Props = H("#4F6D8A");
+        public static readonly Color PropsLight = H("#7A93AD");
+        public static readonly Color Chair = H("#3B4466");
+        public static readonly Color Sky = H("#141A33");
+        public static readonly Color City = H("#232B4A");
+        public static readonly Color Moon = H("#F4F1D0");
+        public static readonly Color CodeLine = H("#1A5E6B");
+
+        // Character
+        public static readonly Color FurPrimary = H("#9A9AB0");
+        public static readonly Color FurShade = H("#7C7C94");
+        public static readonly Color FurSecondary = H("#E8E2D8");
+        public static readonly Color EarInner = H("#D9A3A8");
+        public static readonly Color EyeBags = H("#6E6E88");
+        public static readonly Color Hoodie = H("#D9534F");
+        public static readonly Color HoodieDark = H("#A93E3B");
+        public static readonly Color Pants = H("#3B4466");
+
+        // Shared / UI
+        public static readonly Color Ink = H("#1A2036");
+        public static readonly Color InkSoft = H("#3A4566");
+        public static readonly Color Paper = H("#F7F3EA");
+        public static readonly Color ScreenBg = H("#E3E9F2");
+        public static readonly Color Glow = H("#5CE1E6");
+        public static readonly Color Warn = H("#F2B134");
+        public static readonly Color Danger = H("#E5484D");
+        public static readonly Color Success = H("#4CC38A");
+        public static readonly Color SuccessSoft = H("#DDF5E8");
+        public static readonly Color White = new Color(1f, 1f, 1f, 1f);
+        public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
+        public static readonly Color UiOutline = new Color(0.62f, 0.62f, 0.66f, 1f);
+
+        public static Color WithAlpha(Color c, float a)
+        {
+            c.a = a;
+            return c;
+        }
+
+        public static Color Gray(float v) => new Color(v, v, v, 1f);
+
+        public static readonly Color[] Confetti = { Glow, Warn, Danger, Success, Hoodie, Paper };
+    }
+}

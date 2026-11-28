@@ -1,0 +1,234 @@
+using System.Collections;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace ElGato
+{
+    // El Gato: built from placeholder shapes, walks left/right (keyboard or on-screen buttons).
+    public class CatController : MonoBehaviour
+    {
+        public float speed = 4.2f;
+        public float minX = -7.2f, maxX = 7.2f;
+        public bool inputEnabled = true;
+        public HoldButton leftButton, rightButton;
+
+        public bool IsMoving { get; private set; }
+
+        Transform _visual, _head, _tail, _legBack, _legFront, _armBack, _armFront;
+        Transform[] _lids = new Transform[2], _brows = new Transform[2];
+        Transform _mouth, _earBack, _earFront;
+        float _facing = 1f, _walkT, _jumpY, _squash = 1f, _lastStepPhase;
+        float _lidBase = 0.45f, _browAngle, _browLift, _blink;
+        bool _happy;
+
+        const int O = 18; // base sorting order
+
+        void Awake()
+        {
+            Build();
+            StartCoroutine(BlinkLoop());
+        }
+
+        void Build()
+        {
+            _visual = new GameObject("Visual").transform;
+            _visual.SetParent(transform, false);
+            var ink = Palette.Ink;
+
+            // Tail (behind everything)
+            _tail = Part("Tail", _visual, 0.26f, 1.05f, 0.13f, Palette.FurPrimary, new Vector2(-0.4f, 0.72f), O, new Vector2(0.5f, 0f)).transform;
+            Part("TailTip", _tail, 0.28f, 0.3f, 0.14f, Palette.FurShade, new Vector2(0f, 0.95f), O + 1);
+
+            // Legs with sneakers
+            _legBack = Part("LegBack", _visual, 0.26f, 0.58f, 0.12f, Palette.Pants, new Vector2(-0.16f, 0.6f), O + 2, new Vector2(0.5f, 1f)).transform;
+            Part("ShoeBack", _legBack, 0.38f, 0.17f, 0.08f, Palette.Paper, new Vector2(0.06f, -0.54f), O + 3);
+            _legFront = Part("LegFront", _visual, 0.26f, 0.58f, 0.12f, Palette.Pants, new Vector2(0.18f, 0.6f), O + 2, new Vector2(0.5f, 1f)).transform;
+            Part("ShoeFront", _legFront, 0.38f, 0.17f, 0.08f, Palette.Paper, new Vector2(0.06f, -0.54f), O + 3);
+
+            // Arms + hoodie body
+            _armBack = Part("ArmBack", _visual, 0.22f, 0.62f, 0.11f, Palette.HoodieDark, new Vector2(-0.3f, 1.32f), O + 3, new Vector2(0.5f, 1f)).transform;
+            Part("PawBack", _armBack, 0.22f, 0.2f, 0.1f, Palette.FurSecondary, new Vector2(0f, -0.6f), O + 3);
+            Part("Body", _visual, 0.96f, 0.96f, 0.3f, Palette.Hoodie, new Vector2(0f, 0.97f), O + 4);
+            Part("Pocket", _visual, 0.5f, 0.22f, 0.08f, Palette.HoodieDark, new Vector2(0.08f, 0.76f), O + 5, null, 0.03f);
+            _armFront = Part("ArmFront", _visual, 0.22f, 0.62f, 0.11f, Palette.Hoodie, new Vector2(0.3f, 1.32f), O + 6, new Vector2(0.5f, 1f)).transform;
+            Part("PawFront", _armFront, 0.22f, 0.2f, 0.1f, Palette.FurSecondary, new Vector2(0f, -0.6f), O + 7);
+
+            // Headphones resting on the neck
+            Part("Headband", _visual, 0.78f, 0.14f, 0.07f, ink, new Vector2(0.02f, 1.44f), O + 7);
+            Part("HeadphoneCup", _visual, 0.24f, 0.3f, 0.1f, ink, new Vector2(0.32f, 1.44f), O + 8);
+            Part("HeadphoneLed", _visual, 0.08f, 0.08f, 0.04f, Palette.Glow, new Vector2(0.32f, 1.44f), O + 9, null, 0f);
+
+            // Head
+            _head = new GameObject("Head").transform;
+            _head.SetParent(_visual, false);
+            _head.localPosition = new Vector3(0.08f, 1.98f, 0f);
+
+            _earBack = Part("EarBack", _head, 0.32f, 0.48f, 0.1f, Palette.FurShade, new Vector2(-0.27f, 0.42f), O + 8).transform;
+            _earBack.localRotation = Quaternion.Euler(0, 0, 18f);
+            _earFront = Part("EarFront", _head, 0.32f, 0.48f, 0.1f, Palette.FurPrimary, new Vector2(0.2f, 0.45f), O + 9).transform;
+            _earFront.localRotation = Quaternion.Euler(0, 0, -12f);
+            Part("EarInner", _earFront, 0.15f, 0.26f, 0.07f, Palette.EarInner, new Vector2(0f, -0.02f), O + 10, null, 0f);
+
+            Part("HeadShape", _head, 1.02f, 0.9f, 0.42f, Palette.FurPrimary, Vector2.zero, O + 11);
+            Part("Muzzle", _head, 0.46f, 0.3f, 0.15f, Palette.FurSecondary, new Vector2(0.27f, -0.18f), O + 12, null, 0.03f);
+            Part("Nose", _head, 0.14f, 0.1f, 0.05f, Palette.EarInner, new Vector2(0.45f, -0.1f), O + 13, null, 0.03f);
+            _mouth = Part("Mouth", _head, 0.14f, 0.05f, 0.025f, ink, new Vector2(0.31f, -0.27f), O + 13, null, 0f).transform;
+            var whiskerA = Part("Whisker", _head, 0.32f, 0.03f, 0.015f, ink, new Vector2(0.55f, -0.16f), O + 12, null, 0f).transform;
+            whiskerA.localRotation = Quaternion.Euler(0, 0, 8f);
+            var whiskerB = Part("Whisker", _head, 0.32f, 0.03f, 0.015f, ink, new Vector2(0.55f, -0.24f), O + 12, null, 0f).transform;
+            whiskerB.localRotation = Quaternion.Euler(0, 0, -6f);
+
+            float[] eyeX = { -0.02f, 0.3f };
+            for (int i = 0; i < 2; i++)
+            {
+                var eyePos = new Vector2(eyeX[i], 0.08f);
+                Part("EyeBag", _head, 0.2f, 0.07f, 0.035f, Palette.EyeBags, eyePos + new Vector2(0f, -0.15f), O + 12, null, 0f);
+                var eye = Part("Eye", _head, 0.2f, 0.24f, 0.1f, Palette.Paper, eyePos, O + 13, null, 0.03f).transform;
+                Part("Pupil", eye, 0.09f, 0.12f, 0.045f, ink, new Vector2(0.04f, -0.01f), O + 14, null, 0f);
+                _lids[i] = Part("Lid", eye, 0.23f, 0.26f, 0.06f, Palette.FurPrimary, new Vector2(0f, 0.13f), O + 15, new Vector2(0.5f, 1f), 0.03f).transform;
+                _brows[i] = Part("Brow", _head, 0.2f, 0.05f, 0.025f, ink, eyePos + new Vector2(0f, 0.2f), O + 16, null, 0f).transform;
+            }
+        }
+
+        SpriteRenderer Part(string name, Transform parent, float w, float h, float r, Color fill, Vector2 pos, int order,
+            Vector2? pivot = null, float outline = 0.05f)
+        {
+            var sprite = SpriteFactory.Shape(w, h, r, fill, Palette.Ink, outline, pivot);
+            return SpriteFactory.Make(name, parent, sprite, pos, order);
+        }
+
+        void Update()
+        {
+            float x = 0f;
+            if (inputEnabled)
+            {
+                var k = Keyboard.current;
+                if (k != null)
+                {
+                    if (k.aKey.isPressed || k.leftArrowKey.isPressed) x -= 1f;
+                    if (k.dKey.isPressed || k.rightArrowKey.isPressed) x += 1f;
+                }
+                if (leftButton != null && leftButton.Held) x -= 1f;
+                if (rightButton != null && rightButton.Held) x += 1f;
+                x = Mathf.Clamp(x, -1f, 1f);
+            }
+
+            var p = transform.position;
+            p.x = Mathf.Clamp(p.x + x * speed * Time.deltaTime, minX, maxX);
+            transform.position = p;
+
+            bool wasMoving = IsMoving;
+            IsMoving = x != 0f;
+            if (IsMoving) _facing = Mathf.Sign(x);
+            if (wasMoving && !IsMoving) _squash = 0.9f; // little settle on stop
+
+            Animate();
+        }
+
+        void Animate()
+        {
+            float dt = Time.deltaTime;
+            var s = _visual.localScale;
+            s.x = Mathf.MoveTowards(s.x, _facing, dt * 12f);
+            _squash = Mathf.Lerp(_squash, 1f, 1f - Mathf.Exp(-12f * dt));
+            s.y = _squash;
+            _visual.localScale = s;
+
+            float bob, swing;
+            if (IsMoving)
+            {
+                _walkT += dt * 11f;
+                bob = Mathf.Abs(Mathf.Sin(_walkT)) * 0.1f;
+                swing = Mathf.Sin(_walkT) * 28f;
+                float phase = Mathf.Floor(_walkT / Mathf.PI);
+                if (phase != _lastStepPhase)
+                {
+                    _lastStepPhase = phase;
+                    Sfx.Play("step", 0.18f);
+                }
+            }
+            else
+            {
+                _walkT = 0f;
+                bob = Mathf.Sin(Time.time * 2f * Mathf.PI * 0.6f) * 0.02f; // breathing
+                swing = 0f;
+            }
+
+            _visual.localPosition = new Vector3(0f, bob + _jumpY, 0f);
+            _legBack.localRotation = Quaternion.Euler(0, 0, swing);
+            _legFront.localRotation = Quaternion.Euler(0, 0, -swing);
+            _armBack.localRotation = Quaternion.Euler(0, 0, -swing * 0.7f);
+            _armFront.localRotation = Quaternion.Euler(0, 0, swing * 0.7f + (_happy ? 150f : 0f));
+            _tail.localRotation = Quaternion.Euler(0, 0, 38f + Mathf.Sin(Time.time * 2f * Mathf.PI * 0.35f) * 9f + swing * 0.2f);
+            _head.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(Time.time * 1.3f) * 2f);
+
+            // Face
+            float lid = Mathf.Max(_lidBase, _blink);
+            for (int i = 0; i < 2; i++)
+            {
+                _lids[i].localScale = new Vector3(1f, lid, 1f);
+                float sign = i == 0 ? -1f : 1f;
+                _brows[i].localRotation = Quaternion.Euler(0, 0, sign * _browAngle);
+                _brows[i].localPosition = new Vector3(_brows[i].localPosition.x, 0.28f + _browLift, 0f);
+            }
+            _mouth.localScale = _happy ? new Vector3(1.4f, 3.2f, 1f) : Vector3.one;
+            float earDroop = _happy ? 0f : _browAngle * 0.6f;
+            _earBack.localRotation = Quaternion.Euler(0, 0, 18f + earDroop);
+            _earFront.localRotation = Quaternion.Euler(0, 0, -12f - earDroop);
+        }
+
+        IEnumerator BlinkLoop()
+        {
+            while (true)
+            {
+                yield return new WaitForSeconds(Random.Range(2.2f, 4.8f));
+                _blink = 1f;
+                yield return new WaitForSeconds(0.11f);
+                _blink = 0f;
+            }
+        }
+
+        // 0 = just tired, 1 = furious.
+        public void SetFrustration(float v)
+        {
+            _happy = false;
+            _lidBase = Mathf.Lerp(0.45f, 0.3f, v);
+            _browAngle = Mathf.Lerp(0f, 24f, v);
+            _browLift = 0f;
+        }
+
+        public void SetHappy()
+        {
+            _happy = true;
+            _lidBase = 0f;
+            _browAngle = -10f;
+            _browLift = 0.06f;
+        }
+
+        public void Celebrate(int jumps = 3)
+        {
+            StartCoroutine(CelebrateRoutine(jumps));
+        }
+
+        IEnumerator CelebrateRoutine(int jumps)
+        {
+            for (int i = 0; i < jumps; i++)
+            {
+                _squash = 0.8f;
+                yield return new WaitForSeconds(0.08f);
+                float t = 0f;
+                const float dur = 0.45f;
+                while (t < dur)
+                {
+                    t += Time.deltaTime;
+                    _jumpY = Mathf.Sin(Mathf.Clamp01(t / dur) * Mathf.PI) * 0.9f;
+                    yield return null;
+                }
+                _jumpY = 0f;
+                _squash = 0.85f;
+                Sfx.Play("step", 0.4f);
+                yield return new WaitForSeconds(0.1f);
+            }
+        }
+    }
+}
