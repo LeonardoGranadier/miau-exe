@@ -26,6 +26,11 @@ namespace ElGato
         [SerializeField] Sprite bedroomArt;
         [SerializeField] Sprite streetArt, storeArt, marketArt;
         [SerializeField] Sprite parrotArt, turtleArt;
+        [SerializeField] Sprite storeCounterArt, marketCounterArt;
+        [SerializeField] Sprite catMoney, catSleepBed;
+        [Header("PC build (minigame)")]
+        [SerializeField] Sprite pcInsideArt;
+        [SerializeField] Sprite[] partArt; // same order as GameData.Parts: cooler, ram, ssd, fonte, gpu
 
         enum Loc { Home, Street, Store, Market }
         enum State { Cutscene, Explore, Busy }
@@ -52,6 +57,8 @@ namespace ElGato
         Interactable _focused;
         float _roomW = 16.35f;
         bool _isTouch, _assembling;
+        int _earned;
+        SpriteRenderer _sleepingCat;
 
         void Awake()
         {
@@ -68,11 +75,31 @@ namespace ElGato
             BuildHud();
             _gameCanvas = UIKit.CreateCanvas("Screens", 20);
             _computer = ComputerUI.Create(_gameCanvas.transform);
-            _computer.Closed += () => { if (_state == State.Busy && !_assembling) SetExplore(); };
+            _computer.Closed += () =>
+            {
+                if (_state != State.Busy || _assembling) return;
+                SetExplore();
+                if (_earned > 0)
+                {
+                    _cat.SetPose(CatController.Pose.Money, 2.8f);
+                    _catTalk.Say($"+R$ {_earned} hoje! Rumo ao PC novo!", 2.8f);
+                    Sfx.Play("chime", 0.4f);
+                    _earned = 0;
+                }
+            };
             _computer.AssembleRequested += () => StartCoroutine(Assemble());
-            _computer.JobDone += (p, pay) => Debug.Log($"[Chapter3] Freela {p.Id} done, +R$ {pay}");
+            _computer.JobDone += (p, pay) =>
+            {
+                _earned += pay;
+                Debug.Log($"[Chapter3] Freela {p.Id} done, +R$ {pay}");
+            };
             _computer.LessonDone += (l, up) => Debug.Log($"[Chapter3] Lesson '{l.Title}' done, tier up: {up}");
             _shop = ShopUI.Create(_gameCanvas.transform);
+            _shop.Icon = item =>
+            {
+                int i = Array.FindIndex(GameData.Parts, p => p.Id == item.Id);
+                return i >= 0 && partArt != null && i < partArt.Length ? partArt[i] : null;
+            };
             _shop.Closed += () => { if (_state == State.Busy) SetExplore(); };
             BuildOverlay();
             ShowLocation(Loc.Home);
@@ -198,12 +225,20 @@ namespace ElGato
                 "Até a lixeira tem emprego fixo."));
         }
 
-        const float StreetHomeX = -6.2f, StreetMarketX = -2.4f, StreetBusX = 1.4f, StreetStoreX = 5.3f;
+        float StreetHomeX = -6.2f, StreetMarketX = -2.4f, StreetBusX = 1.4f, StreetStoreX = 5.3f;
 
         void BuildStreet()
         {
             var root = Root(Loc.Street);
-            if (!Backdrop(root, streetArt))
+            if (streetArt != null)
+            {
+                Backdrop(root, streetArt);
+                StreetHomeX = Img(240, 0).x;
+                StreetMarketX = Img(560, 0).x;
+                StreetBusX = Img(1040, 0).x;
+                StreetStoreX = Img(1600, 0).x;
+            }
+            else
             {
                 R("Sky", root, new Vector2(0, 3.4f), new Vector2(40, 6.4f), Palette.DuskSky, 0);
                 R("SkyLow", root, new Vector2(0, 0.6f), new Vector2(40, 1.2f), Palette.DuskSkyLow, 0);
@@ -237,11 +272,11 @@ namespace ElGato
                 SpriteFactory.GlowAt("Neon", root, new Vector2(StreetStoreX, Floor + 3.4f), 4f, Palette.WithAlpha(Palette.Glow, 0.18f), 3);
             }
             Add(Loc.Street, "Home", new Vector2(StreetHomeX, Floor + 1.2f), "Entrar em casa", 0.8f, 2.2f, 3f, () => StartCoroutine(Go(Loc.Home, Img(1480, 0).x)));
-            Add(Loc.Street, "Market", new Vector2(StreetMarketX, Floor + 1.2f), "Entrar no mercadinho", 0.8f, 2.6f, 3f, () => StartCoroutine(Go(Loc.Market, -5.5f)));
+            Add(Loc.Street, "Market", new Vector2(StreetMarketX, Floor + 1.2f), "Entrar no mercadinho", 0.8f, 2.6f, 3f, () => StartCoroutine(Go(Loc.Market, marketArt != null ? Img(220, 0).x : -5.5f)));
             Add(Loc.Street, "Bus", new Vector2(StreetBusX, Floor + 1.2f), "Ponto de ônibus", 0.7f, 2.4f, 2.6f, Line(
                 "O ônibus pro centro passa de hora em hora. Ou de dia em dia.",
                 "Um dia eu volto pra cidade... como dono de estúdio!"));
-            Add(Loc.Street, "Store", new Vector2(StreetStoreX, Floor + 1.2f), "Entrar na PeçaCerta", 0.9f, 2.8f, 3.4f, () => StartCoroutine(Go(Loc.Store, -5.5f)));
+            Add(Loc.Street, "Store", new Vector2(StreetStoreX, Floor + 1.2f), "Entrar na PeçaCerta", 0.9f, 2.8f, 3.4f, () => StartCoroutine(Go(Loc.Store, storeArt != null ? Img(1500, 0).x : -5.5f)));
         }
 
         void BuildShopInterior(Loc loc, Transform root, Sprite art, Sprite clerkArt, float clerkHeight, bool store)
@@ -276,6 +311,7 @@ namespace ElGato
             }
 
             // Clerk behind the counter
+            bool painted = art != null;
             var clerk = new GameObject(store ? "Papagaio" : "Tartaruga").transform;
             clerk.SetParent(root, false);
             clerk.position = new Vector3(3.6f, Floor + 0.6f, 0f);
@@ -284,7 +320,9 @@ namespace ElGato
                 var sr = SpriteFactory.Make("Art", clerk, clerkArt, Vector3.zero, 10);
                 float s = clerkHeight / clerkArt.bounds.size.y;
                 sr.transform.localScale = new Vector3(-s, s, 1f); // face the customer
-                clerk.position = new Vector3(3.6f, Floor + 0.2f, 0f);
+                clerk.position = painted
+                    ? (Vector3)(store ? Img(1100, 770) : Img(1400, 760))
+                    : new Vector3(3.6f, Floor + 0.2f, 0f);
             }
             else if (store)
             {
@@ -301,18 +339,46 @@ namespace ElGato
                 S("Head", clerk, 0.7f, 0.6f, 0.3f, Palette.Plant, new Vector2(-0.6f, 2f), 11);
                 S("Glasses", clerk, 0.3f, 0.14f, 0.06f, Palette.Ink, new Vector2(-0.75f, 2.05f), 12);
             }
-            S("Counter", root, 3.6f, 1.5f, 0.08f, store ? Palette.Ink : Palette.Wood, new Vector2(2.9f, Floor + 0.75f), 13);
-            S("Register", root, 0.7f, 0.5f, 0.06f, Palette.PropsLight, new Vector2(2.2f, Floor + 1.75f), 14);
+            var counterArt = store ? storeCounterArt : marketCounterArt;
+            if (painted && counterArt != null)
+            {
+                // The counter front, cut from the painting, drawn over the clerk's legs
+                var c = SpriteFactory.Make("CounterFront", root, counterArt, store ? Img(645, 593) : Img(1125, 597), 13);
+                float s = RoomH / art.bounds.size.y;
+                c.transform.localScale = new Vector3(s, s, 1f);
+            }
+            else if (!painted)
+            {
+                S("Counter", root, 3.6f, 1.5f, 0.08f, store ? Palette.Ink : Palette.Wood, new Vector2(2.9f, Floor + 0.75f), 13);
+                S("Register", root, 0.7f, 0.5f, 0.06f, Palette.PropsLight, new Vector2(2.2f, Floor + 1.75f), 14);
+            }
             _clerkTarget = clerk;
 
-            Add(loc, "Exit", new Vector2(-7f, Floor + 1.2f), "Voltar pra rua", 0.7f, 2.2f, 3f,
+            Vector2 exitPos = painted ? (store ? Img(1610, 600) : Img(110, 600)) : new Vector2(-7f, Floor + 1.2f);
+            Vector2 counterPos = painted ? (store ? Img(980, 600) : Img(1240, 600)) : new Vector2(2.2f, Floor + 1.2f);
+            Add(loc, "Exit", exitPos, "Voltar pra rua", 0.7f, 2.2f, 3f,
                 () => StartCoroutine(Go(Loc.Street, loc == Loc.Store ? StreetStoreX : StreetMarketX)));
-            Add(loc, "Counter", new Vector2(2.2f, Floor + 1.2f), store ? "Falar com o vendedor" : "Falar com a Dona Tartaruga", 1.2f, 2.4f, 3.6f,
+            Add(loc, "Counter", counterPos, store ? "Falar com o vendedor" : "Falar com a Dona Tartaruga", 1.0f, 2.4f, 3.6f,
                 () => OpenShop(store, clerk));
+            if (painted && store)
+            {
+                Add(loc, "Shelves", Img(470, 600), "Ver as prateleiras", 0.8f, 2.4f, 3.4f, Line(
+                    "Placa de vídeo, RAM, SSD... meu salário inteiro numa prateleira.",
+                    "Tem um cooler com 47 LEDs. Pra quê? Ninguém sabe."));
+            }
+            else if (painted)
+            {
+                Add(loc, "Shelves", Img(600, 600), "Ver as prateleiras", 0.8f, 2.4f, 3.4f, Line(
+                    "Miojo de 6 sabores. Todos com gosto de miojo.",
+                    "Arroz, feijão... comida de gente rica."));
+                Add(loc, "Fridge", Img(1010, 600), "Ver a geladeira", 0.5f, 2.6f, 3f, Line(
+                    "Geladeira de energéticos. Brilha mais que o meu futuro.",
+                    "Um energético por dia. Ordens da Dona Tartaruga."));
+            }
         }
 
-        void BuildStore() => BuildShopInterior(Loc.Store, Root(Loc.Store), storeArt, parrotArt, 3.6f, true);
-        void BuildMarket() => BuildShopInterior(Loc.Market, Root(Loc.Market), marketArt, turtleArt, 3.0f, false);
+        void BuildStore() => BuildShopInterior(Loc.Store, Root(Loc.Store), storeArt, parrotArt, 4.4f, true);
+        void BuildMarket() => BuildShopInterior(Loc.Market, Root(Loc.Market), marketArt, turtleArt, 3.9f, false);
 
         void BuildCat()
         {
@@ -321,10 +387,22 @@ namespace ElGato
             _cat = go.AddComponent<CatController>();
             _cat.Init(catArt, catHeight);
             _cat.SetPoseArt(catWalk, catPhone, catAngry, catHappy, catTyping);
+            _cat.SetPoseSprite(CatController.Pose.Money, catMoney);
             _cat.inputEnabled = false;
         }
 
         float HomeFloor => bedroomArt != null ? Img(0, 805).y : Floor;
+
+        float FloorOf(Loc loc)
+        {
+            switch (loc)
+            {
+                case Loc.Home: return HomeFloor;
+                case Loc.Street: return streetArt != null ? Img(0, 800).y : Floor;
+                case Loc.Store: return storeArt != null ? Img(0, 848).y : Floor;
+                default: return marketArt != null ? Img(0, 835).y : Floor;
+            }
+        }
 
         void ShowLocation(Loc loc)
         {
@@ -334,7 +412,7 @@ namespace ElGato
             _roomW = art != null ? art.bounds.size.x * (RoomH / art.bounds.size.y) : 16.35f;
             _cat.minX = -_roomW / 2f + 0.9f;
             _cat.maxX = _roomW / 2f - 0.8f;
-            float y = loc == Loc.Home ? HomeFloor : Floor;
+            float y = FloorOf(loc);
             _cat.transform.position = new Vector3(_cat.transform.position.x, y, 0f);
             _clerkTalk.target = loc == Loc.Store || loc == Loc.Market ? _roots[loc].Find(loc == Loc.Store ? "Papagaio" : "Tartaruga") : null;
             UpdateObjective();
@@ -381,7 +459,7 @@ namespace ElGato
             _prompt.gameObject.SetActive(false);
 
             _catTalk = SpeechBubble.Create(_hudRect, _cam, _cat.transform, catHeight + 0.25f);
-            _clerkTalk = SpeechBubble.Create(_hudRect, _cam, null, 3.6f, null, Palette.BossBubble);
+            _clerkTalk = SpeechBubble.Create(_hudRect, _cam, null, 4.6f, null, Palette.BossBubble);
 
             _touchRoot = UIKit.Stretch(UIKit.Node("TouchControls", _hudRect));
             _cat.leftButton = HoldArrow("<", new Vector2(50, 40));
@@ -509,7 +587,29 @@ namespace ElGato
             _cat.inputEnabled = false;
             HidePrompt();
             yield return Cat(Progress.D.energy > 60 ? "Já? Tá cedo... mas tá bom." : "Boa noite, mundo cruel.", 1.8f);
+            if (catSleepBed != null && bedroomArt != null)
+            {
+                if (_sleepingCat == null)
+                {
+                    _sleepingCat = SpriteFactory.Make("SleepingCat", _roots[Loc.Home], catSleepBed, Vector3.zero, 12);
+                    float w = Img(715, 0).x - Img(165, 0).x;
+                    float s = w / catSleepBed.bounds.size.x;
+                    _sleepingCat.transform.localScale = new Vector3(s, s, 1f);
+                    _sleepingCat.transform.position = new Vector3(Img(440, 0).x, HomeFloor + catSleepBed.bounds.size.y * s / 2f, 0f);
+                }
+                _sleepingCat.gameObject.SetActive(true);
+                _cat.Visual.gameObject.SetActive(false);
+                _cat.transform.position = new Vector3(Img(520, 0).x, HomeFloor - 1.2f, 0f);
+                _catTalk.Say("Zzz... compila... compila...", 2f);
+                yield return new WaitForSeconds(1.8f);
+            }
             yield return Fade(0f, 1f, 0.8f);
+            if (_sleepingCat != null)
+            {
+                _sleepingCat.gameObject.SetActive(false);
+                _cat.Visual.gameObject.SetActive(true);
+                _cat.transform.position = new Vector3(Img(700, 0).x, HomeFloor, 0f);
+            }
             Progress.NextDay();
             Debug.Log($"[Chapter3] Slept. Day {Progress.D.day}");
             yield return DayCard();
@@ -598,6 +698,11 @@ namespace ElGato
             HidePrompt();
             yield return Cat("Hora da verdade. Não pode errar nenhum pino.", 2.4f);
             bool? result = null;
+            AssemblyGame.BoardArt = pcInsideArt;
+            AssemblyGame.PartArt.Clear();
+            if (partArt != null)
+                for (int i = 0; i < GameData.Parts.Length && i < partArt.Length; i++)
+                    if (partArt[i] != null) AssemblyGame.PartArt[GameData.Parts[i].Id] = partArt[i];
             Minigame.Open<AssemblyGame>(_gameCanvas.transform, r => result = r);
             while (!result.HasValue) yield return null;
             if (!result.Value)

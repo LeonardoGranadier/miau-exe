@@ -23,7 +23,7 @@ namespace ElGato
         SpriteRenderer _art;
         float _frustration;
 
-        public enum Pose { Idle, Phone, Angry, Happy, Typing, Box, Sleep, Shocked, Tray, Point, Present }
+        public enum Pose { Idle, Phone, Angry, Happy, Typing, Box, Sleep, Shocked, Tray, Point, Present, Money }
         Sprite _idleSprite;
         Sprite[] _walkFrames;
         Sprite[] _poses = new Sprite[16]; // indexed by Pose; an array survives editor hot reloads

@@ -10,6 +10,7 @@ namespace ElGato
     {
         public event Action Closed;
         public Func<ShopItem, string> TryBuy; // returns null on success, or a message why not
+        public Func<ShopItem, Sprite> Icon;   // optional picture for each item
         public bool IsOpen { get; private set; }
 
         RectTransform _panel, _list;
@@ -77,8 +78,17 @@ namespace ElGato
                 bool owned = _owned != null && _owned(item);
                 var row = UIKit.Panel(_list, "Item", owned ? Palette.SuccessSoft : Palette.ScreenBg, 18).rectTransform;
                 UIKit.TopStretch(row, 98, i * 110);
+                var icon = Icon?.Invoke(item);
+                if (icon != null)
+                {
+                    var pic = UIKit.Node("Icon", row).gameObject.AddComponent<Image>();
+                    pic.sprite = icon;
+                    pic.preserveAspect = true;
+                    pic.raycastTarget = false;
+                    UIKit.Place(pic.rectTransform, new Vector2(0f, 0.5f), new Vector2(16, 0), new Vector2(130, 84), new Vector2(0f, 0.5f));
+                }
                 var name = UIKit.Label(row, $"<b>{item.Name}</b>\n<size=22>{item.Description}</size>", 30, Palette.Ink, TextAlignmentOptions.Left);
-                UIKit.Stretch(name.rectTransform, 24, 420, 6, 6);
+                UIKit.Stretch(name.rectTransform, icon != null ? 164 : 24, 420, 6, 6);
                 var price = UIKit.Label(row, $"R$ {item.Price}", 34, Palette.Ink, TextAlignmentOptions.Right, FontStyles.Bold);
                 UIKit.Place(price.rectTransform, new Vector2(1f, 0.5f), new Vector2(-240, 0), new Vector2(170, 60), new Vector2(1f, 0.5f));
                 if (owned)

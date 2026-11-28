@@ -206,11 +206,22 @@ MonoBehaviour:
   catTyping: {fileID: 21300000, guid: ad1c814924b478999833a1200533c05d, type: 3}
   catHeight: 3.7
   bedroomArt: {fileID: 21300000, guid: c7b6780644991d98fa67a75828e1cf89, type: 3}
-  streetArt: {fileID: 0}
-  storeArt: {fileID: 0}
-  marketArt: {fileID: 0}
-  parrotArt: {fileID: 0}
-  turtleArt: {fileID: 0}
+  streetArt: {fileID: 21300000, guid: d68d47be103d759b781df74262e64c74, type: 3}
+  storeArt: {fileID: 21300000, guid: 3bb31a1856f4a000c80c7b32d0b00836, type: 3}
+  marketArt: {fileID: 21300000, guid: f9591235cae2f5879b9d75d9f80c37ed, type: 3}
+  parrotArt: {fileID: 21300000, guid: 751ed0064cca03e9caa38b3cb981d91b, type: 3}
+  turtleArt: {fileID: 21300000, guid: 6a0559ebc3d98d5a1b8b1b7ac1531bef, type: 3}
+  storeCounterArt: {fileID: 21300000, guid: 3016e3a0e9476fd0e8d6dd7dd8c9c03b, type: 3}
+  marketCounterArt: {fileID: 21300000, guid: d4bb9b4279108e46eb92d66e0c854a3e, type: 3}
+  catMoney: {fileID: 21300000, guid: c0a55baeb1b05eb86ae5bb1a81685d6d, type: 3}
+  catSleepBed: {fileID: 21300000, guid: 4f3c0f692efbee5379b99de425136443, type: 3}
+  pcInsideArt: {fileID: 21300000, guid: 9062a2623bc70b8ab8d418fe175ec442, type: 3}
+  partArt:
+  - {fileID: 21300000, guid: a24fe2a0148aeee2bb65341ab0870e06, type: 3}
+  - {fileID: 21300000, guid: 5f7732548564655168f53d1591844085, type: 3}
+  - {fileID: 21300000, guid: 33006c60532e501acb2b5ea69bb7bd01, type: 3}
+  - {fileID: 21300000, guid: 99f521d1ad055e643b028adfdaf3bee9, type: 3}
+  - {fileID: 21300000, guid: e755a811514b58d7eaaa091c6e3f1460, type: 3}
 --- !u!4 &985154871
 Transform:
   m_ObjectHideFlags: 0

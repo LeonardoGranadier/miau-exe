@@ -26,12 +26,31 @@ namespace ElGato
         Button _power;
         RectTransform _board;
 
+        // Optional art: the open case (pc_vazio) and one picture per part id.
+        public static Sprite BoardArt;
+        public static readonly Dictionary<string, Sprite> PartArt = new Dictionary<string, Sprite>();
+
+        // Slot rectangles in the 1672x941 open-case image (x0, y0, x1, y1, y down).
+        static readonly Dictionary<string, Vector4> ArtSlots = new Dictionary<string, Vector4>
+        {
+            { "cooler", new Vector4(527, 260, 740, 500) },
+            { "ram", new Vector4(800, 157, 940, 567) },
+            { "gpu", new Vector4(330, 590, 750, 660) },
+            { "ssd", new Vector4(540, 712, 805, 808) },
+            { "fonte", new Vector4(1133, 527, 1547, 853) },
+        };
+
         protected override string Title => "Montando o PC novo";
         protected override string HowTo => "Arraste cada peça até o lugar certo na placa-mãe. Depois, LIGUE!";
 
         protected override void Build()
         {
             Duration = 45f;
+            if (BoardArt != null)
+            {
+                BuildWithArt();
+                return;
+            }
             var caseBg = UIKit.Panel(Content, "Case", Palette.Chair, 24).rectTransform;
             UIKit.Place(caseBg, new Vector2(0.5f, 1f), new Vector2(-90, 0), new Vector2(900, 470), new Vector2(0.5f, 1f));
             _board = UIKit.Panel(caseBg, "Motherboard", Palette.Plant, 14).rectTransform;
@@ -82,6 +101,63 @@ namespace ElGato
             _power.interactable = false;
         }
 
+        void BuildWithArt()
+        {
+            // The open case, as big as fits above the parts tray
+            const float h = 470f;
+            float w = h * BoardArt.rect.width / BoardArt.rect.height, k = h / BoardArt.rect.height;
+            var caseImg = UIKit.Node("Case", Content).gameObject.AddComponent<Image>();
+            caseImg.sprite = BoardArt;
+            caseImg.raycastTarget = false;
+            _board = caseImg.rectTransform;
+            UIKit.Place(_board, new Vector2(0.5f, 1f), new Vector2(-70, 0), new Vector2(w, h), new Vector2(0.5f, 1f));
+
+            foreach (var s in Slots)
+            {
+                var r = ArtSlots[s.id];
+                var img = UIKit.Panel(_board, "Slot_" + s.id, Palette.WithAlpha(Palette.Glow, 0.18f), 8);
+                var rt = img.rectTransform;
+                var center = new Vector2(((r.x + r.z) / 2f - BoardArt.rect.width / 2f) * k, (BoardArt.rect.height / 2f - (r.y + r.w) / 2f) * k);
+                UIKit.Place(rt, new Vector2(0.5f, 0.5f), center, new Vector2((r.z - r.x) * k, (r.w - r.y) * k));
+                _slots[s.id] = rt;
+                _slotImages[s.id] = img;
+            }
+
+            var tray = UIKit.Node("Tray", Content);
+            UIKit.Place(tray, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1160, 150), new Vector2(0.5f, 0f));
+            var order = new List<int> { 0, 1, 2, 3, 4 };
+            for (int i = order.Count - 1; i > 0; i--)
+            {
+                int j = Random.Range(0, i + 1);
+                (order[i], order[j]) = (order[j], order[i]);
+            }
+            for (int k2 = 0; k2 < order.Count; k2++)
+            {
+                var s = Slots[order[k2]];
+                var card = UIKit.Panel(tray, "Part_" + s.id, Palette.ScreenBg, 16);
+                var prt = card.rectTransform;
+                UIKit.Place(prt, new Vector2(0.5f, 0.5f), new Vector2((k2 - 2) * 224, 0), new Vector2(200, 140));
+                if (PartArt.TryGetValue(s.id, out var pic))
+                {
+                    var im = UIKit.Node("Pic", prt).gameObject.AddComponent<Image>();
+                    im.sprite = pic;
+                    im.preserveAspect = true;
+                    im.raycastTarget = false;
+                    UIKit.Stretch(im.rectTransform, 10, 10, 8, 34);
+                }
+                var label = UIKit.Label(prt, s.label, 22, Palette.Ink, TextAlignmentOptions.Bottom, FontStyles.Bold);
+                UIKit.Stretch(label.rectTransform, 4, 4, 4, 6);
+                var drag = card.gameObject.AddComponent<DragPart>();
+                drag.id = s.id;
+                drag.RememberHome();
+                drag.Dropped = OnDropped;
+            }
+
+            _power = UIKit.Button(Content, "LIGAR", Palette.Success, Palette.White, 40, PowerOn, 30);
+            UIKit.Place((RectTransform)_power.transform, new Vector2(1f, 1f), new Vector2(0, -150), new Vector2(150, 150), new Vector2(1f, 1f));
+            _power.interactable = false;
+        }
+
         bool OnDropped(DragPart part, Vector2 screenPos)
         {
             if (!Running) return false;
@@ -102,6 +178,15 @@ namespace ElGato
                 prt.pivot = new Vector2(0.5f, 0.5f);
                 prt.anchoredPosition = Vector2.zero;
                 prt.sizeDelta = kv.Value.sizeDelta - new Vector2(8, 8);
+                if (BoardArt != null)
+                {
+                    var cardBg = part.GetComponent<Image>();
+                    cardBg.color = Palette.Clear;
+                    foreach (var t in part.GetComponentsInChildren<TextMeshProUGUI>()) t.gameObject.SetActive(false);
+                    var pic = part.transform.Find("Pic") as RectTransform;
+                    if (pic != null) UIKit.Stretch(pic);
+                    if (part.id == "gpu" || part.id == "ssd") prt.sizeDelta = new Vector2(kv.Value.sizeDelta.x, kv.Value.sizeDelta.x * 0.45f);
+                }
                 part.Locked = true;
                 _slotImages[kv.Key].color = Palette.WithAlpha(Palette.Glow, 0.6f);
                 Sfx.Play("step", 0.6f);
