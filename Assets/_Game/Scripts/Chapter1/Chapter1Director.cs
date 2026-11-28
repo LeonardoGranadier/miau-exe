@@ -22,6 +22,8 @@ namespace ElGato
         [SerializeField] float catHeight = 3.7f;
         [SerializeField] Sprite[] catWalk;
         [SerializeField] Sprite catPhone, catAngry, catHappy, catTyping;
+        [Tooltip("Armrest cut from the room art, drawn in front of El Gato while he sits")]
+        [SerializeField] Sprite chairArm;
         [Tooltip("Where El Gato sits to type: x in world units, y = drop below the floor line")]
         [SerializeField] Vector2 seatPos = new Vector2(2.6f, -0.445f);
 
@@ -45,6 +47,7 @@ namespace ElGato
         float _bubbleUntil, _visibleChars, _frustration;
         bool _isTouch, _hintDismissed, _approved;
         Coroutine _frustrationTween;
+        SpriteRenderer _chairArm;
 
         void Awake()
         {
@@ -233,6 +236,14 @@ namespace ElGato
             bg.transform.localScale = new Vector3(scale, scale, 1f);
             _roomW = roomArt.bounds.size.x * scale;
             _floorY = Img(0, 805).y;
+
+            // Chair armrest overlay (cut at image px 1032,600), only visible while seated.
+            if (chairArm != null)
+            {
+                _chairArm = SpriteFactory.Make("ChairArm", room, chairArm, Img(1032, 600), 40);
+                _chairArm.transform.localScale = new Vector3(scale, scale, 1f);
+                _chairArm.enabled = false;
+            }
 
             // A little life on top of the painting: monitor and lamp glow.
             SpriteFactory.GlowAt("MonitorGlow", room, Img(1220, 450), 5f, Palette.WithAlpha(Palette.Glow, 0.1f), 1);
@@ -481,6 +492,7 @@ namespace ElGato
             _cat.transform.position = new Vector3(seatPos.x, _floorY - seatPos.y, 0f);
             _cat.FaceRight();
             _cat.SetPose(CatController.Pose.Typing);
+            if (_chairArm != null) _chairArm.enabled = true;
             Say(line, 3.2f);
             for (int i = 0; i < 12; i++)
             {
@@ -488,6 +500,7 @@ namespace ElGato
                 yield return Wait(0.27f);
             }
             _cat.ClearPose();
+            if (_chairArm != null) _chairArm.enabled = false;
             _cat.transform.position = new Vector3(seatPos.x + 0.6f, back.y, 0f);
             _cat.inputEnabled = true;
             _state = State.Explore;

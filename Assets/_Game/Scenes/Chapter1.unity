@@ -227,6 +227,7 @@ MonoBehaviour:
   catAngry: {fileID: 21300000, guid: 5ad25ff40b0590ae98ae085d81ee92a9, type: 3}
   catHappy: {fileID: 21300000, guid: df0675c77133b7cd3bc5f7e0a0a23fbd, type: 3}
   catTyping: {fileID: 21300000, guid: ad1c814924b478999833a1200533c05d, type: 3}
+  chairArm: {fileID: 21300000, guid: 4d899f011b2b62d269936a7e7f4f3ceb, type: 3}
   seatPos: {x: 2.6, y: -0.445}
 --- !u!4 &358740024
 Transform:
