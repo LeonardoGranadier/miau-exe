@@ -54,6 +54,11 @@ namespace ElGato
         public static readonly Color Parrot = H("#4FB06A");
         public static readonly Color Shell = H("#6B8E4E");
 
+        // Livestream (Chapter 4)
+        public static readonly Color Live = H("#E5484D");
+        public static readonly Color BipBubble = H("#D8F7F8");
+        public static readonly Color Purple = H("#8B5CF6");
+
         // Character
         public static readonly Color FurPrimary = H("#9A9AB0");
         public static readonly Color FurShade = H("#7C7C94");

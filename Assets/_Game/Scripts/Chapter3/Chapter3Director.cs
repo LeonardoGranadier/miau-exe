@@ -739,12 +739,14 @@ namespace ElGato
             UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(1600, 50));
             var e = UIKit.Label(card, "Próximo: Capítulo 4 - A Live (e o BIP)", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
             UIKit.Place(e.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(1500, 60));
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Glow, Palette.Ink, 36, () =>
+            var next = UIKit.Button(card, "Continuar: Capítulo 4", Palette.Glow, Palette.Ink, 36, () => SceneManager.LoadScene("Chapter4"), 36);
+            UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -160), new Vector2(520, 90));
+            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 30, () =>
             {
                 Progress.ResetAll();
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            }, 36);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -160), new Vector2(380, 90));
+            }, 30);
+            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -270), new Vector2(340, 74));
             UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
             Debug.Log("[Chapter3] End card shown.");
         }
