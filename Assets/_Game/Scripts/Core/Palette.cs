@@ -28,6 +28,21 @@ namespace ElGato
         public static readonly Color Moon = H("#F4F1D0");
         public static readonly Color CodeLine = H("#1A5E6B");
 
+        // Office (Chapter 2): cold, grey-blue corporate
+        public static readonly Color OfficeWall = H("#4E5A72");
+        public static readonly Color OfficeWallDark = H("#434E64");
+        public static readonly Color Carpet = H("#3A4155");
+        public static readonly Color CarpetLine = H("#333A4D");
+        public static readonly Color Cubicle = H("#7D8799");
+        public static readonly Color CubicleDark = H("#646E82");
+        public static readonly Color DaySky = H("#9FC3E0");
+        public static readonly Color DayCity = H("#6F8AA6");
+        public static readonly Color Fluorescent = H("#EAF4F2");
+        public static readonly Color Plant = H("#4F8A5B");
+        public static readonly Color Wood = H("#8A6A4F");
+        public static readonly Color Cardboard = H("#B98A55");
+        public static readonly Color BossBubble = H("#FBE3C4");
+
         // Character
         public static readonly Color FurPrimary = H("#9A9AB0");
         public static readonly Color FurShade = H("#7C7C94");

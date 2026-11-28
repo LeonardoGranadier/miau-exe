@@ -23,10 +23,10 @@ namespace ElGato
         SpriteRenderer _art;
         float _frustration;
 
-        public enum Pose { Idle, Phone, Angry, Happy, Typing }
+        public enum Pose { Idle, Phone, Angry, Happy, Typing, Box, Sleep, Shocked, Tray, Point, Present }
         Sprite _idleSprite;
         Sprite[] _walkFrames;
-        Sprite[] _poses = new Sprite[5]; // indexed by Pose; an array survives editor hot reloads
+        Sprite[] _poses = new Sprite[16]; // indexed by Pose; an array survives editor hot reloads
         Pose _pose = Pose.Idle;
         float _poseUntil, _artHeight, _walkFrameTime;
         int _walkFrame;
@@ -46,8 +46,8 @@ namespace ElGato
             _visual.SetParent(transform, false);
             _idleSprite = art;
             _artHeight = height;
-            _art = SpriteFactory.Make("Art", _visual, art, Vector3.zero, O + 5);
-            ShowSprite(art, false);
+            _art = SpriteFactory.Make("Art", _visual, art, Vector3.zero, artOrder);
+            ShowSprite(art, false, true);
         }
 
         // Optional drawn poses and walk cycle (any can be null).
@@ -60,6 +60,9 @@ namespace ElGato
             _poses[(int)Pose.Typing] = typing;
         }
 
+        public void SetPoseSprite(Pose pose, Sprite sprite) => _poses[(int)pose] = sprite;
+        public bool HasPose(Pose pose) => _poses[(int)pose] != null;
+
         // Hold a pose for some seconds (0 = until changed). Walking interrupts timed poses.
         public void SetPose(Pose pose, float seconds = 0f)
         {
@@ -69,6 +72,21 @@ namespace ElGato
 
         public void ClearPose() => _pose = Pose.Idle;
 
+        float? _autoX;
+        public float autoSpeedScale = 1f;
+        public int artOrder = O + 5; // sorting order of the drawn sprite (set before Init)
+        public Transform Visual => _visual;
+        public bool IsAutoWalking => _autoX.HasValue;
+
+        // Walk by itself to a world x (ignores player input until it arrives).
+        public void WalkTo(float x) => _autoX = x;
+
+        public IEnumerator WalkToRoutine(float x)
+        {
+            WalkTo(x);
+            while (_autoX.HasValue) yield return null;
+        }
+
         public void FaceRight(bool right = true)
         {
             _facing = right ? 1f : -1f;
@@ -76,9 +94,9 @@ namespace ElGato
         }
 
         // Full-canvas poses share the idle scale; walk frames are cropped, so they scale to the cat height.
-        void ShowSprite(Sprite sprite, bool cropped)
+        void ShowSprite(Sprite sprite, bool cropped, bool force = false)
         {
-            if (_art.sprite == sprite) return;
+            if (_art.sprite == sprite && !force) return;
             _art.sprite = sprite;
             float s = cropped ? _artHeight / sprite.bounds.size.y * 0.985f : _artHeight / _idleSprite.bounds.size.y;
             _art.transform.localScale = new Vector3(s, s, 1f);
@@ -192,7 +210,15 @@ namespace ElGato
             }
 
             var p = transform.position;
-            p.x = Mathf.Clamp(p.x + x * speed * Time.deltaTime, minX, maxX);
+            if (_autoX.HasValue)
+            {
+                // Scripted walk (cutscenes, NPCs)
+                float target = _autoX.Value;
+                x = Mathf.Sign(target - p.x);
+                p.x = Mathf.MoveTowards(p.x, target, speed * autoSpeedScale * Time.deltaTime);
+                if (Mathf.Approximately(p.x, target)) _autoX = null;
+            }
+            else p.x = Mathf.Clamp(p.x + x * speed * Time.deltaTime, minX, maxX);
             transform.position = p;
 
             bool wasMoving = IsMoving;
