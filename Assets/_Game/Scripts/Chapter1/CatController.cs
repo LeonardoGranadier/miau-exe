@@ -26,7 +26,7 @@ namespace ElGato
         public enum Pose { Idle, Phone, Angry, Happy, Typing }
         Sprite _idleSprite;
         Sprite[] _walkFrames;
-        readonly System.Collections.Generic.Dictionary<Pose, Sprite> _poses = new System.Collections.Generic.Dictionary<Pose, Sprite>();
+        Sprite[] _poses = new Sprite[5]; // indexed by Pose; an array survives editor hot reloads
         Pose _pose = Pose.Idle;
         float _poseUntil, _artHeight, _walkFrameTime;
         int _walkFrame;
@@ -54,10 +54,10 @@ namespace ElGato
         public void SetPoseArt(Sprite[] walk, Sprite phone, Sprite angry, Sprite happy, Sprite typing)
         {
             if (walk != null && walk.Length > 0 && System.Array.TrueForAll(walk, f => f != null)) _walkFrames = walk;
-            if (phone != null) _poses[Pose.Phone] = phone;
-            if (angry != null) _poses[Pose.Angry] = angry;
-            if (happy != null) _poses[Pose.Happy] = happy;
-            if (typing != null) _poses[Pose.Typing] = typing;
+            _poses[(int)Pose.Phone] = phone;
+            _poses[(int)Pose.Angry] = angry;
+            _poses[(int)Pose.Happy] = happy;
+            _poses[(int)Pose.Typing] = typing;
         }
 
         // Hold a pose for some seconds (0 = until changed). Walking interrupts timed poses.
@@ -101,7 +101,8 @@ namespace ElGato
                 return;
             }
             _walkFrameTime = 0f;
-            if (_pose != Pose.Idle && _poses.TryGetValue(_pose, out var poseSprite)) ShowSprite(poseSprite, false);
+            var poseSprite = _poses[(int)_pose];
+            if (_pose != Pose.Idle && poseSprite != null) ShowSprite(poseSprite, false);
             else ShowSprite(_idleSprite, false);
         }
 

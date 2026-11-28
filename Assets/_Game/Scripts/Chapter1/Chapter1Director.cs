@@ -22,6 +22,8 @@ namespace ElGato
         [SerializeField] float catHeight = 3.7f;
         [SerializeField] Sprite[] catWalk;
         [SerializeField] Sprite catPhone, catAngry, catHappy, catTyping;
+        [Tooltip("Where El Gato sits to type: x in world units, y = drop below the floor line")]
+        [SerializeField] Vector2 seatPos = new Vector2(2.6f, -0.445f);
 
         enum State { Intro, Explore, Phone, Ending }
 
@@ -476,7 +478,7 @@ namespace ElGato
             _cat.inputEnabled = false;
             _prompt.gameObject.SetActive(false);
             var back = _cat.transform.position;
-            _cat.transform.position = new Vector3(Img(1000, 0).x, _floorY, 0f);
+            _cat.transform.position = new Vector3(seatPos.x, _floorY - seatPos.y, 0f);
             _cat.FaceRight();
             _cat.SetPose(CatController.Pose.Typing);
             Say(line, 3.2f);
@@ -486,7 +488,7 @@ namespace ElGato
                 yield return Wait(0.27f);
             }
             _cat.ClearPose();
-            _cat.transform.position = new Vector3(Img(1080, 0).x, back.y, 0f);
+            _cat.transform.position = new Vector3(seatPos.x + 0.6f, back.y, 0f);
             _cat.inputEnabled = true;
             _state = State.Explore;
         }
