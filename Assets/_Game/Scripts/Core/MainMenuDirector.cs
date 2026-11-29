@@ -111,7 +111,7 @@ namespace ElGato
             });
             MenuButton(_main, "Escolher capítulo", Palette.Props, Palette.Paper, ref y, () => Show(_chapters));
             MenuButton(_main, "Opções", Palette.Props, Palette.Paper, ref y, () => Show(_options));
-            if (!Application.isMobilePlatform)
+            if (!Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer) // no "quit" on phones or in the browser
                 MenuButton(_main, "Sair", Palette.WithAlpha(Palette.Live, 0.9f), Palette.White, ref y, () =>
                 {
 #if UNITY_EDITOR

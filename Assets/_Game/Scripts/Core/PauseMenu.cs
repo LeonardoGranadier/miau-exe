@@ -41,7 +41,7 @@ namespace ElGato
             AddButton("Continuar", Palette.Glow, Palette.Ink, ref y, Toggle);
             Settings.AddRows(_panel, ref y);
             AddButton("Menu principal", Palette.Props, Palette.Paper, ref y, () => { Resume(); GameSave.ToMenu(); });
-            if (!Application.isMobilePlatform)
+            if (!Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer) // no "quit" on phones or in the browser
                 AddButton("Sair do jogo", Palette.Live, Palette.White, ref y, () =>
                 {
 #if UNITY_EDITOR
