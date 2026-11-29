@@ -51,6 +51,18 @@ Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluí
 
 ---
 
+## Correção: "Montar o PC" (Cap. 3) não encaixava as peças
+
+Causa: ao gerar a versão para navegador, o projeto passou a usar a plataforma WebGL, em que as imagens são importadas menores (1024 px).
+Os encaixes eram calculados em pixels da imagem original (1672 px), então ficaram deslocados (alguns fora do gabinete).
+O mesmo afetava o recorte da mesa na entrevista do Cap. 1.
+
+- Encaixes e recorte da mesa agora são calculados na escala da pintura original, funcionando em qualquer tamanho de imagem (inclusive na versão web).
+- O projeto voltou para a plataforma de PC (imagens em qualidade cheia no Editor); o script da versão web (`Tools/build_webgl.cs`) volta sozinho para PC no fim.
+- Testado no Play em 1920×1080 e 1280×720: peça errada é recusada; as 5 peças encaixam e o LIGAR libera.
+
+---
+
 ## Relatório: menu principal 2.0
 
 | Item | Agora |

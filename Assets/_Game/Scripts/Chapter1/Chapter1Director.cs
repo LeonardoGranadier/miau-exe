@@ -661,9 +661,12 @@ namespace ElGato
 
             // Renata stands behind the desk; the front of the desk (cut from the painting) is drawn over her legs.
             if (renataArt != null) Person("Renata", set, renataArt, Img(878, 772), catHeight * 0.98f, true, 20);
+            // The texture may be imported smaller than the 1672x941 painting (e.g. the web build), so the cut and the
+            // pixels-per-unit follow the real texture size.
             var tex = interviewArt.texture;
-            var deskRect = new Rect(742, 941 - 796, 1012 - 742, 796 - 611); // image px 742..1012 x 611..796
-            var desk = SpriteFactory.Make("DeskFront", set, Sprite.Create(tex, deskRect, new Vector2(0.5f, 0.5f), 100f), Img(877, 703.5f), 30);
+            float f = tex.width / 1672f;
+            var deskRect = new Rect(742 * f, (941 - 796) * f, (1012 - 742) * f, (796 - 611) * f); // painting px 742..1012 x 611..796
+            var desk = SpriteFactory.Make("DeskFront", set, Sprite.Create(tex, deskRect, new Vector2(0.5f, 0.5f), 100f * f), Img(877, 703.5f), 30);
             desk.transform.localScale = new Vector3(scale, scale, 1f);
             // The octopus from IT stands by the cabinet, El Gato sits in the left chair facing them.
             if (polvoArt != null) Person("Polvo", set, polvoArt, Img(1290, 838), catHeight * 1.0f, true, 22);

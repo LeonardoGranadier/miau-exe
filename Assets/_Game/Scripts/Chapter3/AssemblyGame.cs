@@ -104,8 +104,10 @@ namespace ElGato
         void BuildWithArt()
         {
             // The open case, as big as fits above the parts tray
-            const float h = 470f;
-            float w = h * BoardArt.rect.width / BoardArt.rect.height, k = h / BoardArt.rect.height;
+            // Slot coordinates are in the 1672x941 painting; the imported texture may be smaller (web build),
+            // so everything is laid out in painting pixels and scaled to the on-screen size.
+            const float h = 470f, ArtW = 1672f, ArtH = 941f;
+            float w = h * ArtW / ArtH, k = h / ArtH;
             var caseImg = UIKit.Node("Case", Content).gameObject.AddComponent<Image>();
             caseImg.sprite = BoardArt;
             caseImg.raycastTarget = false;
@@ -117,7 +119,7 @@ namespace ElGato
                 var r = ArtSlots[s.id];
                 var img = UIKit.Panel(_board, "Slot_" + s.id, Palette.WithAlpha(Palette.Glow, 0.18f), 8);
                 var rt = img.rectTransform;
-                var center = new Vector2(((r.x + r.z) / 2f - BoardArt.rect.width / 2f) * k, (BoardArt.rect.height / 2f - (r.y + r.w) / 2f) * k);
+                var center = new Vector2(((r.x + r.z) / 2f - ArtW / 2f) * k, (ArtH / 2f - (r.y + r.w) / 2f) * k);
                 UIKit.Place(rt, new Vector2(0.5f, 0.5f), center, new Vector2((r.z - r.x) * k, (r.w - r.y) * k));
                 _slots[s.id] = rt;
                 _slotImages[s.id] = img;
