@@ -444,21 +444,9 @@ namespace ElGato
 
         IEnumerator IntroRoutine()
         {
-            var card = UIKit.Node("IntroCard", _fader.transform);
-            UIKit.Stretch(card);
-            var c1 = UIKit.Label(card, "CAPÍTULO 1", 40, Palette.Glow, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(c1.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(1400, 60));
-            var c2 = UIKit.Label(card, "Procura-se Vaga", 96, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(c2.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1400, 130));
-            var c3 = UIKit.Label(card, "Um gato. Um sonho. Zero vagas.", 34, Palette.Warn);
-            UIKit.Place(c3.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(1400, 60));
-            UIKit.Pop(c2.rectTransform, 0.1f, 0.5f);
-            Sfx.Play("chime", 0.35f);
-
             _cat.inputEnabled = false;
-            yield return Wait(2.6f);
+            yield return ChapterCard.Opening(_fader.transform, 1, "CAPÍTULO 1", "Procura-se Vaga", "Um gato. Um sonho. Zero vagas.", 2.8f);
             yield return Fade(1f, 0f, 1f);
-            Destroy(card.gameObject);
             _fader.blocksRaycasts = false;
             if (_state != State.Intro) yield break; // something (a phone call) already took over
 
@@ -839,8 +827,8 @@ namespace ElGato
             {
                 new ChapterEnd.Stat("Currículos enviados", _phone.Sent.ToString()),
                 new ChapterEnd.Stat("Rejeições", Mathf.Max(0, _phone.Sent - 1).ToString()),
-                new ChapterEnd.Stat("Entrevista", interviewArt == null ? "-" : (_honest ? "Sincero" : "Exagerou")),
-                new ChapterEnd.Stat("Lógica de primeira", interviewArt == null ? "-" : $"{_logicRight}/{_logicCount}"),
+                new ChapterEnd.Stat("Entrevista", interviewArt == null ? null : (_honest ? "Sincero" : "Exagerou")),
+                new ChapterEnd.Stat("Lógica de primeira", interviewArt == null || _logicCount == 0 ? null : $"{_logicRight}/{_logicCount}"),
                 new ChapterEnd.Stat("Vaga", "Dev Júnior"),
             }, "Segunda-feira, 8h. O chefe é um buldogue. E ele já não gostou de você.",
             () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));

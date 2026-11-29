@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System;
 using TMPro;
 using UnityEngine;
@@ -44,58 +45,121 @@ namespace ElGato
             public Stat(string label, string value) { Label = label; Value = value; }
         }
 
+        // Returns the left text column (over the closing art) so a chapter can add its own extra box.
         public static RectTransform Show(Transform parent, int chapter, string headline, Color headlineColor, Stat[] stats,
             string teaser, Action replay)
         {
             GameSave.CompleteChapter(chapter);
             Sfx.Play("fanfare", 0.4f);
 
-            var card = UIKit.Stretch(UIKit.Node("ChapterEnd", parent));
-            var small = UIKit.Label(card, $"FIM DO CAPÍTULO {chapter}", 34, Palette.Glow, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(small.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -70), new Vector2(1600, 50));
-            var title = UIKit.Label(card, GameSave.ChapterNames[chapter - 1], 82, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(title.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -122), new Vector2(1700, 110));
-            var head = UIKit.Label(card, headline, 34, headlineColor, TextAlignmentOptions.Center);
-            UIKit.Place(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0, -236), new Vector2(1600, 56));
-            UIKit.Pop(title.rectTransform, 0.08f, 0.5f);
-
-            // Summary panel: two columns of label/value
-            if (stats != null && stats.Length > 0)
+            var art = ChapterCard.EndingArt(chapter);
+            RectTransform frame, card;
+            if (art != null)
             {
-                int rows = Mathf.CeilToInt(stats.Length / 2f);
-                var panel = UIKit.Panel(card, "Summary", Palette.WithAlpha(Palette.Wall, 0.9f), 26).rectTransform;
-                UIKit.Place(panel, new Vector2(0.5f, 1f), new Vector2(0, -312), new Vector2(1240, 40 + rows * 64));
-                for (int i = 0; i < stats.Length; i++)
+                frame = ChapterCard.Backdrop(parent, art, out _);
+                frame.parent.name = "ChapterEnd";
+                card = ChapterCard.LeftColumn(frame, 0.05f, 0.49f);
+            }
+            else
+            {
+                frame = UIKit.Stretch(UIKit.Node("ChapterEnd", parent));
+                card = ChapterCard.LeftColumn(frame, 0.2f, 0.8f);
+            }
+
+            float y = 0f;
+            var small = UIKit.Label(card, $"FIM DO CAPÍTULO {chapter}", 30, Palette.Glow, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(small.rectTransform, 40, y);
+            y += 44;
+            var title = UIKit.Label(card, GameSave.ChapterNames[chapter - 1], 74, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
+            title.enableAutoSizing = true;
+            title.fontSizeMin = 40;
+            title.fontSizeMax = 74;
+            UIKit.TopStretch(title.rectTransform, 90, y);
+            y += 96;
+            var head = UIKit.Label(card, headline, 30, headlineColor, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            head.enableAutoSizing = true;
+            head.fontSizeMin = 22;
+            head.fontSizeMax = 30;
+            UIKit.TopStretch(head.rectTransform, 84, y);
+            y += 96;
+            UIKit.Pop(title.rectTransform, 0.06f, 0.4f);
+
+            // Summary: one row per number that was really recorded (no fake zeros for missing data).
+            var shown = new List<Stat>();
+            if (stats != null)
+                foreach (var st in stats)
+                    if (st != null && !string.IsNullOrEmpty(st.Value) && st.Value != "-") shown.Add(st);
+            if (shown.Count > 0)
+            {
+                const float row = 50f;
+                var panel = UIKit.Panel(card, "Summary", Palette.WithAlpha(Palette.Ink, 0.72f), 22).rectTransform;
+                UIKit.TopStretch(panel, 24 + shown.Count * row, y);
+                for (int i = 0; i < shown.Count; i++)
                 {
-                    int col = i % 2, row = i / 2;
                     var cell = UIKit.Node("Stat", panel);
-                    UIKit.Place(cell, new Vector2(col == 0 ? 0f : 0.5f, 1f), new Vector2(30, -20 - row * 64), new Vector2(570, 60), new Vector2(0f, 1f));
-                    var l = UIKit.Label(cell, stats[i].Label, 26, Palette.PropsLight, TextAlignmentOptions.Left);
-                    UIKit.Stretch(l.rectTransform, 0, 220, 0, 0);
-                    var v = UIKit.Label(cell, stats[i].Value, 30, Palette.Paper, TextAlignmentOptions.Right, FontStyles.Bold);
-                    UIKit.Stretch(v.rectTransform, 300, 20, 0, 0);
+                    UIKit.TopStretch(cell, row, 12 + i * row, 26, 26);
+                    var l = UIKit.Label(cell, shown[i].Label, 25, Palette.PropsLight, TextAlignmentOptions.Left);
+                    UIKit.Stretch(l.rectTransform, 0, 0, 0, 0);
+                    var v = UIKit.Label(cell, shown[i].Value, 29, Palette.Paper, TextAlignmentOptions.Right, FontStyles.Bold);
+                    UIKit.Stretch(v.rectTransform, 0, 0, 0, 0);
+                    CountUp(v, shown[i].Value, 0.15f + i * 0.08f);
                 }
             }
 
             if (!string.IsNullOrEmpty(teaser))
             {
-                var tz = UIKit.Label(card, teaser, 30, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Italic);
-                UIKit.Place(tz.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 200), new Vector2(1600, 60), new Vector2(0.5f, 0f));
+                var tz = UIKit.Label(card, teaser, 26, Palette.Warn, TextAlignmentOptions.BottomLeft, FontStyles.Italic);
+                tz.enableAutoSizing = true;
+                tz.fontSizeMin = 20;
+                tz.fontSizeMax = 26;
+                tz.rectTransform.anchorMin = new Vector2(0f, 0f);
+                tz.rectTransform.anchorMax = new Vector2(1f, 0f);
+                tz.rectTransform.pivot = new Vector2(0f, 0f);
+                tz.rectTransform.offsetMin = new Vector2(0, 104);
+                tz.rectTransform.offsetMax = new Vector2(0, 184);
             }
 
-            // Buttons
-            if (chapter < GameSave.ChapterCount)
+            // Buttons along the bottom of the column: primary (cyan) first.
+            bool hasNext = chapter < GameSave.ChapterCount;
+            float x0 = 0f;
+            if (hasNext)
             {
-                var next = UIKit.Button(card, $"Continuar: Capítulo {chapter + 1}", Palette.Glow, Palette.Ink, 32,
-                    () => GameSave.LoadChapter(chapter + 1), 30);
-                UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0f), new Vector2(-180, 70), new Vector2(500, 90), new Vector2(0.5f, 0f));
+                var next = UIKit.Button(card, $"Continuar: Cap. {chapter + 1}", Palette.Glow, Palette.Ink, 28,
+                    () => GameSave.LoadChapter(chapter + 1), 26);
+                BottomButton(next, x0, 0.44f);
+                x0 = 0.46f;
             }
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 28, () => replay?.Invoke(), 26);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0f), new Vector2(chapter < GameSave.ChapterCount ? 250 : -170, 70), new Vector2(300, 90), new Vector2(0.5f, 0f));
-            var menu = UIKit.Button(card, "Menu", Palette.Props, Palette.Paper, 28, GameSave.ToMenu, 26);
-            UIKit.Place((RectTransform)menu.transform, new Vector2(0.5f, 0f), new Vector2(chapter < GameSave.ChapterCount ? 500 : 170, 70), new Vector2(180, 90), new Vector2(0.5f, 0f));
+            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 26, () => replay?.Invoke(), 24);
+            BottomButton(again, x0, hasNext ? 0.79f : 0.48f);
+            var menu = UIKit.Button(card, "Menu", Palette.Props, Palette.Paper, 26, GameSave.ToMenu, 24);
+            BottomButton(menu, hasNext ? 0.81f : 0.5f, hasNext ? 1f : 0.75f);
             Debug.Log($"[Chapter{chapter}] End card shown.");
             return card;
+        }
+
+        static void BottomButton(UnityEngine.UI.Button b, float xMin, float xMax)
+        {
+            var rt = (RectTransform)b.transform;
+            rt.anchorMin = new Vector2(xMin, 0f);
+            rt.anchorMax = new Vector2(xMax, 0f);
+            rt.pivot = new Vector2(0.5f, 0f);
+            rt.offsetMin = new Vector2(0, 0);
+            rt.offsetMax = new Vector2(0, 84);
+            var t = b.GetComponentInChildren<TextMeshProUGUI>();
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 18;
+            t.fontSizeMax = t.fontSize;
+        }
+
+        // Plain numbers count up quickly (0.6 s); anything else ("3 de 5", "Sincero") just appears.
+        static void CountUp(TextMeshProUGUI label, string value, float delay)
+        {
+            if (!int.TryParse(value, out int target) || target <= 1) return;
+            label.text = "0";
+            Tween.Delay(delay, () => Tween.Run(0.6f, t =>
+            {
+                if (label != null) label.text = Mathf.RoundToInt(target * Tween.OutCubic(t)).ToString();
+            }, null, true));
         }
     }
 }

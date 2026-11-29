@@ -664,25 +664,29 @@ namespace ElGato
             if (conflict)
             {
                 var box = UIKit.Panel(card, "EndingChoice", Palette.WithAlpha(Palette.Warn, 0.95f), 24).rectTransform;
-                UIKit.Place(box, new Vector2(0.5f, 0f), new Vector2(0, 186), new Vector2(1240, 110), new Vector2(0.5f, 0f));
+                box.anchorMin = new Vector2(0f, 0f);
+                box.anchorMax = new Vector2(1f, 0f);
+                box.pivot = new Vector2(0.5f, 0f);
+                box.offsetMin = new Vector2(0, 100);
+                box.offsetMax = new Vector2(0, 250);
                 var q = UIKit.Label(box, $"Sua campanha já usa o final {(previous ? "BOM" : "RUIM")}. Qual final seguir nos Capítulos 5 e 6?",
-                    26, Palette.Ink, TextAlignmentOptions.Left, FontStyles.Bold);
-                UIKit.Stretch(q.rectTransform, 24, 520, 6, 6);
+                    24, Palette.Ink, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+                UIKit.Stretch(q.rectTransform, 20, 20, 12, 70);
                 TextMeshProUGUI status = null;
                 var keep = UIKit.Button(box, "Manter o anterior", Palette.Props, Palette.Paper, 24, () =>
                 {
                     PlayerPrefs.SetInt(BipKindKey, previous ? 1 : 0); PlayerPrefs.Save();
                     status.text = "Mantido o final " + (previous ? "BOM" : "RUIM") + ".";
                 }, 18);
-                UIKit.Place((RectTransform)keep.transform, new Vector2(1f, 0.5f), new Vector2(-260, 0), new Vector2(230, 64), new Vector2(1f, 0.5f));
+                UIKit.Place((RectTransform)keep.transform, new Vector2(0f, 0f), new Vector2(20, 12), new Vector2(230, 56), new Vector2(0f, 0f));
                 var use = UIKit.Button(box, "Usar este", Palette.Ink, Palette.Paper, 24, () =>
                 {
                     PlayerPrefs.SetInt(BipKindKey, kind ? 1 : 0); PlayerPrefs.Save();
                     status.text = "Agora a campanha segue o final " + (kind ? "BOM" : "RUIM") + ".";
                 }, 18);
-                UIKit.Place((RectTransform)use.transform, new Vector2(1f, 0.5f), new Vector2(-16, 0), new Vector2(230, 64), new Vector2(1f, 0.5f));
-                status = UIKit.Label(card, "Enquanto você não escolher, vale o anterior.", 24, Palette.Paper, TextAlignmentOptions.Center);
-                UIKit.Place(status.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 160), new Vector2(1200, 30), new Vector2(0.5f, 0f));
+                UIKit.Place((RectTransform)use.transform, new Vector2(0f, 0f), new Vector2(264, 12), new Vector2(200, 56), new Vector2(0f, 0f));
+                status = UIKit.Label(box, "Enquanto você não escolher, vale o anterior.", 20, Palette.Ink, TextAlignmentOptions.Left);
+                UIKit.Place(status.rectTransform, new Vector2(0f, 0f), new Vector2(480, 12), new Vector2(360, 56), new Vector2(0f, 0f));
             }
             Debug.Log("[Chapter4] End card shown (" + (kind ? "kind" : "evil") + ").");
         }
@@ -857,17 +861,7 @@ namespace ElGato
 
         IEnumerator TitleCard(string small, string big, string tagline, float hold)
         {
-            var card = UIKit.Stretch(UIKit.Node("Card", _fader.transform));
-            var a = UIKit.Label(card, small, 40, Palette.Glow, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(1500, 60));
-            var b = UIKit.Label(card, big, 110, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1600, 140));
-            var c = UIKit.Label(card, tagline, 38, Palette.Warn);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -95), new Vector2(1500, 60));
-            UIKit.Pop(b.rectTransform, 0.1f, 0.5f);
-            Sfx.Play("chime", 0.35f);
-            yield return new WaitForSeconds(hold);
-            Destroy(card.gameObject);
+            yield return ChapterCard.Opening(_fader.transform, ChapterCard.ChapterFrom(small), small, big, tagline, hold);
         }
 
         IEnumerator LiveCard(int number, string subtitle)

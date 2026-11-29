@@ -871,17 +871,7 @@ namespace ElGato
 
         IEnumerator TitleCard(string small, string big, string tagline, float hold)
         {
-            var card = UIKit.Stretch(UIKit.Node("Card", _fader.transform));
-            var a = UIKit.Label(card, small, 40, Palette.Glow, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(1500, 60));
-            var b = UIKit.Label(card, big, 96, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1600, 130));
-            var c = UIKit.Label(card, tagline, 38, Palette.Warn);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -90), new Vector2(1500, 60));
-            UIKit.Pop(b.rectTransform, 0.1f, 0.5f);
-            Sfx.Play("chime", 0.35f);
-            yield return new WaitForSeconds(hold);
-            Destroy(card.gameObject);
+            yield return ChapterCard.Opening(_fader.transform, ChapterCard.ChapterFrom(small), small, big, tagline, hold);
         }
 
         IEnumerator DayCard()

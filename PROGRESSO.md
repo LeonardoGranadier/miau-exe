@@ -1,6 +1,6 @@
 # MIAU.EXE — A Vida de um Dev: progresso do plano de evolução
 
-Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complementado por [PROMPT_CLAUDE_ATUALIZADO.md](PROMPT_CLAUDE_ATUALIZADO.md) e [MIAU_EXE_NPCS_E_MISSOES.md](MIAU_EXE_NPCS_E_MISSOES.md). Cada entrega termina com relatório e commit.
+Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complementado por [PROMPT_CLAUDE_ATUALIZADO.md](PROMPT_CLAUDE_ATUALIZADO.md) e [MIAU_EXE_NPCS_E_MISSOES.md](MIAU_EXE_NPCS_E_MISSOES.md), e pela reformulação de interface [PROMPT_CLAUDE_UI.md](PROMPT_CLAUDE_UI.md). Cada entrega termina com relatório e commit.
 
 ## Checklist das entregas
 
@@ -13,6 +13,13 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] Sistema de missões e caixa de diálogo (13 missões cadastradas)
   - [x] 3b: Cap. 1 (entrevista com Renata e Polvo, ligação da mãe)
   - [ ] 3c: Cap. 2 (colegas, sala do chefe, horas extras, missões do Nestor, Pip, Rafa e Renata)
+- [ ] **Interface MIAU.EXE** (plano de UI)
+  - [x] Telas de abertura e encerramento dos 6 capítulos
+  - [ ] PeixeCode (editor legível)
+  - [ ] Desktop PeixeOS e PeixeJobs
+  - [ ] Celular e entrevista no estilo novo
+  - [ ] Novos tipos de desafio
+  - [ ] Playtest completo
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
 - [ ] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
@@ -22,6 +29,24 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: telas de capítulo (UI, etapa 1)
+
+| Item | Antes | Agora |
+|---|---|---|
+| Abertura | Texto centralizado em fundo liso, cada capítulo com o seu código | Componente único (`Core/ChapterCard.cs`) com a arte de abertura; número, título e frase à esquerda, personagem livre à direita; arte aparece em 0,3 s; no máximo 3 s; qualquer tecla ou clique pula |
+| Encerramento | Texto centralizado | Arte de encerramento ao fundo; coluna à esquerda com título, frase, resumo, dica e botões (Continuar em ciano); números contam rapidamente; campos sem dado ficam escondidos (sem zeros falsos) |
+| Cap. 4 | Caixa de escolha de final no centro | A mesma caixa, dentro da coluna |
+| Cap. 6 | Tela "FIM" em texto | Pôr do sol como fundo do resumo, depois das cenas de cada final (os finais diferentes continuam iguais) |
+| Proporções | | A arte nunca estica nem corta: faixas escuras nas bordas em 20:9 e 4:3 |
+
+Testes: as 12 telas capturadas em 1920×1080; algumas em 2400×1080, 1440×1080 e 750×410; 0 erros; 21 testes automáticos passando.
+Ajustes depois das capturas: arte que não aparecia com o jogo pausado; espaço grande entre título e frase.
+
+Incidente: um teste meu rodou por cima de uma partida do Cap. 6 em andamento e apagou o checkpoint "Andar 2"; ele foi restaurado.
+Agora o save é copiado antes dos testes e restaurado depois, e nada é testado com o jogo aberto.
 
 ---
 

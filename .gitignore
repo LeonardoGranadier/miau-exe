@@ -142,3 +142,6 @@ crashlytics-build.properties
 
 # Source art packs from ChatGPT (imported copies live in Assets/_Game/Art)
 /MIAU_EXE_Novos_Assets/
+
+# UI upgrade pack from ChatGPT (imported copies live in Assets/_Game/Resources)
+/MIAU_EXE_Upgrade_UI/

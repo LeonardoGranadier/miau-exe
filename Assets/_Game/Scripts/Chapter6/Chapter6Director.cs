@@ -926,19 +926,41 @@ namespace ElGato
             GameSave.CompleteChapter(6);
             GameSave.MarkEnding(_kind ? GameSave.Ending.FinalKind : GameSave.Ending.FinalEvil);
             _fader.blocksRaycasts = true;
-            var card = UIKit.Stretch(UIKit.Node("EndCard", _fader.transform));
-            var a = UIKit.Label(card, "FIM", 150, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 230), new Vector2(1500, 180));
-            var b = UIKit.Label(card, _kind ? "El Gato e o BIP: o melhor estúdio indie da cidade." : "El Gato: fez tudo sozinho. Do jeito difícil.", 38, _kind ? Palette.Success : Palette.Warn);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(1600, 60));
-            var c = UIKit.Label(card, $"Vezes que os guardas te viram: {_caughtCount}", 30, Palette.Paper);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(1500, 50));
-            var tip = UIKit.Label(card, _kind ? "Você viu o final bom!" : "Existe outro final... tente ser gentil com o BIP no Capítulo 4.", 28, Palette.Glow);
-            UIKit.Place(tip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(1500, 50));
-            var start = UIKit.Button(card, "Menu principal", Palette.Glow, Palette.Ink, 34, GameSave.ToMenu, 34);
-            UIKit.Place((RectTransform)start.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(520, 90));
-            var ch4 = UIKit.Button(card, "Refazer o Capítulo 4", Palette.Props, Palette.Paper, 30, () => SceneManager.LoadScene("Chapter4"), 30);
-            UIKit.Place((RectTransform)ch4.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -260), new Vector2(420, 74));
+            // Neutral sunrise art as the summary backdrop (the specific ending scenes already played before).
+            var art = ChapterCard.EndingArt(6);
+            RectTransform card;
+            if (art != null) card = ChapterCard.LeftColumn(ChapterCard.Backdrop(_fader.transform, art, out _), 0.05f, 0.52f);
+            else card = ChapterCard.LeftColumn(UIKit.Stretch(UIKit.Node("EndCard", _fader.transform)), 0.2f, 0.8f);
+            var top = UIKit.Label(card, "FIM DO CAPÍTULO 6 · FIM DO JOGO", 30, Palette.Glow, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(top.rectTransform, 40, 0);
+            var a = UIKit.Label(card, "FIM", 120, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(a.rectTransform, 130, 44);
+            var b = UIKit.Label(card, _kind ? "El Gato e o BIP: o melhor estúdio indie da cidade." : "El Gato: fez tudo sozinho. Do jeito difícil.", 32,
+                _kind ? Palette.Success : Palette.Warn, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            UIKit.TopStretch(b.rectTransform, 90, 180);
+            var panel = UIKit.Panel(card, "Summary", Palette.WithAlpha(Palette.Ink, 0.72f), 22).rectTransform;
+            UIKit.TopStretch(panel, 124, 286);
+            void Row(int i, string label, string value)
+            {
+                var cell = UIKit.Node("Stat", panel);
+                UIKit.TopStretch(cell, 50, 12 + i * 50, 26, 26);
+                UIKit.Stretch(UIKit.Label(cell, label, 25, Palette.PropsLight, TextAlignmentOptions.Left).rectTransform);
+                UIKit.Stretch(UIKit.Label(cell, value, 29, Palette.Paper, TextAlignmentOptions.Right, FontStyles.Bold).rectTransform);
+            }
+            Row(0, "Final", _kind ? "Menos gritos, mais por favor" : "Do jeito difícil");
+            Row(1, "Vezes que os guardas te viram", _caughtCount.ToString());
+            var tip = UIKit.Label(card, _kind ? "Você viu o final bom!" : "Existe outro final... tente ser gentil com o BIP no Capítulo 4.", 26,
+                Palette.Glow, TextAlignmentOptions.BottomLeft, FontStyles.Italic);
+            tip.rectTransform.anchorMin = new Vector2(0f, 0f);
+            tip.rectTransform.anchorMax = new Vector2(1f, 0f);
+            tip.rectTransform.offsetMin = new Vector2(0, 104);
+            tip.rectTransform.offsetMax = new Vector2(0, 184);
+            var start = UIKit.Button(card, "Menu principal", Palette.Glow, Palette.Ink, 28, GameSave.ToMenu, 26);
+            var srt = (RectTransform)start.transform;
+            srt.anchorMin = new Vector2(0f, 0f); srt.anchorMax = new Vector2(0.48f, 0f); srt.offsetMin = Vector2.zero; srt.offsetMax = new Vector2(0, 84);
+            var ch4 = UIKit.Button(card, "Refazer o Capítulo 4", Palette.Props, Palette.Paper, 26, () => SceneManager.LoadScene("Chapter4"), 24);
+            var crt = (RectTransform)ch4.transform;
+            crt.anchorMin = new Vector2(0.5f, 0f); crt.anchorMax = new Vector2(1f, 0f); crt.offsetMin = Vector2.zero; crt.offsetMax = new Vector2(0, 84);
             UIKit.Pop(a.rectTransform, 0.12f, 0.6f);
             Debug.Log("[Chapter6] THE END (" + (_kind ? "kind" : "evil") + ")");
         }
@@ -1137,17 +1159,7 @@ namespace ElGato
 
         IEnumerator TitleCard(string small, string big, string tagline, float hold)
         {
-            var card = UIKit.Stretch(UIKit.Node("Card", _fader.transform));
-            var a = UIKit.Label(card, small, 40, Palette.Glow, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 110), new Vector2(1500, 60));
-            var b = UIKit.Label(card, big, 100, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 10), new Vector2(1700, 140));
-            var c = UIKit.Label(card, tagline, 38, Palette.Warn);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -95), new Vector2(1500, 60));
-            UIKit.Pop(b.rectTransform, 0.1f, 0.5f);
-            Sfx.Play("chime", 0.35f);
-            yield return Wait(hold);
-            Destroy(card.gameObject);
+            yield return ChapterCard.Opening(_fader.transform, ChapterCard.ChapterFrom(small), small, big, tagline, hold);
         }
 
         IEnumerator FloorCard(string big, string small)
