@@ -118,7 +118,11 @@ namespace ElGato.Tests
             Assert.AreEqual(0, GameData.TierFor(1));
             Assert.AreEqual(1, GameData.TierFor(2));
             Assert.AreEqual(2, GameData.TierFor(4));
-            Assert.AreEqual(2, GameData.TierFor(GameData.Lessons.Length));
+            Assert.AreEqual(3, GameData.TierFor(7));
+            Assert.AreEqual(GameData.TierNames.Length - 1, GameData.TierFor(GameData.Lessons.Length));
+            Assert.AreEqual(GameData.TierNames.Length, GameData.LessonsForTier.Length, "um limite por nível");
+            for (int t = 0; t < GameData.TierNames.Length; t++)
+                Assert.IsTrue(GameData.Puzzles.Any(q => q.Tier == t), $"o nível {GameData.TierNames[t]} tem pelo menos um freela");
             Assert.GreaterOrEqual(GameData.Lessons.Length, GameData.LessonsForTier.Last(), "dá para chegar ao último nível");
         }
 
@@ -203,6 +207,73 @@ namespace ElGato.Tests
             CollectionAssert.Contains(Progress.D.lessons, GameData.Lessons[0].Title);
             CollectionAssert.Contains(Progress.D.parts, "gpu");
             Assert.IsFalse(Progress.HasAllParts);
+        }
+
+        [Test]
+        public void Career_SetupStagesAndMissionsAreWellFormed()
+        {
+            Assert.AreEqual(GameData.Setup.Length, GameData.Setup.Select(i => i.Id).Distinct().Count());
+            foreach (var i in GameData.Setup) Assert.Greater(i.Price, 0, i.Id);
+            Assert.Greater(GameData.FollowersPerSetupItem, 0);
+
+            Assert.AreEqual(GameData.Stages.Length, GameData.Stages.Select(i => i.Id).Distinct().Count());
+            foreach (var st in GameData.Stages)
+            {
+                Assert.That(st.MinTier, Is.InRange(0, GameData.TierNames.Length - 1), st.Id);
+                Assert.AreEqual(3, st.Quiz.Options.Length, st.Id);
+                Assert.AreEqual(3, st.Quiz.Options.Distinct().Count(), st.Id);
+            }
+
+            foreach (var m in GameData.Missions)
+            {
+                Assert.AreEqual(3, m.Puzzle.Fixes.Length, m.Id);
+                Assert.That(m.Puzzle.BugLine, Is.InRange(0, m.Puzzle.Lines.Length - 1), m.Id);
+                Assert.IsFalse(GameData.Puzzles.Any(p => p.Id == m.Puzzle.Id), $"{m.Id}: missão não conta como freela");
+                Assert.IsNotEmpty(m.Pitch);
+                Assert.IsNotEmpty(m.Thanks);
+            }
+        }
+
+        [Test]
+        public void Career_UrgentPaysMoreAndReputationIsClamped()
+        {
+            foreach (var p in GameData.Puzzles)
+                for (int m = 0; m < 5; m++)
+                    Assert.GreaterOrEqual(ComputerUI.FinalPay(p, m, true), ComputerUI.FinalPay(p, m, false), p.Id);
+
+            Progress.ResetAll();
+            Progress.AddReputation(99f);
+            Assert.AreEqual(Progress.MaxReputation, Progress.D.reputation);
+            Progress.AddReputation(-99f);
+            Assert.AreEqual(0f, Progress.D.reputation);
+
+            Progress.D.partsDiscount = true;
+            foreach (var part in GameData.Parts)
+            {
+                Assert.Less(Progress.PartPrice(part), part.Price, part.Id);
+                Assert.AreEqual(0, Progress.PartPrice(part) % 10, part.Id);
+            }
+            Progress.D.partsDiscount = false;
+
+            var urgent = Progress.UrgentToday();
+            Assert.IsNotNull(urgent, "sempre há um urgente no começo");
+            Assert.AreSame(urgent, Progress.UrgentToday(), "o urgente não muda no mesmo dia");
+            Assert.LessOrEqual(urgent.Tier, Progress.Tier);
+            Progress.Mark(Progress.D.puzzles, urgent.Id);
+            Assert.IsNull(Progress.UrgentToday(), "feito o urgente, ele some até amanhã");
+        }
+
+        [Test]
+        public void Career_OldSaveWithoutNewFieldsStillLoads()
+        {
+            PlayerPrefs.SetString("ElGato.Chapter3", "{\"day\":4,\"money\":120,\"energy\":50,\"lessons\":[\"a\"],\"puzzles\":[],\"parts\":[\"ram\"]}");
+            Progress.Load();
+            Assert.AreEqual(4, Progress.D.day);
+            Assert.AreEqual(120, Progress.D.money);
+            Assert.IsNotNull(Progress.D.setup);
+            Assert.IsNotNull(Progress.D.missions);
+            Assert.IsNotNull(Progress.D.gameStages);
+            Assert.AreEqual(0f, Progress.D.reputation);
         }
 
         // ---------------- Saves and checkpoints ----------------

@@ -336,7 +336,16 @@ namespace ElGato
                 StartCoroutine(BipMood());
                 Debug.Log($"[Chapter4] Resuming at live {startLive}");
             }
-            else yield return TitleCard("CAPÍTULO 4", "A Live", "Agora o mundo inteiro vai ver. (umas 3 pessoas)", 2.8f);
+            else
+            {
+                yield return TitleCard("CAPÍTULO 4", "A Live", "Agora o mundo inteiro vai ver. (umas 3 pessoas)", 2.8f);
+                // Chapter 3 career carries over: streamer gear brings followers, game milestones bring quality.
+                int gear = Progress.D.setup.Count, stages = Progress.D.gameStages.Count;
+                _viewers += gear * GameData.FollowersPerSetupItem;
+                _quality += stages / 2;
+                UpdateViewers(true);
+                Debug.Log($"[Chapter4] Career bonus: gear {gear} (+{gear * GameData.FollowersPerSetupItem} viewers), stages {stages} (+{stages / 2} quality)");
+            }
 
             if (startLive <= 1)
             {
@@ -346,6 +355,13 @@ namespace ElGato
             yield return Fade(1f, 0f, 0.8f);
             yield return Stand(CatController.Pose.Stream);
             yield return Cat("E aí, chat! Bem-vindos à primeira live do El Gato!");
+            if (cp == null && Progress.D.setup.Count > 0)
+            {
+                PostChat((2, "que câmera boa, hein"), (5, "o microfone tá ótimo, filho!"));
+                yield return Cat(Progress.D.setup.Count >= GameData.Setup.Length ? "Gostaram do setup? Gastei tudo nele. TUDO." : "Gostaram? Comprei equipamento novo!");
+            }
+            if (cp == null && Progress.D.gameStages.Count > 0)
+                PostChat((4, "vi o devlog do seu jogo, curti"));
             PostChat((5, "Lindo, filho!"), (ChatFeed.Bot, "compre seguidores baratos"), (1, "cheguei"));
             yield return Cat("Hoje eu vou mostrar o meu jogo: GATO DE TELHADO!");
             ShowGame(gameProto, "Gato de Telhado (protótipo)", "Versão 0.1: um quadrado cinza e três retângulos.");

@@ -215,6 +215,7 @@ MonoBehaviour:
   marketCounterArt: {fileID: 21300000, guid: d4bb9b4279108e46eb92d66e0c854a3e, type: 3}
   catMoney: {fileID: 21300000, guid: c0a55baeb1b05eb86ae5bb1a81685d6d, type: 3}
   catSleepBed: {fileID: 21300000, guid: 4f3c0f692efbee5379b99de425136443, type: 3}
+  streamerRoomArt: {fileID: 21300000, guid: 1e26342cdbedeaf1e802296acbd41518, type: 3}
   pcInsideArt: {fileID: 21300000, guid: 9062a2623bc70b8ab8d418fe175ec442, type: 3}
   partArt:
   - {fileID: 21300000, guid: a24fe2a0148aeee2bb65341ab0870e06, type: 3}

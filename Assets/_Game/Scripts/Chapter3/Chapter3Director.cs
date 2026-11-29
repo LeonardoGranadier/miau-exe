@@ -28,6 +28,8 @@ namespace ElGato
         [SerializeField] Sprite parrotArt, turtleArt;
         [SerializeField] Sprite storeCounterArt, marketCounterArt;
         [SerializeField] Sprite catMoney, catSleepBed;
+        [Tooltip("The bedroom once all streamer gear is bought (same layout as the bedroom)")]
+        [SerializeField] Sprite streamerRoomArt;
         [Header("PC build (minigame)")]
         [SerializeField] Sprite pcInsideArt;
         [SerializeField] Sprite[] partArt; // same order as GameData.Parts: cooler, ram, ssd, fonte, gpu
@@ -103,6 +105,7 @@ namespace ElGato
             _shop.Closed += () => { if (_state == State.Busy) SetExplore(); };
             BuildOverlay();
             ShowLocation(Loc.Home);
+            RefreshHomeArt();
             Progress.Changed += RefreshHud;
             RefreshHud();
         }
@@ -363,9 +366,7 @@ namespace ElGato
                 () => OpenShop(store, clerk));
             if (painted && store)
             {
-                Add(loc, "Shelves", Img(470, 600), "Ver as prateleiras", 0.8f, 2.4f, 3.4f, Line(
-                    "Placa de vídeo, RAM, SSD... meu salário inteiro numa prateleira.",
-                    "Tem um cooler com 47 LEDs. Pra quê? Ninguém sabe."));
+                Add(loc, "Shelves", Img(470, 600), "Setup de streamer", 0.8f, 2.4f, 3.4f, OpenSetupShop);
             }
             else if (painted)
             {
@@ -496,7 +497,7 @@ namespace ElGato
         void RefreshHud()
         {
             var d = Progress.D;
-            _statusText.text = $"Dia {d.day}   ·   R$ {d.money}   ·   {GameData.TierNames[Progress.Tier]}";
+            _statusText.text = $"Dia {d.day}  ·  R$ {d.money}  ·  {GameData.TierNames[Progress.Tier]}  ·  Rep. {d.reputation:0.#}";
             float e = d.energy / (float)Progress.MaxEnergy;
             var fr = _energyFill.rectTransform;
             fr.anchorMax = new Vector2(Mathf.Max(0.04f, e), 1f);
@@ -509,8 +510,8 @@ namespace ElGato
             foreach (var p in GameData.Parts)
             {
                 bool has = d.parts.Contains(p.Id);
-                if (!has) missing += p.Price;
-                sb.Append(has ? "<color=#4CC38A>[ok]</color> " : "[  ] ").Append(p.Name).Append(has ? "" : $"  <size=20>R$ {p.Price}</size>").Append('\n');
+                if (!has) missing += Progress.PartPrice(p);
+                sb.Append(has ? "<color=#4CC38A>[ok]</color> " : "[  ] ").Append(p.Name).Append(has ? "" : $"  <size=20>R$ {Progress.PartPrice(p)}</size>").Append('\n');
             }
             sb.Append(missing > 0 ? $"<size=22>Falta juntar: R$ {Mathf.Max(0, missing - d.money)}</size>" : "<size=22><color=#F2B134>Tudo comprado! Monte em casa.</color></size>");
             _goalText.text = sb.ToString();
@@ -664,11 +665,78 @@ namespace ElGato
             "Garantia? Claro! Garantia de que você vai voltar aqui.",
         };
 
+        int _askedDay = -1;
+        readonly HashSet<string> _askedToday = new HashSet<string>();
+
+        // A vendor may ask for a favor first (once a day, until it is done).
         void OpenShop(bool store, Transform clerk)
         {
             _state = State.Busy;
             _cat.inputEnabled = false;
             HidePrompt();
+            if (_askedDay != Progress.D.day) { _askedDay = Progress.D.day; _askedToday.Clear(); }
+            var m = System.Array.Find(GameData.Missions, x => x.Id == (store ? "papagaio" : "tartaruga"));
+            if (m != null && !Progress.D.missions.Contains(m.Id) && Progress.Tier >= m.MinTier && _askedToday.Add(m.Id))
+            {
+                Confirm.Show(_gameCanvas.transform, "Pedido de ajuda",
+                    $"{m.Npc}: \"{m.Pitch}\"\n\nRecompensa: {m.RewardText}  ·  -{m.Puzzle.Energy} energia",
+                    "Ajudar", "Agora não", () => StartMission(m), () => OpenShopList(store));
+                return;
+            }
+            OpenShopList(store);
+        }
+
+        void StartMission(Mission m)
+        {
+            _computer.OpenMission(m, pay =>
+            {
+                Progress.Mark(Progress.D.missions, m.Id);
+                if (m.Id == "tartaruga") Progress.D.freeCoffee = true;
+                if (m.Id == "papagaio") Progress.D.partsDiscount = true;
+                Progress.AddReputation(0.5f);
+                Progress.Save();
+                Toast($"{m.Npc}: \"{m.Thanks}\"", Palette.Success, 4.5f);
+                Debug.Log($"[Chapter3] Mission {m.Id} done");
+            });
+        }
+
+        static ShopItem[] Priced(ShopItem[] items, System.Func<ShopItem, ShopItem> change)
+        {
+            var list = new ShopItem[items.Length];
+            for (int i = 0; i < items.Length; i++) list[i] = change(items[i]);
+            return list;
+        }
+
+        void OpenSetupShop()
+        {
+            _state = State.Busy;
+            _cat.inputEnabled = false;
+            HidePrompt();
+            _shop.TryBuy = item =>
+            {
+                if (Progress.D.setup.Contains(item.Id)) return "Já tem! Quer outro? Brincadeira. (Não é.)";
+                if (!Progress.Spend(item.Price)) return $"Falta grana! Volta com R$ {item.Price}.";
+                Progress.Mark(Progress.D.setup, item.Id);
+                bool all = Progress.D.setup.Count >= GameData.Setup.Length;
+                _shop.Say(all ? "Setup COMPLETO! Seu quarto agora é um estúdio de streamer!" : "Isso! Cada peça dessas traz seguidor pra sua live.");
+                if (all) RefreshHomeArt();
+                Debug.Log($"[Chapter3] Bought setup {item.Id}");
+                return null;
+            };
+            _shop.Open("PeçaCerta · Setup de streamer (opcional)", "Papagaio: \"Vai fazer live? Com essa câmera de batata, não vai!\"",
+                GameData.Setup, item => Progress.D.setup.Contains(item.Id));
+        }
+
+        // With every piece of streamer gear, the bedroom becomes the streamer room.
+        void RefreshHomeArt()
+        {
+            if (streamerRoomArt == null || Progress.D.setup.Count < GameData.Setup.Length) return;
+            var bg = _roots[Loc.Home].Find("Background");
+            if (bg != null) bg.GetComponent<SpriteRenderer>().sprite = streamerRoomArt;
+        }
+
+        void OpenShopList(bool store)
+        {
             if (store)
             {
                 _shop.TryBuy = item =>
@@ -680,8 +748,11 @@ namespace ElGato
                     Debug.Log($"[Chapter3] Bought part {item.Id}");
                     return null;
                 };
+                var parts = Progress.D.partsDiscount
+                    ? Priced(GameData.Parts, p => new ShopItem { Id = p.Id, Name = p.Name, Description = p.Description + "  (-10% de amigo)", Price = Progress.PartPrice(p), IsPart = p.IsPart })
+                    : GameData.Parts;
                 _shop.Open("PeçaCerta · Peças de PC", "Papagaio: \"" + ParrotLines[UnityEngine.Random.Range(0, ParrotLines.Length)] + "\"",
-                    GameData.Parts, item => Progress.D.parts.Contains(item.Id));
+                    parts, item => Progress.D.parts.Contains(item.Id));
             }
             else
             {
@@ -695,8 +766,11 @@ namespace ElGato
                     _shop.Say($"Dona Tartaruga: \"Toma, +{item.Energy} de energia. Mas dorme direito, hein?\"");
                     return null;
                 };
+                var groceries = Progress.D.freeCoffee
+                    ? Priced(GameData.Groceries, g => g.Id == "cafe" ? new ShopItem { Id = g.Id, Name = g.Name, Description = "Por conta da casa!", Price = 0, Energy = g.Energy } : g)
+                    : GameData.Groceries;
                 _shop.Open("Mercadinho da Dona Tartaruga", "Dona Tartaruga: \"Oi, meu filho! Tá magrinho, hein. Come alguma coisa.\"",
-                    GameData.Groceries, item => item.Id == "energetico" && Progress.D.energyDrinkToday);
+                    groceries, item => item.Id == "energetico" && Progress.D.energyDrinkToday);
             }
         }
 

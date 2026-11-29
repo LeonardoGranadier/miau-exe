@@ -68,7 +68,7 @@ namespace ElGato
         void RefreshStatus()
         {
             var d = Progress.D;
-            _status.text = $"Dia {d.day}   ·   R$ {d.money}   ·   Energia {d.energy}/{Progress.MaxEnergy}   ·   {GameData.TierNames[Progress.Tier]}";
+            _status.text = $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}/{Progress.MaxEnergy}  ·  {GameData.TierNames[Progress.Tier]}  ·  {Progress.ReputationText}";
         }
 
         public void Open()
@@ -90,6 +90,7 @@ namespace ElGato
         {
             if (!IsOpen) return;
             IsOpen = false;
+            _mission = null;
             Sfx.Play("close", 0.4f);
             Tween.Run(0.2f, t => _group.alpha = 1f - t, () =>
             {
@@ -138,25 +139,28 @@ namespace ElGato
             UIKit.TopStretch(hint.rectTransform, 40, 70);
 
             int partsLeft = GameData.Parts.Length - Progress.D.parts.Count;
-            AppIcon("Freelas", "Corrija bugs de verdade\ne ganhe dinheiro", Palette.Glow, new Vector2(-560, -40), ShowFreelas);
-            AppIcon("Estudo", "Aulas rápidas que liberam\nfreelas que pagam mais", Palette.Warn, new Vector2(-185, -40), ShowStudy);
+            var urgent = Progress.UrgentToday();
+            AppIcon("Freelas", urgent != null ? "Corrija bugs de verdade\n<color=#E5484D><b>1 contrato URGENTE hoje</b></color>" : "Corrija bugs de verdade\ne ganhe dinheiro",
+                Palette.Glow, new Vector2(-620, -40), ShowFreelas);
+            AppIcon("Estudo", "Aulas que liberam\nfreelas que pagam mais", Palette.Warn, new Vector2(-310, -40), ShowStudy);
+            AppIcon("Meu Jogo", $"Gato de Telhado\n{Progress.D.gameStages.Count}/{GameData.Stages.Length} etapas (opcional)", Palette.Purple, new Vector2(0, -40), ShowMyGame);
             var build = AppIcon("Montar PC", partsLeft > 0 ? $"Faltam {partsLeft} peças\n(compre na PeçaCerta)" : "Todas as peças em casa!\nBora montar!",
-                Palette.Success, new Vector2(190, -40), () =>
+                Palette.Success, new Vector2(310, -40), () =>
                 {
                     Close();
                     AssembleRequested?.Invoke();
                 });
             build.interactable = partsLeft == 0;
-            AppIcon("Dormir", "Desligar e encerrar o dia\n(cama fica do lado)", Palette.PropsLight, new Vector2(565, -40), Close);
+            AppIcon("Dormir", "Desligar e encerrar\no dia (a cama)", Palette.PropsLight, new Vector2(620, -40), Close);
         }
 
         Button AppIcon(string title, string subtitle, Color color, Vector2 pos, Action onClick)
         {
             var b = UIKit.Button(_content, "", color, Palette.Ink, 30, () => onClick(), 30);
             var rt = (RectTransform)b.transform;
-            UIKit.Place(rt, new Vector2(0.5f, 0.5f), pos, new Vector2(340, 340));
+            UIKit.Place(rt, new Vector2(0.5f, 0.5f), pos, new Vector2(290, 330));
             var label = b.GetComponentInChildren<TextMeshProUGUI>();
-            label.text = $"<size=46><b>{title}</b></size>\n\n<size=24>{subtitle}</size>";
+            label.text = $"<size=40><b>{title}</b></size>\n\n<size=22>{subtitle}</size>";
             label.fontStyle = FontStyles.Normal;
             return b;
         }
@@ -165,8 +169,9 @@ namespace ElGato
 
         void ShowFreelas()
         {
+            _mission = null; // leaving a mission (gave up) never carries it into a regular job
             Clear();
-            Header($"Freelas  ·  seu nível: {GameData.TierNames[Progress.Tier]}");
+            Header($"Freelas  ·  {GameData.TierNames[Progress.Tier]}  ·  {Progress.ReputationText}", 0f, 40f);
             BackButton(ShowDesktop);
 
             var available = new List<CodePuzzle>();
@@ -187,24 +192,34 @@ namespace ElGato
                 return;
             }
 
+            var urgent = Progress.UrgentToday();
+            if (urgent != null && available.Remove(urgent)) available.Insert(0, urgent);
             for (int i = 0; i < Mathf.Min(4, available.Count); i++) JobCard(available[i], i);
 
             if (locked > 0)
             {
-                var info = UIKit.Label(_content, $"+{locked} freelas bloqueados. Estude para subir de nível e liberar trabalhos de até R$ 450.", 24, Palette.InkSoft);
+                var info = UIKit.Label(_content, $"+{locked} freelas bloqueados. Estude para subir de nível. Reputação alta paga até +25%.", 24, Palette.InkSoft);
                 UIKit.Place(info.rectTransform, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1400, 40), new Vector2(0.5f, 0f));
             }
         }
 
         void JobCard(CodePuzzle p, int slot)
         {
-            var card = UIKit.Panel(_content, "Job", Palette.Paper, 22).rectTransform;
+            bool urgent = IsUrgent(p);
+            var card = UIKit.Panel(_content, "Job", urgent ? Palette.WithAlpha(Palette.Warn, 0.35f) : Palette.Paper, 22).rectTransform;
             UIKit.TopStretch(card, 140, 80 + slot * 152);
+            if (urgent)
+            {
+                var tag = UIKit.Panel(card, "Urgent", Palette.Danger, 12).rectTransform;
+                UIKit.Place(tag, new Vector2(1f, 1f), new Vector2(-370, -10), new Vector2(250, 34), new Vector2(1f, 1f));
+                var tl = UIKit.Label(tag, "URGENTE: só hoje, +50%", 20, Palette.White, TextAlignmentOptions.Center, FontStyles.Bold);
+                UIKit.Stretch(tl.rectTransform);
+            }
             var title = UIKit.Label(card, $"{p.Client}   <size=22><color=#{ColorUtility.ToHtmlStringRGB(Palette.Props)}>[{p.Language}]</color></size>", 30, Palette.Ink, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             UIKit.TopStretch(title.rectTransform, 40, 14, 24, 360);
             var brief = UIKit.Label(card, p.Brief, 24, Palette.InkSoft, TextAlignmentOptions.TopLeft);
             UIKit.TopStretch(brief.rectTransform, 70, 56, 24, 360);
-            var pay = UIKit.Label(card, $"R$ {p.Reward}\n<size=22>-{p.Energy} energia</size>", 34, Palette.Success, TextAlignmentOptions.Right, FontStyles.Bold);
+            var pay = UIKit.Label(card, $"R$ {FinalPay(p, 0, urgent)}\n<size=22>-{p.Energy} energia</size>", 34, Palette.Success, TextAlignmentOptions.Right, FontStyles.Bold);
             UIKit.Place(pay.rectTransform, new Vector2(1f, 0.5f), new Vector2(-200, 0), new Vector2(150, 100), new Vector2(1f, 0.5f));
             var accept = UIKit.Button(card, "Aceitar", Palette.Glow, Palette.Ink, 28, () => TryStart(p), 20);
             UIKit.Place((RectTransform)accept.transform, new Vector2(1f, 0.5f), new Vector2(-20, 0), new Vector2(160, 70), new Vector2(1f, 0.5f));
@@ -338,7 +353,8 @@ namespace ElGato
         void ShowResult(CodePuzzle p, RectTransform options, TextMeshProUGUI step, int mistakes)
         {
             for (int i = options.childCount - 1; i >= 0; i--) Destroy(options.GetChild(i).gameObject);
-            int pay = Pay(p, mistakes);
+            bool urgent = _mission == null && IsUrgent(p);
+            int pay = _mission != null ? Pay(p, mistakes) : FinalPay(p, mistakes, urgent);
             step.text = mistakes == 0 ? "Bug corrigido de primeira! Cliente feliz." : $"Bug corrigido! ({mistakes} erro{(mistakes > 1 ? "s" : "")} no caminho)";
 
             var why = UIKit.Panel(options, "Why", Palette.Paper, 20).rectTransform;
@@ -346,17 +362,151 @@ namespace ElGato
             var whyText = UIKit.Label(why, "<b>Por que estava errado?</b> " + p.Explanation, 24, Palette.Ink, TextAlignmentOptions.TopLeft);
             UIKit.Stretch(whyText.rectTransform, 20, 20, 12, 12);
 
+            float repDelta = mistakes == 0 ? GameTuning.RepPerFlawlessJob : mistakes >= 3 ? -GameTuning.RepLossSloppyJob : 0f;
             var get = UIKit.Button(options, $"Receber R$ {pay}", Palette.Success, Palette.White, 32, () =>
             {
-                Progress.Mark(Progress.D.puzzles, p.Id);
                 Progress.AddMoney(pay);
                 Sfx.Play("chime", 0.5f);
+                if (_mission != null)
+                {
+                    var done = _mission;
+                    _mission = null;
+                    Close();
+                    done(pay);
+                    return;
+                }
+                Progress.Mark(Progress.D.puzzles, p.Id);
+                if (repDelta != 0f) Progress.AddReputation(repDelta);
                 JobDone?.Invoke(p, pay);
                 ShowFreelas();
-                Toast($"+R$ {pay}! Pagamento do(a) {p.Client} caiu na conta.", Palette.Success);
+                string rep = repDelta > 0 ? "  Reputação subiu!" : repDelta < 0 ? "  Reputação caiu (muitos erros)." : "";
+                Toast($"+R$ {pay}{(urgent ? " (urgente!)" : "")}.{rep}", repDelta < 0 ? Palette.Warn : Palette.Success);
             }, 22);
             UIKit.Place((RectTransform)get.transform, new Vector2(0.5f, 1f), new Vector2(0, -136), new Vector2(380, 70), new Vector2(0.5f, 1f));
             UIKit.Pop((RectTransform)get.transform, 0.12f, 0.3f);
+        }
+
+        Action<int> _mission;
+
+        static bool IsUrgent(CodePuzzle p)
+        {
+            var u = Progress.UrgentToday();
+            return u != null && u.Id == p.Id;
+        }
+
+        // Base pay with the reputation bonus, and +50% for today's urgent contract.
+        public static int FinalPay(CodePuzzle p, int mistakes, bool urgent)
+        {
+            float k = (1f + GameTuning.RepPayBonusPerStar * Progress.D.reputation) * (urgent ? GameTuning.UrgentPayMultiplier : 1f);
+            return Mathf.RoundToInt(Pay(p, mistakes) * k / 5f) * 5;
+        }
+
+        // A neighborhood favor: opens the computer straight on the mission's code.
+        public void OpenMission(Mission m, Action<int> done)
+        {
+            Open();
+            _mission = done;
+            if (!Progress.UseEnergy(m.Puzzle.Energy))
+            {
+                _mission = null;
+                ShowDesktop();
+                Toast("Sem energia pra ajudar agora. Dorme e volta amanhã.", Palette.Danger);
+                return;
+            }
+            ShowPuzzle(m.Puzzle);
+        }
+
+        // ---------------- Meu Jogo ----------------
+
+        void ShowMyGame()
+        {
+            Clear();
+            Header($"Meu Jogo: Gato de Telhado  ·  {Progress.D.gameStages.Count}/{GameData.Stages.Length} etapas", 0f, 40f);
+            BackButton(ShowDesktop);
+            var sub = UIKit.Label(_content, "Opcional: cada etapa deixa o jogo melhor para a primeira live (Capítulo 4).", 24, Palette.InkSoft, TextAlignmentOptions.Left);
+            UIKit.TopStretch(sub.rectTransform, 34, 62);
+            for (int i = 0; i < GameData.Stages.Length; i++)
+            {
+                var st = GameData.Stages[i];
+                bool done = Progress.D.gameStages.Contains(st.Id);
+                bool prevDone = i == 0 || Progress.D.gameStages.Contains(GameData.Stages[i - 1].Id);
+                bool tierOk = Progress.Tier >= st.MinTier;
+                var card = UIKit.Panel(_content, "Stage", done ? Palette.SuccessSoft : Palette.Paper, 20).rectTransform;
+                UIKit.TopStretch(card, 120, 110 + i * 132);
+                var t = UIKit.Label(card, $"<b>{i + 1}. {st.Title}</b>\n<size=24>{st.Description}</size>", 30, Palette.Ink, TextAlignmentOptions.Left);
+                UIKit.Stretch(t.rectTransform, 24, 380, 8, 8);
+                if (done)
+                {
+                    var ok = UIKit.Label(card, "Pronta!", 28, Palette.Success, TextAlignmentOptions.Right, FontStyles.Bold);
+                    UIKit.Stretch(ok.rectTransform, 24, 30, 0, 0);
+                    continue;
+                }
+                string why = !prevDone ? "Termine a anterior" : !tierOk ? $"Precisa ser {GameData.TierNames[st.MinTier]}" : null;
+                if (why != null)
+                {
+                    var lockLabel = UIKit.Label(card, why, 24, Palette.WithAlpha(Palette.InkSoft, 0.7f), TextAlignmentOptions.Right);
+                    UIKit.Stretch(lockLabel.rectTransform, 24, 30, 0, 0);
+                    continue;
+                }
+                var stage = st;
+                var b = UIKit.Button(card, $"Desenvolver (-{st.Energy} energia)", Palette.Purple, Palette.White, 24, () =>
+                {
+                    if (!Progress.UseEnergy(stage.Energy))
+                    {
+                        Toast("Sem energia pra programar agora.", Palette.Danger);
+                        Sfx.Play("buzz", 0.35f);
+                        return;
+                    }
+                    ShowStageQuiz(stage);
+                }, 18);
+                UIKit.Place((RectTransform)b.transform, new Vector2(1f, 0.5f), new Vector2(-16, 0), new Vector2(330, 70), new Vector2(1f, 0.5f));
+            }
+        }
+
+        void ShowStageQuiz(GameStage st)
+        {
+            Clear();
+            Header($"Meu Jogo: {st.Title}");
+            var q = st.Quiz;
+            var question = UIKit.Label(_content, q.Text, 36, Palette.Ink, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(question.rectTransform, 110, 80);
+            var why = UIKit.Label(_content, "", 28, Palette.InkSoft, TextAlignmentOptions.Left);
+            UIKit.Place(why.rectTransform, new Vector2(0f, 0f), new Vector2(0, 110), new Vector2(1500, 60), new Vector2(0f, 0f));
+            var order = new List<int> { 0, 1, 2 };
+            for (int i = order.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (order[i], order[j]) = (order[j], order[i]);
+            }
+            bool answered = false;
+            for (int k = 0; k < order.Count; k++)
+            {
+                int opt = order[k];
+                Button b = null;
+                b = UIKit.Button(_content, q.Options[opt], Palette.Paper, Palette.Ink, 30, () =>
+                {
+                    if (answered) return;
+                    if (opt == 0)
+                    {
+                        answered = true;
+                        ((Image)b.targetGraphic).color = Palette.Success;
+                        why.text = "Isso! " + q.Why;
+                        Progress.Mark(Progress.D.gameStages, st.Id);
+                        Sfx.Play("fanfare", 0.4f);
+                        var back = UIKit.Button(_content, "Ver o jogo", Palette.Purple, Palette.White, 30, ShowMyGame, 20);
+                        UIKit.Place((RectTransform)back.transform, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(320, 80), new Vector2(0.5f, 0f));
+                        Toast($"Etapa \"{st.Title}\" pronta! O jogo ficou melhor.", Palette.Success);
+                    }
+                    else
+                    {
+                        b.interactable = false;
+                        ((Image)b.targetGraphic).color = Palette.WithAlpha(Palette.Danger, 0.4f);
+                        why.text = "Hmm, não. O jogo travou. Tenta outra!";
+                        Sfx.Play("buzz", 0.3f);
+                    }
+                }, 20);
+                UIKit.TopStretch((RectTransform)b.transform, 80, 210 + k * 96, 0, 0);
+            }
         }
 
         // ---------------- Estudo ----------------
@@ -373,10 +523,12 @@ namespace ElGato
                 bool done = Progress.D.lessons.Contains(l.Title);
                 bool next = i == nextIndex;
                 var card = UIKit.Panel(_content, "Lesson", done ? Palette.SuccessSoft : Palette.Paper, 18).rectTransform;
-                UIKit.TopStretch(card, 92, 80 + i * 102);
+                UIKit.TopStretch(card, 76, 78 + i * 84);
                 var t = UIKit.Label(card, l.Title, 30, next || done ? Palette.Ink : Palette.WithAlpha(Palette.InkSoft, 0.6f), TextAlignmentOptions.Left, FontStyles.Bold);
                 UIKit.Stretch(t.rectTransform, 24, 340, 0, 0);
-                string unlock = i + 1 == GameData.LessonsForTier[1] ? "  (libera nível Júnior)" : i + 1 == GameData.LessonsForTier[2] ? "  (libera nível Pleno)" : "";
+                string unlock = "";
+                for (int tier = 1; tier < GameData.LessonsForTier.Length; tier++)
+                    if (i + 1 == GameData.LessonsForTier[tier]) unlock = $"  (libera nível {GameData.TierNames[tier]})";
                 if (unlock.Length > 0)
                 {
                     t.text += $"<size=22><color=#{ColorUtility.ToHtmlStringRGB(Palette.Props)}>{unlock}</color></size>";

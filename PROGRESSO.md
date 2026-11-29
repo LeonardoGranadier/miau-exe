@@ -8,6 +8,9 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md). Cada entre
 - [x] **Entrega 1: Base visual e controles (P0)**
 - [x] **Entrega 2: Continuidade** (checkpoints salvos, confirmações, final do Cap. 4 preservado, telas de fim com resumo, testes automatizados)
 - [ ] **Entrega 3: Carreira** (Caps. 1, 2 e 3 expandidos)
+  - [x] 3a: Cap. 3 (carreira freelancer, bairro, setup de streamer)
+  - [ ] 3b: Cap. 1 (currículo, entrevista, propostas): aguardando imagens
+  - [ ] 3c: Cap. 2 (semana no escritório, colegas, escolhas com o chefe): aguardando imagens
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
 - [ ] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
@@ -17,6 +20,47 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md). Cada entre
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: Entrega 3a (Cap. 3: carreira)
+
+### O que mudou
+
+| Item | Antes | Agora |
+|---|---|---|
+| Níveis | Estagiário, Júnior, Pleno | + **Sênior** (7 aulas). Duas aulas novas: Java (objetos e comparação) e SQL (consultas) |
+| Freelas | Poucos, só Python/JS | **8 freelas novos** em Java e SQL, espalhados pelos níveis |
+| Reputação | Não existia | 0 a 5. Freela sem erro: +0,5. Freela com 3+ erros: -0,25. Cada ponto aumenta o pagamento |
+| Contrato urgente | Não existia | Um por dia, no topo da lista, paga **+50%**, some se não for feito no dia |
+| Meu Jogo | Não existia | App novo no PC: 4 etapas do "Gato de Telhado" (protótipo, mecânica, arte, beta), cada uma com uma pergunta |
+| Missões do bairro | Vendedores só vendiam | **Dona Tartaruga** (bug em Python, recompensa: café de graça) e **Papagaio** (SQL com AND/OR, recompensa: 10% de desconto nas peças). Pedem ao entrar na loja; dá para recusar e aceitar outro dia |
+| Setup de streamer | Prateleira só decorativa | Loja opcional na PeçaCerta: ring light, microfone, webcam e LED. Com as 4 peças, **o quarto vira o estúdio de streamer** |
+| Ligação com o Cap. 4 | Nenhuma | Cada peça do setup: +15 espectadores na primeira live (o chat comenta). Etapas do jogo: + qualidade |
+| Desconto | | O checklist "PC NOVO" e o "falta juntar" já mostram os preços com desconto |
+
+### Testes automatizados
+
+18 testes, todos passando (3 novos): dados de setup, etapas e missões bem formados; urgente nunca paga menos;
+reputação fica entre 0 e 5; desconto sempre menor e redondo; o urgente não muda no mesmo dia e some depois de feito;
+**save antigo sem os campos novos carrega normalmente**. O teste de níveis foi atualizado para o Sênior.
+
+### Testes feitos
+
+- Play no Cap. 3: pedido do Papagaio, missão, desconto aplicado na loja, compra das 4 peças do setup e quarto trocado: tudo conferido por captura, 0 erros.
+- Play no Cap. 4 com o setup completo: começa com 69 espectadores (3 + 60 do setup + 6 da cena), 0 erros.
+- Ajustes feitos depois das capturas: título do pedido quebrava por cima do texto; "Reputação" quebrava a linha do HUD (agora "Rep.").
+
+### Pendências
+
+- Sem playtest manual completo do Cap. 3 (as telas novas foram abertas por script).
+- 3b e 3c precisam das imagens pedidas: sala de entrevista, entrevistadores (raposa do RH, polvo da TI), El Gato de camisa e gravata;
+  colegas (Coruja, Capivara, Rato), sala do chefe, escritório à noite, El Gato discutindo.
+
+### Arquivos
+
+- Alterados: `Chapter3/{GameData,Progress,ComputerUI,Chapter3Director}.cs`, `Chapter4/Chapter4Director.cs`, `Core/GameTuning.cs`,
+  `Tests/EditMode/GameLogicTests.cs`, cena `Chapter3` (arte do quarto de streamer ligada)
 
 ---
 

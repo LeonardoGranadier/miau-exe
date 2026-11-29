@@ -24,6 +24,22 @@ namespace ElGato
         public Question[] Quiz;
     }
 
+    // A stage of El Gato's own game ("Gato de Telhado"), developed in the "Meu Jogo" app.
+    public class GameStage
+    {
+        public string Id, Title, Description;
+        public int MinTier, Energy;
+        public Question Quiz;
+    }
+
+    // A favor for a neighborhood character, solved like a freelance job.
+    public class Mission
+    {
+        public string Id, Npc, Pitch, Thanks, RewardText;
+        public int MinTier;
+        public CodePuzzle Puzzle;
+    }
+
     public class ShopItem
     {
         public string Id, Name, Description;
@@ -35,8 +51,8 @@ namespace ElGato
     public static class GameData
     {
         public const int EnergyPerLesson = 15;
-        public static readonly string[] TierNames = { "Estagiário", "Júnior", "Pleno" };
-        public static readonly int[] LessonsForTier = { 0, 2, 4 };
+        public static readonly string[] TierNames = { "Estagiário", "Júnior", "Pleno", "Sênior" };
+        public static readonly int[] LessonsForTier = { 0, 2, 4, 7 };
 
         public static readonly CodePuzzle[] Puzzles =
         {
@@ -289,6 +305,137 @@ namespace ElGato
                 Fixes = new[] { "caixa.textContent = comentario;", "caixa.innerHTML = comentario + \"\";", "caixa.innerHTML = \"<p>\" + comentario + \"</p>\";" },
                 Explanation = "innerHTML executa o HTML que o usuário escreveu, inclusive scripts (XSS). textContent mostra o comentário só como texto.",
             },
+
+            // ---------- Java & SQL (Júnior, Pleno, Sênior) ----------
+            new CodePuzzle
+            {
+                Id = "login_java", Client = "Sistema da Biblioteca Municipal", Language = "Java", Tier = 1, Reward = 200, Energy = 25,
+                Brief = "\"A senha está certa, mas o login sempre diz 'senha incorreta'!\"",
+                Lines = new[]
+                {
+                    "String digitada = new String(\"gato123\");",
+                    "String salva = \"gato123\";",
+                    "if (digitada == salva) {",
+                    "    entrar();",
+                    "}",
+                },
+                BugLine = 2,
+                Fixes = new[] { "if (digitada.equals(salva)) {", "if (digitada = salva) {", "if (digitada.length() == 0) {" },
+                Explanation = "Em Java, == compara se é o MESMO objeto na memória, não o texto. Para comparar o conteúdo de Strings, use .equals().",
+            },
+            new CodePuzzle
+            {
+                Id = "media_java", Client = "Escola de Música Dó Ré Miau", Language = "Java", Tier = 1, Reward = 210, Energy = 25,
+                Brief = "\"A média de 7 e 8 está dando 7. O aluno quer 7.5!\"",
+                Lines = new[]
+                {
+                    "int nota1 = 7;",
+                    "int nota2 = 8;",
+                    "double media = (nota1 + nota2) / 2;",
+                    "System.out.println(media); // 7.0",
+                },
+                BugLine = 2,
+                Fixes = new[] { "double media = (nota1 + nota2) / 2.0;", "double media = nota1 + nota2 / 2;", "int media = (nota1 + nota2) / 2;" },
+                Explanation = "int dividido por int dá int: 15 / 2 = 7 (a parte quebrada é jogada fora). Dividindo por 2.0, a conta vira decimal: 7.5.",
+            },
+            new CodePuzzle
+            {
+                Id = "update_sql", Client = "Pet Shop Patinhas", Language = "SQL", Tier = 1, Reward = 220, Energy = 25,
+                Brief = "\"Mudei o telefone de UM cliente e agora TODOS têm o mesmo número!\"",
+                Lines = new[]
+                {
+                    "UPDATE clientes",
+                    "SET telefone = '99999-0000';",
+                    "-- era pra mudar só o cliente 42",
+                },
+                BugLine = 1,
+                Fixes = new[] { "SET telefone = '99999-0000' WHERE id = 42;", "SET telefone = '99999-0000' LIMIT ALL;", "SET telefone = NULL;" },
+                Explanation = "UPDATE sem WHERE muda TODAS as linhas da tabela. O WHERE diz exatamente qual linha alterar.",
+            },
+            new CodePuzzle
+            {
+                Id = "null_sql", Client = "Clínica Dente de Leite", Language = "SQL", Tier = 1, Reward = 230, Energy = 25,
+                Brief = "\"Quero ver os pacientes SEM e-mail, mas a busca volta vazia.\"",
+                Lines = new[]
+                {
+                    "SELECT nome",
+                    "FROM pacientes",
+                    "WHERE email = NULL;",
+                },
+                BugLine = 2,
+                Fixes = new[] { "WHERE email IS NULL;", "WHERE email == NULL;", "WHERE email = '';" },
+                Explanation = "NULL significa 'sem valor'. Nada é igual a NULL, nem o próprio NULL. Para testar, use IS NULL.",
+            },
+            new CodePuzzle
+            {
+                Id = "lista_java", Client = "App de Tarefas Faz Logo", Language = "Java", Tier = 2, Reward = 360, Energy = 30,
+                Brief = "\"Apagar as tarefas concluídas faz o app explodir com ConcurrentModificationException.\"",
+                Lines = new[]
+                {
+                    "for (Tarefa t : tarefas) {",
+                    "    if (t.isConcluida()) {",
+                    "        tarefas.remove(t);",
+                    "    }",
+                    "}",
+                },
+                BugLine = 2,
+                Fixes = new[] { "        tarefas.removeIf(Tarefa::isConcluida); break;", "        tarefas.remove(0);", "        t = null;" },
+                Explanation = "Não dá para remover itens da lista enquanto o for-each passa por ela. removeIf remove todos os concluídos de uma vez, com segurança.",
+            },
+            new CodePuzzle
+            {
+                Id = "join_sql", Client = "Loja de Bicicletas Pedal", Language = "SQL", Tier = 2, Reward = 380, Energy = 30,
+                Brief = "\"O relatório tem 3 pedidos e 3 clientes, mas mostra 9 linhas!\"",
+                Lines = new[]
+                {
+                    "SELECT c.nome, p.total",
+                    "FROM clientes c",
+                    "JOIN pedidos p;",
+                },
+                BugLine = 2,
+                Fixes = new[] { "JOIN pedidos p ON p.cliente_id = c.id;", "JOIN pedidos p WHERE 1 = 1;", "JOIN pedidos p ORDER BY p.total;" },
+                Explanation = "JOIN sem condição junta cada cliente com cada pedido (3 x 3 = 9). O ON diz qual pedido é de qual cliente.",
+            },
+            new CodePuzzle
+            {
+                Id = "arquivo_java", Client = "Gráfica Imprime Tudo", Language = "Java", Tier = 3, Reward = 520, Energy = 35,
+                Brief = "\"Depois de umas horas o servidor diz 'Too many open files' e para.\"",
+                Lines = new[]
+                {
+                    "void lerPedido(String caminho) throws IOException {",
+                    "    BufferedReader leitor = new BufferedReader(new FileReader(caminho));",
+                    "    processar(leitor.readLine());",
+                    "}",
+                },
+                BugLine = 1,
+                Fixes = new[]
+                {
+                    "    try (BufferedReader leitor = new BufferedReader(new FileReader(caminho))) { processar(leitor.readLine()); }",
+                    "    BufferedReader leitor = null;",
+                    "    BufferedReader leitor = new BufferedReader(new FileReader(caminho + \".bak\"));",
+                },
+                Explanation = "O arquivo era aberto e nunca fechado. O try-with-resources fecha o arquivo sozinho no fim, mesmo se der erro no meio.",
+            },
+            new CodePuzzle
+            {
+                Id = "nmais1_sql", Client = "Rede Social GatoGram (de novo)", Language = "SQL", Tier = 3, Reward = 560, Energy = 35,
+                Brief = "\"A página de posts faz 1.001 consultas no banco e demora 20 segundos.\"",
+                Lines = new[]
+                {
+                    "-- 1 consulta para pegar 1000 posts:",
+                    "SELECT id, autor_id, texto FROM posts;",
+                    "-- e então, PARA CADA post, mais uma:",
+                    "SELECT nome FROM usuarios WHERE id = ?;",
+                },
+                BugLine = 3,
+                Fixes = new[]
+                {
+                    "SELECT p.texto, u.nome FROM posts p JOIN usuarios u ON u.id = p.autor_id;",
+                    "SELECT nome FROM usuarios WHERE id = ? LIMIT 1000;",
+                    "SELECT * FROM usuarios, posts;",
+                },
+                Explanation = "Esse é o famoso problema N+1: uma consulta por post. Um JOIN busca posts e autores numa consulta só.",
+            },
         };
 
         public static readonly Lesson[] Lessons =
@@ -353,6 +500,27 @@ namespace ElGato
                     new Question { Text = "Senhas devem ser salvas...", Options = new[] { "Como hash (ex: bcrypt)", "Em texto normal", "De trás pra frente" }, Why = "Hash não dá pra desfazer, mas dá pra conferir no login." },
                 },
             },
+
+            new Lesson
+            {
+                Title = "7. Java: objetos e comparação",
+                Body = "Em Java quase tudo é objeto. Variáveis de objeto guardam um 'endereço'.\n\n== compara endereços (é o MESMO objeto?).\n.equals() compara o conteúdo (é o mesmo TEXTO?).\n\nE cuidado com contas: int / int dá int. 7 / 2 = 3. Use 2.0 para ter decimal.",
+                Quiz = new[]
+                {
+                    new Question { Text = "Para comparar o texto de duas Strings em Java, use...", Options = new[] { ".equals()", "==", "=" }, Why = "== compara se é o mesmo objeto, não o conteúdo." },
+                    new Question { Text = "Em Java, quanto vale 7 / 2 (dois int)?", Options = new[] { "3", "3.5", "4" }, Why = "Divisão de inteiros descarta a parte decimal." },
+                },
+            },
+            new Lesson
+            {
+                Title = "8. SQL: consultando dados",
+                Body = "SQL conversa com bancos de dados.\n\nSELECT nome FROM clientes WHERE cidade = 'Recife';\n\n• WHERE filtra as linhas (sem ele, vale para TODAS, inclusive no UPDATE!).\n• Para 'sem valor', use IS NULL.\n• JOIN ... ON junta tabelas pela coluna que liga uma à outra.",
+                Quiz = new[]
+                {
+                    new Question { Text = "Um UPDATE sem WHERE altera...", Options = new[] { "Todas as linhas da tabela", "Só a primeira linha", "Nenhuma linha" }, Why = "O WHERE é o que escolhe as linhas." },
+                    new Question { Text = "Para achar registros sem e-mail, use...", Options = new[] { "WHERE email IS NULL", "WHERE email = NULL", "WHERE email == NULL" }, Why = "Nada é igual a NULL; use IS NULL." },
+                },
+            },
         };
 
         public static readonly ShopItem[] Parts =
@@ -369,6 +537,96 @@ namespace ElGato
             new ShopItem { Id = "miojo", Name = "Miojo", Description = "+15 energia. Sabor 'galinha caipira'", Price = 5, Energy = 15 },
             new ShopItem { Id = "cafe", Name = "Café coado", Description = "+25 energia", Price = 8, Energy = 25 },
             new ShopItem { Id = "energetico", Name = "Energético", Description = "+40 energia (1 por dia, pelo coração)", Price = 12, Energy = 40 },
+        };
+
+
+        // Streamer gear: optional. Each item brings followers to the first live (Chapter 4).
+        public static readonly ShopItem[] Setup =
+        {
+            new ShopItem { Id = "ringlight", Name = "Ring light", Description = "Sua olheira em alta definição", Price = 150 },
+            new ShopItem { Id = "microfone", Name = "Microfone de braço", Description = "Adeus, voz de rádio de pilha", Price = 200 },
+            new ShopItem { Id = "webcam", Name = "Webcam HD", Description = "O chat vai ver seu sofrimento em 1080p", Price = 180 },
+            new ShopItem { Id = "led", Name = "Fita de LED roxa", Description = "+10 de estilo. Zero de utilidade", Price = 60 },
+        };
+
+        public const int FollowersPerSetupItem = 15;
+
+        // Own game: optional milestones that raise the game's score in Chapter 4.
+        public static readonly GameStage[] Stages =
+        {
+            new GameStage
+            {
+                Id = "prototipo", Title = "Protótipo", MinTier = 0, Energy = 20,
+                Description = "Um quadrado cinza que anda. É um começo.",
+                Quiz = new Question { Text = "Para o gato andar na mesma velocidade em qualquer PC, multiplique o movimento por...", Options = new[] { "Time.deltaTime", "Random.value", "60" }, Why = "deltaTime é o tempo de cada quadro: PC rápido ou lento, a velocidade fica igual." },
+            },
+            new GameStage
+            {
+                Id = "mecanica", Title = "Mecânica de pulo", MinTier = 1, Energy = 20,
+                Description = "Pular de telhado em telhado sem atravessar o chão.",
+                Quiz = new Question { Text = "Para o gato não atravessar o telhado, o telhado precisa de...", Options = new[] { "Um colisor (Collider)", "Uma música", "Uma cor diferente" }, Why = "O colisor é a forma invisível que a física usa para bater nas coisas." },
+            },
+            new GameStage
+            {
+                Id = "arte", Title = "Arte", MinTier = 1, Energy = 20,
+                Description = "Trocar os quadrados por desenhos de verdade.",
+                Quiz = new Question { Text = "Para o personagem não ter um quadrado branco em volta, a imagem precisa de...", Options = new[] { "Fundo transparente (PNG com alfa)", "Mais brilho", "Um nome em maiúsculas" }, Why = "O canal alfa guarda a transparência de cada pixel." },
+            },
+            new GameStage
+            {
+                Id = "beta", Title = "Versão beta", MinTier = 2, Energy = 25,
+                Description = "Quase pronto. Falta saber se outras pessoas entendem o jogo.",
+                Quiz = new Question { Text = "Antes de lançar, o mais importante é...", Options = new[] { "Ver pessoas que nunca jogaram testando", "Testar só você mesmo", "Lançar e torcer" }, Why = "Quem fez o jogo já sabe tudo; o playtest mostra onde os outros travam." },
+            },
+        };
+
+        // Neighborhood favors: solved like a freelance job, with a lasting reward.
+        public static readonly Mission[] Missions =
+        {
+            new Mission
+            {
+                Id = "tartaruga", Npc = "Dona Tartaruga", MinTier = 0,
+                Pitch = "Meu filho, o caixa do mercadinho tá cobrando errado. Você que é do computador, dá uma olhada?",
+                Thanks = "Ai, que menino bom! Café aqui é por minha conta, pra sempre.",
+                RewardText = "Café grátis no mercadinho",
+                Puzzle = new CodePuzzle
+                {
+                    Id = "missao_tartaruga", Client = "Mercadinho da Dona Tartaruga", Language = "Python", Tier = 0, Reward = 60, Energy = 15,
+                    Brief = "\"A conta do Seu Jabuti deu menos do que devia. O primeiro item some!\"",
+                    Lines = new[]
+                    {
+                        "def total_da_conta(itens):",
+                        "    total = 0",
+                        "    for i in range(1, len(itens)):",
+                        "        total += itens[i]",
+                        "    return total",
+                    },
+                    BugLine = 2,
+                    Fixes = new[] { "    for i in range(len(itens)):", "    for i in range(1, len(itens) + 1):", "    for i in range(0, len(itens), 2):" },
+                    Explanation = "range(1, n) começa no índice 1 e pula o item 0. range(len(itens)) passa por todos, do 0 até o último.",
+                },
+            },
+            new Mission
+            {
+                Id = "papagaio", Npc = "Papagaio da PeçaCerta", MinTier = 1,
+                Pitch = "Ô parceiro! Meu sistema de estoque mostra placa de vídeo cara como se fosse barata. Me ajuda?",
+                Thanks = "Salvou minha loja! Pra você, 10% de desconto em todas as peças. Sem juros! Juro!",
+                RewardText = "10% de desconto nas peças",
+                Puzzle = new CodePuzzle
+                {
+                    Id = "missao_papagaio", Client = "PeçaCerta", Language = "SQL", Tier = 1, Reward = 80, Energy = 20,
+                    Brief = "\"Pedi placas de vídeo em estoque OU baratas, mas veio CPU, RAM, tudo!\"",
+                    Lines = new[]
+                    {
+                        "SELECT nome, preco FROM pecas",
+                        "WHERE categoria = 'GPU'",
+                        "  AND estoque > 0 OR preco < 500;",
+                    },
+                    BugLine = 2,
+                    Fixes = new[] { "  AND (estoque > 0 OR preco < 500);", "  OR estoque > 0 AND preco < 500;", "  AND estoque > 0, preco < 500;" },
+                    Explanation = "AND é resolvido antes de OR. Sem parênteses, 'preco < 500' vale sozinho e traz qualquer peça barata. Os parênteses agrupam a condição.",
+                },
+            },
         };
 
         public static ShopItem Part(string id) => System.Array.Find(Parts, p => p.Id == id);

@@ -18,6 +18,14 @@ namespace ElGato
             public List<string> lessons = new List<string>();
             public List<string> puzzles = new List<string>();
             public List<string> parts = new List<string>();
+            // Entrega 3a: career systems (old saves load these with their defaults)
+            public float reputation;                                  // 0..5 stars
+            public List<string> setup = new List<string>();           // streamer gear bought
+            public List<string> gameStages = new List<string>();      // own game milestones
+            public List<string> missions = new List<string>();        // neighborhood favors done
+            public int urgentDay;                                     // day the urgent contract belongs to
+            public string urgentId = "";
+            public bool freeCoffee, partsDiscount;
         }
 
         const string Key = "ElGato.Chapter3";
@@ -55,6 +63,36 @@ namespace ElGato
         }
 
         public static int Tier => GameData.TierFor(D.lessons.Count);
+        public const float MaxReputation = 5f;
+
+        public static void AddReputation(float delta)
+        {
+            D.reputation = Mathf.Clamp(D.reputation + delta, 0f, MaxReputation);
+            Save();
+            Changed?.Invoke();
+        }
+
+        public static string ReputationText => $"Reputação {D.reputation:0.#}/{MaxReputation:0}";
+
+        // Today's urgent contract (one per day, any job of your level you have not done yet).
+        public static CodePuzzle UrgentToday()
+        {
+            if (D.urgentDay == D.day && !string.IsNullOrEmpty(D.urgentId))
+            {
+                var kept = System.Array.Find(GameData.Puzzles, p => p.Id == D.urgentId);
+                return kept != null && !D.puzzles.Contains(kept.Id) ? kept : null;
+            }
+            var options = System.Array.FindAll(GameData.Puzzles, p => p.Tier <= Tier && !D.puzzles.Contains(p.Id));
+            if (options.Length == 0) return null;
+            var pick = options[(D.day * 7 + 3) % options.Length];
+            D.urgentDay = D.day;
+            D.urgentId = pick.Id;
+            Save();
+            return pick;
+        }
+        // What a part costs now (the parrot's 10% friend discount after his favor).
+        public static int PartPrice(ShopItem p) => D.partsDiscount ? Mathf.RoundToInt(p.Price * 0.9f / 10f) * 10 : p.Price;
+
         public static bool HasAllParts => D.parts.Count >= GameData.Parts.Length;
 
         public static void AddMoney(int amount)

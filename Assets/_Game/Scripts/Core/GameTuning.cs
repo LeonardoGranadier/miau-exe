@@ -12,6 +12,9 @@ namespace ElGato
         // the worst case (every job with many mistakes) still pays for all PC parts: no softlock.
         public const float FreelaMistakePenalty = 0.1f, FreelaMinPay = 0.7f;
         public const int LightBill = 60;
+        public const float RepPerFlawlessJob = 0.5f, RepLossSloppyJob = 0.25f; // stars
+        public const float RepPayBonusPerStar = 0.05f;                       // +5% pay per star (max +25%)
+        public const float UrgentPayMultiplier = 1.5f;                         // today's urgent contract
 
         // ---- Chapter 2: office minigames ----
         public static float MinigameTimeScale => GameSave.Pick(1.3f, 1f, 0.85f);
