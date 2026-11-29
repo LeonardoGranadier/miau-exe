@@ -974,6 +974,15 @@ MonoBehaviour:
   catSleep: {fileID: 21300000, guid: d79eac4bb9a906a73a6859e12115307d, type: 3}
   catShocked: {fileID: 21300000, guid: ff276284e71ffe1b6b2360558ebc00fc, type: 3}
   catTray: {fileID: 21300000, guid: e8bc1643bdb3baa43bc09b8f7795ff53, type: 3}
+  nestorArt: {fileID: 21300000, guid: ed0e326fc20067a86bd6ed22dedf31ac, type: 3}
+  pipArt: {fileID: 21300000, guid: 161dfd32652c2991f8da2f8c92ddb5d9, type: 3}
+  rafaArt: {fileID: 21300000, guid: e0a90f30de617c125b4a1e47b7f835be, type: 3}
+  renataArt: {fileID: 21300000, guid: 0f92485b326e95a21971e921da57f76a, type: 3}
+  capivaraArt: {fileID: 21300000, guid: f142efe1aa92e7053888c2f371a85748, type: 3}
+  ratoArt: {fileID: 21300000, guid: 5f854fc68fb5d9572bb962c0a95e97b7, type: 3}
+  bossOfficeArt: {fileID: 21300000, guid: d17e400b875c7a1bd8d22951833bc70b, type: 3}
+  officeNightArt: {fileID: 21300000, guid: 695f7e2e36be6eaeeb2eab395f9a91b3, type: 3}
+  catArgue: {fileID: 21300000, guid: 149d817cf93116152a46e02ba416b73c, type: 3}
 --- !u!4 &1684031634
 Transform:
   m_ObjectHideFlags: 0

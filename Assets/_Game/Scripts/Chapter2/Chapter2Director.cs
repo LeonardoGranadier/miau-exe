@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace ElGato
 {
     // Chapter 2 - "O Emprego dos Sonhos (só que não)": three days at Latido S.A. with the bulldog boss.
-    public class Chapter2Director : MonoBehaviour
+    public partial class Chapter2Director : MonoBehaviour
     {
         [SerializeField] Material spriteMaterial;
         [SerializeField] bool forceTouchControls;
@@ -55,6 +55,7 @@ namespace ElGato
         int _wins, _losses;
         Coroutine _frustrationTween;
         SpriteRenderer _box;
+        int _day = 1;
 
         void Awake()
         {
@@ -65,6 +66,7 @@ namespace ElGato
             if (officeArt != null) BuildArtOffice();
             else BuildOffice();
             BuildCharacters();
+            BuildOfficePeople();
             BuildHud();
             _gameCanvas = UIKit.CreateCanvas("MinigameCanvas", 20);
             BuildOverlay();
@@ -135,9 +137,7 @@ namespace ElGato
         bool EnterMeetingRoom(bool inside)
         {
             if (_officeBg == null || _meetingBg == null) return false;
-            _officeBg.enabled = !inside;
-            _meetingBg.enabled = inside;
-            foreach (var it in _interactables) it.gameObject.SetActive(!inside);
+            ShowRoom(inside ? "meeting" : "office");
             return true;
         }
 
@@ -400,6 +400,7 @@ namespace ElGato
             if (startDay <= 1)
             {
             // ---- Day 1 ----
+            _day = 1;
             yield return DayCard("Dia 1", "Segunda-feira, 8h02");
             _boss.transform.position = new Vector3(DeskX + 1.6f, FloorY, 0f);
             _boss.FaceRight(false);
@@ -413,6 +414,7 @@ namespace ElGato
             yield return Task("desk", "Termine o código no seu PC", null);
             bool codeOk = _lastResult;
             yield return Cat(codeOk ? "Pronto! Código terminado. Até que foi fácil." : "Deu tempo não... o compilador me odeia.");
+            yield return PipCommit();
 
             yield return _boss.WalkToRoutine(DeskX + 1.6f);
             _boss.FaceRight(false);
@@ -447,6 +449,7 @@ namespace ElGato
             if (startDay <= 2)
             {
             // ---- Day 2 ----
+            _day = 2;
             yield return DayCard("Dia 2", "Terça-feira, 8h00 (em ponto!)");
             _cat.transform.position = new Vector3(DeskX - 0.6f, FloorY, 0f);
             _cat.FaceRight();
@@ -466,6 +469,7 @@ namespace ElGato
             _boss.FaceRight(false);
             yield return Boss("Reunião. Agora. Vai ser rapidinho. 5 minutos.");
             _boss.WalkTo(MeetingX + 0.9f);
+            yield return RafaSprint();
             yield return Task("meeting", "Vá para a reunião (e não durma)", null);
             bool meetingOk = _lastResult;
 
@@ -491,16 +495,18 @@ namespace ElGato
             }
             yield return BossP(CatController.Pose.Present, "Diretoria, tenho orgulho de anunciar: EU, sozinho, consertei todos os bugs.");
             yield return BossP(CatController.Pose.Present, "E terminei o código. E fiz um café excelente.");
-            _cat.SetPose(CatController.Pose.Angry, 3f);
+            _cat.SetPose(_cat.HasPose(CatController.Pose.Yell) ? CatController.Pose.Yell : CatController.Pose.Angry, 3f);
             yield return Cat("MAS FOI EU QUE FIZ TUDO ISSO!");
             yield return BossP(CatController.Pose.Point, "Shhh. Os adultos estão falando.");
             AddFrustration(0.25f);
             yield return Fade(0f, 1f, 0.8f);
             EnterMeetingRoom(false);
+            yield return Overtime();
             SaveDay(3);
             }
 
             // ---- Day 3 ----
+            _day = 3;
             yield return DayCard("Dia 3", "Quarta-feira, 7h45 (chegou mais cedo!)");
             _cat.transform.position = new Vector3(ElevatorX, FloorY, 0f);
             _cat.FaceRight();
@@ -520,10 +526,25 @@ namespace ElGato
             _boss.WalkTo(BossDoorX + 0.3f);
             yield return Task("boss", "Vá até a sala do chefe", null, minigame: false);
 
-            _cat.transform.position = new Vector3(BossDoorX - 2.2f, FloorY, 0f);
-            _boss.transform.position = new Vector3(BossDoorX - 0.6f, FloorY, 0f);
-            _cat.FaceRight();
-            _boss.FaceRight(false);
+            bool bossRoom = _bossOfficeBg != null;
+            if (bossRoom)
+            {
+                // The private talk happens in the boss's office.
+                yield return Fade(0f, 1f, 0.4f);
+                ShowRoom("boss");
+                _cat.transform.position = new Vector3(Img(640, 0).x, Img(0, 840).y, 0f);
+                _boss.transform.position = new Vector3(Img(1280, 0).x, Img(0, 815).y, 0f);
+                _cat.FaceRight();
+                _boss.FaceRight(false);
+                yield return Fade(1f, 0f, 0.4f);
+            }
+            else
+            {
+                _cat.transform.position = new Vector3(BossDoorX - 2.2f, FloorY, 0f);
+                _boss.transform.position = new Vector3(BossDoorX - 0.6f, FloorY, 0f);
+                _cat.FaceRight();
+                _boss.FaceRight(false);
+            }
             yield return Boss("Gato, a empresa está passando por uma... reestruturação.");
             yield return Cat("Reestruturação? Tipo... promoção?");
             yield return BossP(CatController.Pose.Point, "Tipo você está demitido. Pode levar a caixa.");
@@ -532,9 +553,33 @@ namespace ElGato
             _cat.SetPose(_cat.HasPose(CatController.Pose.Shocked) ? CatController.Pose.Shocked : CatController.Pose.Angry, 3f);
             yield return Cat("DEMITIDO?! Em TRÊS DIAS?!");
             yield return Boss("Recorde da empresa, inclusive. Parabéns pelo recorde.");
+            if (bossRoom)
+            {
+                // HR comes in through the director's door for the formal part.
+                GameObject renata = null;
+                if (renataArt != null)
+                {
+                    renata = new GameObject("RenataBoss");
+                    renata.transform.position = new Vector3(Img(1470, 0).x, Img(0, 805).y, 0f);
+                    var sr = SpriteFactory.Make("Art", renata.transform, renataArt, Vector3.zero, 22);
+                    float rs = 3.7f / renataArt.bounds.size.y;
+                    sr.transform.localScale = new Vector3(-rs, rs, 1f);
+                    Shadow.Add(renata.transform, 1.3f, 21);
+                    Sfx.Play("step", 0.4f);
+                }
+                yield return Farewell();
+                yield return Fade(0f, 1f, 0.5f);
+                if (renata != null) Destroy(renata);
+                ShowRoom("office");
+                _cat.transform.position = new Vector3(BossDoorX - 1.2f, FloorY, 0f);
+                _boss.transform.position = new Vector3(BossDoorX - 0.2f, FloorY, 0f);
+                _cat.FaceRight(false);
+                yield return Fade(1f, 0f, 0.5f);
+            }
 
-            // Walk of shame, holding the box
+            // Walk of shame, holding the box (friends say goodbye first)
             GiveBox();
+            yield return Goodbyes();
             _cat.autoSpeedScale = 0.55f;
             yield return Cat("...", 1.2f);
             _cat.WalkTo(ElevatorX);

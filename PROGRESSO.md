@@ -12,7 +12,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] Identidade MIAU.EXE (nome, logo, menu, ícone)
   - [x] Sistema de missões e caixa de diálogo (13 missões cadastradas)
   - [x] 3b: Cap. 1 (entrevista com Renata e Polvo, ligação da mãe)
-  - [ ] 3c: Cap. 2 (colegas, sala do chefe, horas extras, missões do Nestor, Pip, Rafa e Renata)
+  - [x] 3c: Cap. 2 (colegas, sala do chefe, horas extras, missões do Nestor, Pip, Rafa e Renata)
 - [ ] **Interface MIAU.EXE** (plano de UI)
   - [x] Telas de abertura e encerramento dos 6 capítulos
   - [x] PeixeCode (editor legível)
@@ -29,6 +29,25 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: 3c (Cap. 2: o escritório ganha gente)
+
+| Item | Agora |
+|---|---|
+| Colegas | Nestor (coruja, perto do café), Capivara, Rato e Pip no escritório, com "Falar com..." e falas que mudam a cada dia. Se você foi sincero na entrevista do Cap. 1, o Nestor comenta |
+| Pip: "O commit de sexta" (Dia 1) | Depois da primeira tarefa. Ordenar os 4 passos de uma entrega (entender, fazer, testar, revisar), com dica ao errar. Ajudar custa um pouco do dia e vale a amizade do Pip |
+| Rafa: "Sprint infinita" (Dia 2) | Antes da reunião. Escolher as 3 tarefas de mais valor (login, carrinho, pagamento) e decidir entre avisar que não fecha (menos frustração) ou prometer tudo (mais) |
+| Horas extras (Dia 2, à noite) | Cena nova no **escritório noturno**. Nestor: "O bug que ninguém viu", com regra de negócio, resultado esperado, entrada que mostra o bug e a correção, e uma dica a cada erro |
+| Demissão (Dia 3) | Agora na **sala do chefe**. Depois do chefe, a Renata entra pela porta do diretor: "A reestruturação", com a escolha de como encerrar. A demissão não muda |
+| Despedidas | Na saída, os colegas de quem você ficou amigo (Pip, Nestor, Rafa) se despedem |
+| Pose de discussão | El Gato discute de braço aberto no "MAS FOI EU QUE FIZ TUDO ISSO!" |
+| Consequências no Cap. 3 | Rafa: +0,5 de reputação no começo ("passei teu contato pra uns clientes"). Nestor: a dica dos freelas aponta a linha exata |
+
+Todas as missões são opcionais ("Agora não" segue a história), salvas e com recompensa única.
+O Rafa e a Renata (na demissão) aparecem por retrato no diálogo, porque não há lugar para eles no cenário.
+Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluídas, com a escolha salva), capturas do escritório, da noite e da sala do chefe; 0 erros; 22 testes automáticos passando; save restaurado.
 
 ---
 

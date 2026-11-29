@@ -485,6 +485,12 @@ namespace ElGato
                 _hintText.text = $"Dica: a próxima é a linha {next + 1} da tela.";
                 Focus(next, true);
             }
+            else if (_step == 1 && MissionLog.IsDone("mentor_primeiro_bug"))
+            {
+                // Reward from Nestor's mentoring in Chapter 2: his hint points at the exact line.
+                _hintText.text = $"Dica do Nestor: olha a linha {_p.BugLine + 1}. Lê o que ela faz com os dados.";
+                Focus(_p.BugLine, true);
+            }
             else if (_step == 1)
             {
                 int from = Mathf.Max(1, _p.BugLine), to = Mathf.Min(_p.Lines.Length, _p.BugLine + 2);

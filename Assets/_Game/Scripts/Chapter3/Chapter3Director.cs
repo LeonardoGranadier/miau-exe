@@ -567,6 +567,14 @@ namespace ElGato
                 d.introSeen = true;
                 Progress.Save();
                 Toast("Dica: cada freela e cada aula gastam ENERGIA. Dormir recupera tudo.", Palette.Props, 4.5f);
+                // Side missions from the office carry over (applied once per run of this chapter).
+                if (MissionLog.IsDone("rafa_sprint"))
+                {
+                    Progress.AddReputation(0.5f);
+                    yield return Cat("Mensagem do Rafa: \"Passei teu contato pra uns clientes. Boa sorte!\" (+0,5 de reputação)");
+                }
+                if (MissionLog.IsDone("mentor_primeiro_bug"))
+                    yield return Cat("E o Nestor prometeu dicas nos freelas. Vou cobrar.");
             }
             else WakeMessage();
             SetExplore();
