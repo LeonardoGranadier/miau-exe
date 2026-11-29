@@ -16,7 +16,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 - [ ] **Interface MIAU.EXE** (plano de UI)
   - [x] Telas de abertura e encerramento dos 6 capítulos
   - [x] PeixeCode (editor legível)
-  - [ ] Desktop PeixeOS e PeixeJobs
+  - [x] Desktop PeixeOS e PeixeJobs
   - [ ] Celular e entrevista no estilo novo
   - [ ] Novos tipos de desafio
   - [ ] Playtest completo
@@ -29,6 +29,20 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: desktop PeixeOS e PeixeJobs (UI, etapa 3)
+
+| Item | Antes | Agora |
+|---|---|---|
+| Computador | Tela clara com 5 botões grandes | **PeixeOS**: papel de parede novo, barra escura com dia, dinheiro, energia, cargo e reputação; ícones de verdade (PeixeJobs, Estudo, Meu Jogo, Montar PC, Dormir) com contador de freelas e aviso de urgente; quadro "META" com peças e quanto falta juntar |
+| Freelas | Lista de até 4 freelas | **PeixeJobs**: cards com cliente, objetivo, linguagem, nível (estrelas + nome do cargo), pagamento, energia e estado (disponível, urgente, concluído, bloqueado com o cargo exigido); filtros "Disponíveis / Todos" e por linguagem; grade com rolagem (3 colunas, 2 em telas pequenas) |
+| Estudo e Meu Jogo | Na tela clara | Abrem numa janela clara sobre o papel de parede (sem mudança de conteúdo) |
+| Telas pequenas | | Textos do desktop e da barra nunca abaixo de ~13 px reais |
+
+Regras, pagamento, urgente e reputação continuam iguais.
+Testes: desktop, PeixeJobs (com filtros) e Estudo capturados em 1920×1080 e 750×410; 0 erros; 21 testes automáticos passando; save restaurado depois.
 
 ---
 

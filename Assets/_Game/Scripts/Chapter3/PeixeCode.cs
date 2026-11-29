@@ -56,6 +56,7 @@ namespace ElGato
             return v;
         }
 
+        public static Color WithAlpha(Color c, float a) { c.a = a; return c; }
         static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
         static string HexOf(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
 

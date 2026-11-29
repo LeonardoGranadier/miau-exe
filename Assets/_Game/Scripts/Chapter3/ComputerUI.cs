@@ -16,7 +16,16 @@ namespace ElGato
 
         public bool IsOpen { get; private set; }
 
-        RectTransform _monitor, _content, _toast;
+        RectTransform _monitor, _content, _toast, _desk, _window, _screen;
+        TextMeshProUGUI _logo;
+
+        // Text never smaller than ~13 px on the real screen (small phones), in canvas units.
+        float Min(float size, float px)
+        {
+            var c = GetComponentInParent<Canvas>();
+            float s = c != null ? Mathf.Max(0.1f, c.rootCanvas.scaleFactor) : 1f;
+            return Mathf.Max(size, px / s);
+        }
         CanvasGroup _group;
         TextMeshProUGUI _status, _toastText;
         Coroutine _toastTween;
@@ -40,21 +49,44 @@ namespace ElGato
 
             _monitor = UIKit.Panel(transform, "Monitor", Palette.Ink, 40).rectTransform;
             UIKit.Place(_monitor, new Vector2(0.5f, 0.5f), MonitorPos, new Vector2(1620, 960));
-            var screen = UIKit.Panel(_monitor, "Screen", Palette.ScreenBg, 22).rectTransform;
+            var screen = UIKit.Panel(_monitor, "Screen", PeixeCode.Bar, 22).rectTransform;
+            _screen = screen;
             UIKit.Stretch(screen, 26, 26, 26, 26);
             screen.gameObject.AddComponent<RectMask2D>();
+            var wall = Resources.Load<Sprite>("PeixeOS_Wallpaper");
+            if (wall != null)
+            {
+                var wp = UIKit.Node("Wallpaper", screen).gameObject.AddComponent<Image>();
+                UIKit.Stretch(wp.rectTransform);
+                wp.sprite = wall;
+                wp.raycastTarget = false;
+                var fit = wp.gameObject.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+                fit.aspectRatio = wall.rect.width / wall.rect.height;
+            }
 
-            var bar = UIKit.Panel(screen, "Taskbar", Palette.Props, 6).rectTransform;
+            var bar = UIKit.Panel(screen, "Taskbar", PeixeCode.Bar, 0).rectTransform;
             UIKit.TopStretch(bar, 64, 0);
-            var logo = UIKit.Label(bar, "PeixeOS", 32, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
+            _logo = UIKit.Label(bar, "<color=#56E2EA>><(°></color> PeixeOS", 32, PeixeCode.Text, TextAlignmentOptions.Left, FontStyles.Bold);
+            var logo = _logo;
             UIKit.Stretch(logo.rectTransform, 24, 24, 0, 0);
-            _status = UIKit.Label(bar, "", 28, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Stretch(_status.rectTransform, 260, 260, 0, 0);
+            _status = UIKit.Label(bar, "", 28, PeixeCode.Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            _status.enableAutoSizing = true;
+            _status.fontSizeMin = 14;
+            _status.fontSizeMax = 28;
+            UIKit.Stretch(_status.rectTransform, 340, 200, 0, 0);
             var off = UIKit.Button(bar, "Desligar", Palette.Danger, Palette.White, 26, Close, 16);
             UIKit.Place((RectTransform)off.transform, new Vector2(1f, 0.5f), new Vector2(-12, 0), new Vector2(170, 48), new Vector2(1f, 0.5f));
 
-            _content = UIKit.Node("Content", screen);
-            UIKit.Stretch(_content, 34, 34, 88, 26);
+            // Desktop (icons over the wallpaper)
+            _desk = UIKit.Node("Desktop", screen);
+            UIKit.Stretch(_desk, 30, 30, 86, 24);
+
+            // App window for the light apps (Estudo, Meu Jogo, lessons)
+            _window = UIKit.Panel(screen, "Window", Palette.ScreenBg, 18).rectTransform;
+            UIKit.Stretch(_window, 18, 18, 76, 14);
+            _content = UIKit.Node("Content", _window);
+            UIKit.Stretch(_content, 22, 22, 18, 18);
 
             _toast = UIKit.Panel(screen, "Toast", Palette.Ink, 22).rectTransform;
             UIKit.Place(_toast, new Vector2(0.5f, 0f), new Vector2(0, -120), new Vector2(1100, 86), new Vector2(0.5f, 0f));
@@ -76,6 +108,8 @@ namespace ElGato
             if (IsOpen) return;
             IsOpen = true;
             gameObject.SetActive(true);
+            _status.fontSizeMax = Min(28f, 13f);
+            _logo.fontSize = Min(32f, 14f);
             RefreshStatus();
             ShowDesktop();
             Sfx.Play("open", 0.4f);
@@ -114,6 +148,10 @@ namespace ElGato
         void Clear()
         {
             CloseCode();
+            if (_jobsView != null) Destroy(_jobsView.gameObject);
+            _jobsView = null;
+            for (int i = _desk.childCount - 1; i >= 0; i--) Destroy(_desk.GetChild(i).gameObject);
+            _window.gameObject.SetActive(true);
             for (int i = _content.childCount - 1; i >= 0; i--) Destroy(_content.GetChild(i).gameObject);
         }
 
@@ -136,95 +174,74 @@ namespace ElGato
         void ShowDesktop()
         {
             Clear();
-            Header("Área de trabalho");
-            var hint = UIKit.Label(_content, "Meta: comprar as 5 peças na PeçaCerta e montar o PC novo.", 28, Palette.InkSoft, TextAlignmentOptions.Left);
-            UIKit.TopStretch(hint.rectTransform, 40, 70);
+            _window.gameObject.SetActive(false);
 
             int partsLeft = GameData.Parts.Length - Progress.D.parts.Count;
             var urgent = Progress.UrgentToday();
-            AppIcon("Freelas", urgent != null ? "Corrija bugs de verdade\n<color=#E5484D><b>1 contrato URGENTE hoje</b></color>" : "Corrija bugs de verdade\ne ganhe dinheiro",
-                Palette.Glow, new Vector2(-620, -40), ShowFreelas);
-            AppIcon("Estudo", "Aulas que liberam\nfreelas que pagam mais", Palette.Warn, new Vector2(-310, -40), ShowStudy);
-            AppIcon("Meu Jogo", $"Gato de Telhado\n{Progress.D.gameStages.Count}/{GameData.Stages.Length} etapas (opcional)", Palette.Purple, new Vector2(0, -40), ShowMyGame);
-            var build = AppIcon("Montar PC", partsLeft > 0 ? $"Faltam {partsLeft} peças\n(compre na PeçaCerta)" : "Todas as peças em casa!\nBora montar!",
-                Palette.Success, new Vector2(310, -40), () =>
-                {
-                    Close();
-                    AssembleRequested?.Invoke();
-                });
-            build.interactable = partsLeft == 0;
-            AppIcon("Dormir", "Desligar e encerrar\no dia (a cama)", Palette.PropsLight, new Vector2(620, -40), Close);
-        }
+            int jobs = 0;
+            foreach (var p in GameData.Puzzles) if (PeixeJobs.StateOf(p) == PeixeJobs.JobState.Available || PeixeJobs.StateOf(p) == PeixeJobs.JobState.Urgent) jobs++;
 
-        Button AppIcon(string title, string subtitle, Color color, Vector2 pos, Action onClick)
-        {
-            var b = UIKit.Button(_content, "", color, Palette.Ink, 30, () => onClick(), 30);
-            var rt = (RectTransform)b.transform;
-            UIKit.Place(rt, new Vector2(0.5f, 0.5f), pos, new Vector2(290, 330));
-            var label = b.GetComponentInChildren<TextMeshProUGUI>();
-            label.text = $"<size=40><b>{title}</b></size>\n\n<size=22>{subtitle}</size>";
-            label.fontStyle = FontStyles.Normal;
-            return b;
+            // Icon grid on the left, two columns, like a real desktop.
+            int slot = 0;
+            Button Icon(string glyph, string name, string sub, Color color, Action onClick, int badge = 0)
+            {
+                int col = slot % 2, row = slot / 2;
+                slot++;
+                var b = UIKit.Button(_desk, "", PeixeCode.WithAlpha(PeixeCode.PanelBg, 0.88f), PeixeCode.Text, Min(26f, 13.5f), () => onClick(), 22);
+                var rt = (RectTransform)b.transform;
+                UIKit.Place(rt, new Vector2(0f, 1f), new Vector2(col * 262f, -row * 262f), new Vector2(248, 248), new Vector2(0f, 1f));
+                var tile = UIKit.Panel(rt, "Tile", color, 22).rectTransform;
+                UIKit.Place(tile, new Vector2(0.5f, 1f), new Vector2(0, -16), new Vector2(104, 104), new Vector2(0.5f, 1f));
+                var g = UIKit.Label(tile, glyph, 46, PeixeCode.Bar, TextAlignmentOptions.Center, FontStyles.Bold);
+                g.font = PeixeCode.Mono;
+                UIKit.Stretch(g.rectTransform);
+                var label = b.GetComponentInChildren<TextMeshProUGUI>();
+                label.text = $"<b>{name}</b>\n<size={Min(19f, 11.5f):0}><color=#A8B5C8>{sub}</color></size>";
+                label.alignment = TextAlignmentOptions.Top;
+                UIKit.Stretch(label.rectTransform, 8, 8, 128, 8);
+                if (badge > 0)
+                {
+                    var bd = UIKit.Panel(rt, "Badge", Palette.Danger, 20).rectTransform;
+                    UIKit.Place(bd, new Vector2(1f, 1f), new Vector2(-30, -8), new Vector2(46, 40), new Vector2(1f, 1f));
+                    var bt = UIKit.Label(bd, badge.ToString(), 24, Palette.White, TextAlignmentOptions.Center, FontStyles.Bold);
+                    UIKit.Stretch(bt.rectTransform);
+                }
+                return b;
+            }
+            Icon("</>", "PeixeJobs", urgent != null ? "<color=#FF747C>1 urgente hoje!</color>" : "Freelas", PeixeCode.Cyan, ShowFreelas, jobs);
+            Icon("Aa", "Estudo", $"{Progress.D.lessons.Count}/{GameData.Lessons.Length} aulas", Palette.Warn, ShowStudy);
+            Icon("▶", "Meu Jogo", $"{Progress.D.gameStages.Count}/{GameData.Stages.Length} etapas", Palette.Purple, ShowMyGame);
+            var build = Icon("[#]", "Montar PC", partsLeft > 0 ? $"faltam {partsLeft} peças" : "<color=#6EE7A3>pronto!</color>", PeixeCode.Green, () =>
+            {
+                Close();
+                AssembleRequested?.Invoke();
+            });
+            build.interactable = partsLeft == 0;
+            Icon("Zz", "Dormir", "encerra o dia", Palette.PropsLight, Close);
+
+            // Goal widget on the right.
+            var goal = UIKit.Panel(_desk, "Goal", PeixeCode.WithAlpha(PeixeCode.PanelBg, 0.9f), 22).rectTransform;
+            UIKit.Place(goal, new Vector2(1f, 0f), new Vector2(0, 0), new Vector2(Min(560f, 300f), Min(210f, 110f)), new Vector2(1f, 0f));
+            int missing = 0;
+            foreach (var part in GameData.Parts) if (!Progress.D.parts.Contains(part.Id)) missing += Progress.PartPrice(part);
+            var gt = UIKit.Label(goal,
+                $"<color=#56E2EA><b>META</b></color>\nComprar as {GameData.Parts.Length} peças na PeçaCerta e montar o PC novo.\n" +
+                $"<color=#A8B5C8>Peças: {Progress.D.parts.Count}/{GameData.Parts.Length}  ·  falta juntar R$ {Mathf.Max(0, missing - Progress.D.money)}</color>",
+                Min(25f, 12.5f), PeixeCode.Text, TextAlignmentOptions.TopLeft);
+            UIKit.Stretch(gt.rectTransform, 24, 24, 18, 18);
         }
 
         // ---------------- Freelas ----------------
+
+        PeixeJobs _jobsView;
 
         void ShowFreelas()
         {
             _mission = null; // leaving a mission (gave up) never carries it into a regular job
             Clear();
-            Header($"Freelas  ·  {GameData.TierNames[Progress.Tier]}  ·  {Progress.ReputationText}", 0f, 40f);
-            BackButton(ShowDesktop);
-
-            var available = new List<CodePuzzle>();
-            int locked = 0;
-            foreach (var p in GameData.Puzzles)
-            {
-                if (Progress.D.puzzles.Contains(p.Id)) continue;
-                if (p.Tier <= Progress.Tier) available.Add(p);
-                else locked++;
-            }
-
-            if (available.Count == 0)
-            {
-                var none = UIKit.Label(_content, locked > 0
-                    ? "Nenhum freela no seu nível agora.\nEstude no app Estudo para liberar os que pagam mais!"
-                    : "Você fez TODOS os freelas! Agora é com a loja.", 34, Palette.InkSoft);
-                UIKit.Stretch(none.rectTransform, 0, 0, 120, 0);
-                return;
-            }
-
-            var urgent = Progress.UrgentToday();
-            if (urgent != null && available.Remove(urgent)) available.Insert(0, urgent);
-            for (int i = 0; i < Mathf.Min(4, available.Count); i++) JobCard(available[i], i);
-
-            if (locked > 0)
-            {
-                var info = UIKit.Label(_content, $"+{locked} freelas bloqueados. Estude para subir de nível. Reputação alta paga até +25%.", 24, Palette.InkSoft);
-                UIKit.Place(info.rectTransform, new Vector2(0.5f, 0f), Vector2.zero, new Vector2(1400, 40), new Vector2(0.5f, 0f));
-            }
-        }
-
-        void JobCard(CodePuzzle p, int slot)
-        {
-            bool urgent = IsUrgent(p);
-            var card = UIKit.Panel(_content, "Job", urgent ? Palette.WithAlpha(Palette.Warn, 0.35f) : Palette.Paper, 22).rectTransform;
-            UIKit.TopStretch(card, 140, 80 + slot * 152);
-            if (urgent)
-            {
-                var tag = UIKit.Panel(card, "Urgent", Palette.Danger, 12).rectTransform;
-                UIKit.Place(tag, new Vector2(1f, 1f), new Vector2(-370, -10), new Vector2(250, 34), new Vector2(1f, 1f));
-                var tl = UIKit.Label(tag, "URGENTE: só hoje, +50%", 20, Palette.White, TextAlignmentOptions.Center, FontStyles.Bold);
-                UIKit.Stretch(tl.rectTransform);
-            }
-            var title = UIKit.Label(card, $"{p.Client}   <size=22><color=#{ColorUtility.ToHtmlStringRGB(Palette.Props)}>[{p.Language}]</color></size>", 30, Palette.Ink, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-            UIKit.TopStretch(title.rectTransform, 40, 14, 24, 360);
-            var brief = UIKit.Label(card, p.Brief, 24, Palette.InkSoft, TextAlignmentOptions.TopLeft);
-            UIKit.TopStretch(brief.rectTransform, 70, 56, 24, 360);
-            var pay = UIKit.Label(card, $"R$ {FinalPay(p, 0, urgent)}\n<size=22>-{p.Energy} energia</size>", 34, Palette.Success, TextAlignmentOptions.Right, FontStyles.Bold);
-            UIKit.Place(pay.rectTransform, new Vector2(1f, 0.5f), new Vector2(-200, 0), new Vector2(150, 100), new Vector2(1f, 0.5f));
-            var accept = UIKit.Button(card, "Aceitar", Palette.Glow, Palette.Ink, 28, () => TryStart(p), 20);
-            UIKit.Place((RectTransform)accept.transform, new Vector2(1f, 0.5f), new Vector2(-20, 0), new Vector2(160, 70), new Vector2(1f, 0.5f));
+            _window.gameObject.SetActive(false);
+            _jobsView = PeixeJobs.Open(_screen, TryStart, ShowDesktop);
+            _toast.SetAsLastSibling();
         }
 
         void TryStart(CodePuzzle p)
@@ -245,7 +262,7 @@ namespace ElGato
         {
             Clear();
             bool urgent = _mission == null && IsUrgent(p);
-            _codeView = PeixeCode.Open((RectTransform)_content.parent, p,
+            _codeView = PeixeCode.Open(_screen, p,
                 m => _mission != null ? Pay(p, m) : FinalPay(p, m, urgent),
                 m => { CloseCode(); Deliver(p, m, urgent); },
                 () =>
