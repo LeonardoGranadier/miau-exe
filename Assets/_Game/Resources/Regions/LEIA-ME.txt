@@ -1,0 +1,5 @@
+Artes exclusivas por região/andar/fase (opcionais). Coloque aqui, com estes nomes:
+  Run_City_R1..R5.png  e  Run_Roof_R1..R5.png   (Cap. 5, fundo e telhados de cada região)
+  Room_ServerHall2.png                         (Cap. 6, Andar 2)
+  Room_Core_F2.png  e  Room_Core_F3.png        (Cap. 6, chefão fases 2 e 3)
+Sem o arquivo, o jogo usa a arte atual (com cor por região). Importar como Sprite: Tools/import_regions.cs.

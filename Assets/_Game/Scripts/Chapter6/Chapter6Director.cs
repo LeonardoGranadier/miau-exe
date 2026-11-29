@@ -382,7 +382,9 @@ namespace ElGato
 
             void Setup()
             {
-                SetRoom(hallArt, 645);
+                // Floor 2 uses its own art when Resources/Regions/Room_ServerHall2 exists (same layout as floor 1).
+                var floorArt = floor == 2 ? Resources.Load<Sprite>("Regions/Room_ServerHall2") : null;
+                SetRoom(floorArt != null ? floorArt : hallArt, 645);
                 PlaceCat(22);
                 ShowBip(true);
                 if (floor == 1)

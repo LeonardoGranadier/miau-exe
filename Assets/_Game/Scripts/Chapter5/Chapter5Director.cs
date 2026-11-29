@@ -151,7 +151,11 @@ namespace ElGato
             foreach (var t in tiles)
             {
                 t.position += new Vector3(dx, 0f, 0f);
-                if (t.position.x < -2f * _tileW) t.position += new Vector3(4f * _tileW, 0f, 0f);
+                if (t.position.x < -2f * _tileW)
+                {
+                    t.position += new Vector3(4f * _tileW, 0f, 0f);
+                    OnTileWrapped(tiles, t); // a tile coming in from the right takes the current region's own art
+                }
             }
         }
 

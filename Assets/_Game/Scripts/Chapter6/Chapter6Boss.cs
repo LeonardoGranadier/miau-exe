@@ -17,6 +17,13 @@ namespace ElGato
                 _kind ? "O BIP te protege: chegue ao último terminal e reescreva a regra" : "Sem escudo, sem segunda chance: o último código",
             };
             Toast(titles[phase], phase == 2 ? Palette.Warn : Palette.Glow, 2f);
+            // Each phase can have its own core art (Resources/Regions/Room_Core_F2 and _F3, same layout as the core).
+            var phaseArt = phase == 0 ? coreArt : Resources.Load<Sprite>($"Regions/Room_Core_F{phase + 1}");
+            if (phaseArt != null && _bg != null && _bg.sprite != phaseArt)
+            {
+                Sfx.Play("buzz", 0.35f);
+                _bg.sprite = phaseArt;
+            }
             Objective(goals[phase]);
             Sfx.Play("chime", 0.45f);
             if (phase == 1) yield return Say(_bossTalk, _kind ? "Firewall exposto? Impossível." : "Ok. Você sabe pular. Agora pense.");

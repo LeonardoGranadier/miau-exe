@@ -19,8 +19,60 @@ namespace ElGato
 
         Coroutine _tintTween;
 
+        // Exclusive art per region (optional): Resources/Regions/Run_City_R{n} and Run_Roof_R{n}, n = 1..5.
+        // Missing files fall back to the shared art with a tint, so the game works before and after the new art arrives.
+        static readonly Sprite[] RegionCity = new Sprite[5], RegionRoof = new Sprite[5];
+        static bool _regionArtLoaded;
+        int _artRegion;
+
+        static void LoadRegionArt()
+        {
+            if (_regionArtLoaded) return;
+            _regionArtLoaded = true;
+            for (int i = 0; i < 5; i++)
+            {
+                RegionCity[i] = Resources.Load<Sprite>($"Regions/Run_City_R{i + 1}");
+                RegionRoof[i] = Resources.Load<Sprite>($"Regions/Run_Roof_R{i + 1}");
+            }
+        }
+
+        bool HasRegionArt(int region) => region >= 0 && region < 5 && (RegionCity[region] != null || RegionRoof[region] != null);
+
+        Sprite CityFor(int region) => region < RegionCity.Length && RegionCity[region] != null ? RegionCity[region] : cityArt;
+        Sprite RoofFor(int region) => region < RegionRoof.Length && RegionRoof[region] != null ? RegionRoof[region] : roofArt;
+
+        void OnTileWrapped(List<Transform> tiles, Transform t)
+        {
+            var sr = t.GetComponent<SpriteRenderer>();
+            if (sr == null) return;
+            var want = tiles == _cityTiles ? CityFor(_artRegion) : RoofFor(_artRegion);
+            if (want != null && sr.sprite != want) sr.sprite = want;
+        }
+
+        // Puts the region's art on every tile at once (start of a run or a checkpoint).
+        void SetRegionArtNow(int region)
+        {
+            foreach (var t in _cityTiles) { var sr = t.GetComponent<SpriteRenderer>(); var s = CityFor(region); if (sr != null && s != null) sr.sprite = s; }
+            foreach (var t in _roofTiles) { var sr = t.GetComponent<SpriteRenderer>(); var s = RoofFor(region); if (sr != null && s != null) sr.sprite = s; }
+        }
+
         void ApplyRegionLook(int region, bool instant)
         {
+            LoadRegionArt();
+            _artRegion = region;
+            if (instant) SetRegionArtNow(region);
+            // With exclusive art the colors are already in the painting: no tint needed for that layer.
+            // The far city scrolls slowly, so its new art fades in right away instead of waiting for a tile to wrap.
+            if (!instant && RegionCity[region] != null) StartCoroutine(SwapCity(RegionCity[region]));
+            if (HasRegionArt(region))
+            {
+                if (_tintTween != null) StopCoroutine(_tintTween);
+                _tintTween = StartCoroutine(TintRoutine(RegionCity[region] != null ? Color.white : CityTint[region],
+                                                        RegionRoof[region] != null ? Color.white : RoofTint[region],
+                                                        tintCity: instant || RegionCity[region] == null));
+                if (instant) { SetTint(_cityTiles, RegionCity[region] != null ? Color.white : CityTint[region]); SetTint(_roofTiles, RegionRoof[region] != null ? Color.white : RoofTint[region]); }
+                return;
+            }
             if (_tintTween != null) StopCoroutine(_tintTween);
             var city = CityTint[Mathf.Clamp(region, 0, CityTint.Length - 1)];
             var roof = RoofTint[Mathf.Clamp(region, 0, RoofTint.Length - 1)];
@@ -28,7 +80,7 @@ namespace ElGato
             _tintTween = StartCoroutine(TintRoutine(city, roof));
         }
 
-        System.Collections.IEnumerator TintRoutine(Color city, Color roof)
+        System.Collections.IEnumerator TintRoutine(Color city, Color roof, bool tintCity = true)
         {
             var c0 = _cityTiles.Count > 0 ? _cityTiles[0].GetComponent<SpriteRenderer>().color : Color.white;
             var r0 = _roofTiles.Count > 0 ? _roofTiles[0].GetComponent<SpriteRenderer>().color : Color.white;
@@ -36,10 +88,20 @@ namespace ElGato
             while (t < 2f)
             {
                 t += Time.deltaTime;
-                SetTint(_cityTiles, Color.Lerp(c0, city, t / 2f));
+                if (tintCity) SetTint(_cityTiles, Color.Lerp(c0, city, t / 2f));
                 SetTint(_roofTiles, Color.Lerp(r0, roof, t / 2f));
                 yield return null;
             }
+        }
+
+        System.Collections.IEnumerator SwapCity(Sprite art)
+        {
+            float t = 0f;
+            while (t < 0.35f) { t += Time.deltaTime; SetTint(_cityTiles, Color.Lerp(Color.white, new Color(0.15f, 0.12f, 0.25f), t / 0.35f)); yield return null; }
+            foreach (var tile in _cityTiles) { var sr = tile.GetComponent<SpriteRenderer>(); if (sr != null) sr.sprite = art; }
+            t = 0f;
+            while (t < 0.5f) { t += Time.deltaTime; SetTint(_cityTiles, Color.Lerp(new Color(0.15f, 0.12f, 0.25f), Color.white, t / 0.5f)); yield return null; }
+            SetTint(_cityTiles, Color.white);
         }
 
         static void SetTint(List<Transform> tiles, Color c)
