@@ -36,13 +36,13 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 | Tipo | Como joga | Desafios novos |
 |---|---|---|
-| Corrigir bug (já existia) | Achar a linha e escolher a correção | 22 freelas e 2 missões continuam iguais |
+| Corrigir bug (já existia) | Achar a linha e escolher a correção | 23 freelas e 2 missões continuam iguais |
 | **Ordenar linhas** | As linhas vêm embaralhadas; clicar na ordem certa (cada linha no lugar fica verde com o número) | Pet Shop Bigode (Python, Estagiário), Escola Pé de Moleque (SQL, Júnior) |
 | **Completar a linha** | A linha `____` já está marcada; escolher o que vai nela | Brechó da Vó Lurdes (JavaScript, Estagiário), Campeonato de Videogame (Java, Pleno) |
 | **Passar nos testes** | Os testes do cliente aparecem na TAREFA com "?"; achar a linha e escolher a correção que deixa todos ✓ | Loja Sete Vidas (frete "100 ou mais", Python, Júnior), Gráfica Carimbo Feliz (iniciais, C#, Pleno), Clube do Livro (palíndromo, Python, Sênior) |
 | **Refatorar** | O código já funciona; escolher a versão mais limpa que dá o MESMO resultado (as erradas mudam o resultado) | Cinema Gato Preto (JavaScript, Júnior), Bingo da Paróquia (Python, Sênior) |
 
-- Agora são **31 freelas**: 9 de Estagiário, 9 de Júnior, 9 de Pleno e 4 de Sênior (o teste garante pelo menos 4 por nível).
+- Agora são **32 freelas**: 7 de Estagiário, 12 de Júnior, 9 de Pleno e 4 de Sênior (o teste garante pelo menos 4 por nível).
 - Todos os desafios são lógica local com respostas definidas e explicação no terminal; nada é executado.
 - Erro dá dica e permite tentar de novo; recompensa continua única (salva por id).
 - Dica por tipo: no ordenar, mostra qual é a próxima linha.
