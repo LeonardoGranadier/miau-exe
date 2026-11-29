@@ -173,6 +173,14 @@ namespace ElGato
                 float s = RoomH / streamerRoomArt.bounds.size.y;
                 _bg.transform.localScale = new Vector3(s, s, 1f);
                 _roomW = streamerRoomArt.bounds.size.x * s;
+                // Living room: monitors, the AO VIVO sign, ring light, PC fans and the LED strip.
+                Pulse.On(SpriteFactory.GlowAt("Monitor1", room, Img(1120, 460), 2.6f, Palette.WithAlpha(Palette.Glow, 0.16f), 1), 1.3f, 0.4f, 0.04f);
+                Pulse.On(SpriteFactory.GlowAt("Monitor2", room, Img(1320, 460), 2.6f, Palette.WithAlpha(Palette.Glow, 0.16f), 1), 1.7f, 0.4f);
+                Pulse.On(SpriteFactory.GlowAt("LiveSign", room, Img(1255, 300), 2.2f, Palette.WithAlpha(Palette.Live, 0.3f), 1), 2.2f, 0.55f, 0.05f);
+                Pulse.On(SpriteFactory.GlowAt("RingLight", room, Img(1465, 400), 2f, Palette.WithAlpha(Palette.Paper, 0.2f), 1), 0.8f, 0.2f);
+                Pulse.On(SpriteFactory.GlowAt("PcFans", room, Img(1395, 690), 1.6f, Palette.WithAlpha(Palette.Glow, 0.35f), 1), 3.2f, 0.5f);
+                for (int i = 0; i < 6; i++)
+                    Pulse.On(SpriteFactory.GlowAt("Led", room, Img(420 + i * 220, 62), 1.8f, Palette.WithAlpha(Palette.Purple, 0.28f), 1), 1.6f, 0.5f);
                 if (chairArmArt != null)
                 {
                     _chairArm = SpriteFactory.Make("ChairArm", room, chairArmArt, Img(1010, 600), 40);
@@ -210,6 +218,8 @@ namespace ElGato
 
         void SetBipSprite(Sprite s, float size)
         {
+            if (_bip != null && s != null && _bip.sprite != s && _bip.gameObject.activeSelf)
+                Sfx.Play(s == bipGlitch || s == bipEvil ? "buzz" : s == bipConfused ? "tap" : "chime", 0.25f);
             if (s == null) return;
             _bip.sprite = s;
             float k = size / s.bounds.size.y;
@@ -850,6 +860,7 @@ namespace ElGato
 
         IEnumerator Glitch(float seconds)
         {
+            if (GameSave.ReduceEffects) yield break; // accessibility option
             float t = 0f;
             Sfx.Play("buzz", 0.35f);
             while (t < seconds)
@@ -878,6 +889,7 @@ namespace ElGato
 
         IEnumerator Shake(float seconds, float amount)
         {
+            if (GameSave.ReduceEffects) yield break; // accessibility option
             float t = 0f;
             while (t < seconds)
             {

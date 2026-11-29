@@ -12,7 +12,7 @@ namespace ElGato.Tests
         static readonly string[] Keys =
         {
             "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
-            "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions",
+            "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions", "ElGato.TextSize", "ElGato.ReduceFx", "ElGato.CodeZoom",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -382,6 +382,20 @@ namespace ElGato.Tests
             PlayerPrefs.SetInt(Chapter4Director.BipSecretKey, 1);
             Assert.AreEqual(19, Achievements.All.Length);
             Assert.AreEqual(19, Achievements.All.Select(a => a.Title).Distinct().Count());
+        }
+
+        [Test]
+        public void Options_TextSizeCyclesAndEffectsToggle()
+        {
+            Assert.AreEqual(0, GameSave.TextSize);
+            Assert.AreEqual(1f, GameSave.TextScale);
+            GameSave.TextSize += 1; Assert.AreEqual(1.2f, GameSave.TextScale);
+            GameSave.TextSize += 1; Assert.AreEqual(1.4f, GameSave.TextScale);
+            GameSave.TextSize += 1; Assert.AreEqual(0, GameSave.TextSize, "volta ao normal depois do enorme");
+            GameSave.TextSize -= 1; Assert.AreEqual(2, GameSave.TextSize, "e para trás também dá a volta");
+            Assert.IsFalse(GameSave.ReduceEffects);
+            GameSave.ReduceEffects = true;
+            Assert.IsTrue(GameSave.ReduceEffects);
         }
 
         // ---------------- Saves and checkpoints ----------------

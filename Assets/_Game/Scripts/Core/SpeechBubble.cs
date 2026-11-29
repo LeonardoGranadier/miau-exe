@@ -47,6 +47,9 @@ namespace ElGato
         public void Say(string text, float seconds)
         {
             string full = string.IsNullOrEmpty(_speaker) ? text : $"<b>{_speaker}:</b> {text}";
+            float k = GameSave.TextScale;
+            _text.fontSize = 30f * k;
+            _rt.sizeDelta = new Vector2(560f * Mathf.Min(k, 1.25f), _rt.sizeDelta.y);
             _text.text = full;
             float h = _text.GetPreferredValues(full, _rt.sizeDelta.x - 48f, 0f).y + 30f;
             _rt.sizeDelta = new Vector2(_rt.sizeDelta.x, Mathf.Max(70f, h));

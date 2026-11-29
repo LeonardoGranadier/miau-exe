@@ -22,7 +22,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] Playtest automático (falta o cronometrado por uma pessoa)
 - [x] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [x] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
-- [ ] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
+- [x] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
 - [ ] **Entrega 7: Extras** (corrida infinita, conquistas, galeria de finais)
 
 ## Decisões em aberto
@@ -48,6 +48,24 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 Todas as missões são opcionais ("Agora não" segue a história), salvas e com recompensa única.
 O Rafa e a Renata (na demissão) aparecem por retrato no diálogo, porque não há lugar para eles no cenário.
 Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluídas, com a escolha salva), capturas do escritório, da noite e da sala do chefe; 0 erros; 22 testes automáticos passando; save restaurado.
+
+---
+
+## Relatório: Entrega 6 (polimento)
+
+Grande parte do P2 já tinha entrado nas etapas de interface (menu, pausa, volumes, telas de fim, PeixeOS, celular, entrevista, música por ambiente).
+Esta entrega cobre o que faltava:
+
+| Item | Agora |
+|---|---|
+| Tamanho do texto | Opção **Texto: Normal / Grande / Enorme** (pausa e menu). Aumenta balões de fala (todos os capítulos) e a caixa de diálogo |
+| Efeitos de tela | Opção **Tremer/piscar: Normal / Reduzido**: desliga tremores de tela, glitches do BIP e piscadas de luz |
+| Pular cenas já vistas | **Segure TAB** (ou o gatilho direito do controle) para acelerar 3× cenas e diálogos, com aviso "▶▶ acelerando 3×" no canto. Não funciona na corrida, nos andares furtivos, no chefão, em minigames e terminais |
+| Ambiente animado | Monitores, luminária, LED do PC (Caps. 1 e 3), monitores e luzes do escritório (Cap. 2), neon da rua e da loja (Cap. 3), monitores, placa AO VIVO, ring light, ventoinhas e fita de LED (Cap. 4) pulsam; alguns piscam de leve (desligado com efeitos reduzidos) |
+| Som do BIP | Muda quando o rosto do BIP muda (alegre, confuso, glitch, mau) |
+
+Testes: acelerar testado no Cap. 2 (3× com aviso, volta a 1× ao soltar) e bloqueado no Cap. 5; pausa com as opções novas; texto Enorme no balão do Cap. 1 e no diálogo da entrevista; luzes do Cap. 4 por captura; 0 erros; 24 testes automáticos (novo: opções de texto e efeitos).
+As opções voltam ao padrão depois dos testes; seu save foi restaurado.
 
 ---
 

@@ -68,6 +68,39 @@ namespace ElGato
         }
     }
 
+    // Environment life: a light that pulses (monitors, LEDs, neon) and sometimes flickers.
+    public class Pulse : MonoBehaviour
+    {
+        public float speed = 1.5f, depth = 0.35f, flicker;
+        SpriteRenderer _sr;
+        float _base, _phase;
+
+        public static Pulse On(SpriteRenderer sr, float speed = 1.5f, float depth = 0.35f, float flicker = 0f)
+        {
+            if (sr == null) return null;
+            var p = sr.gameObject.AddComponent<Pulse>();
+            p.speed = speed; p.depth = depth; p.flicker = flicker;
+            return p;
+        }
+
+        void Start()
+        {
+            _sr = GetComponent<SpriteRenderer>();
+            _base = _sr != null ? _sr.color.a : 1f;
+            _phase = Random.Range(0f, 6f);
+        }
+
+        void Update()
+        {
+            if (_sr == null) return;
+            float k = 1f - depth * (0.5f + 0.5f * Mathf.Sin(Time.time * speed + _phase));
+            if (flicker > 0f && !GameSave.ReduceEffects && Mathf.PerlinNoise(Time.time * 7f, _phase) > 1f - flicker) k *= 0.35f;
+            var c = _sr.color;
+            c.a = _base * k;
+            _sr.color = c;
+        }
+    }
+
     // Idle life for sprites that would otherwise stand perfectly still: breathe and bob gently.
     public class Breathe : MonoBehaviour
     {

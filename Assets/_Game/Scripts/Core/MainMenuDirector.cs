@@ -399,16 +399,20 @@ namespace ElGato
         void ShowOptions()
         {
             Clear();
-            Item diff = null, sfx = null, mus = null;
+            Item diff = null, sfx = null, mus = null, txt = null, fx = null;
             void Refresh()
             {
                 diff.label.text = $"Dificuldade: {GameSave.DifficultyName}";
                 sfx.label.text = $"Efeitos: {Mathf.RoundToInt(GameSave.SfxVolume * 10f)}/10";
                 mus.label.text = $"Música: {Mathf.RoundToInt(GameSave.MusicVolume * 10f)}/10";
+                txt.label.text = $"Texto: {GameSave.TextSizeName}";
+                fx.label.text = $"Tremer/piscar: {(GameSave.ReduceEffects ? "Reduzido" : "Normal")}";
             }
             diff = Add(iconGamepad, "", null, "◂ ▸ muda  ·  Fácil: mais vidas e mais tempo");
             sfx = Add(iconGear, "", null, "◂ ▸ muda o volume");
             mus = Add(iconGear, "", null, "◂ ▸ muda o volume");
+            txt = Add(iconLayers, "", null, "tamanho dos diálogos e balões");
+            fx = Add(iconPower, "", null, "menos tremor de tela e piscadas");
             void Wire(Item it, Action minus, Action plus)
             {
                 it.left = () => { minus(); Refresh(); Sfx.Play("tap", 0.4f); };
@@ -419,6 +423,8 @@ namespace ElGato
                        () => GameSave.Difficulty = (Difficulty)(((int)GameSave.Difficulty + 1) % 3));
             Wire(sfx, () => GameSave.SfxVolume -= 0.1f, () => GameSave.SfxVolume = GameSave.SfxVolume >= 0.99f ? 0f : GameSave.SfxVolume + 0.1f);
             Wire(mus, () => GameSave.MusicVolume -= 0.1f, () => GameSave.MusicVolume = GameSave.MusicVolume >= 0.99f ? 0f : GameSave.MusicVolume + 0.1f);
+            Wire(txt, () => GameSave.TextSize -= 1, () => GameSave.TextSize += 1);
+            Wire(fx, () => GameSave.ReduceEffects = !GameSave.ReduceEffects, () => GameSave.ReduceEffects = !GameSave.ReduceEffects);
             Refresh();
             BackItem(ShowMain);
         }

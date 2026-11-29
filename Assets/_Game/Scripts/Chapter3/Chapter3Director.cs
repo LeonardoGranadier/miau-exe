@@ -217,6 +217,11 @@ namespace ElGato
                 S("Door", root, 1.4f, 3f, 0.06f, Palette.Wood, new Vector2(7.2f, Floor + 1.5f), 2);
             }
             bool art = bedroomArt != null;
+            if (art)
+            {
+                Pulse.On(SpriteFactory.GlowAt("MonitorGlow", root, Img(1220, 450), 5f, Palette.WithAlpha(Palette.Glow, 0.12f), 1), 1.3f, 0.4f, 0.05f);
+                Pulse.On(SpriteFactory.GlowAt("LampGlow", root, Img(855, 85), 4f, Palette.WithAlpha(Palette.Warn, 0.08f), 1), 0.6f, 0.2f);
+            }
             Add(Loc.Home, "PC", art ? Img(1220, 450) : new Vector2(3.8f, -0.8f), "Usar o computador", 0.8f, 1.1f, 3.4f, OpenComputer);
             Add(Loc.Home, "Bed", art ? Img(420, 610) : new Vector2(-5.4f, -1.5f), "Dormir (próximo dia)", 0.8f, 1.1f, 3f, () => StartCoroutine(Sleep()));
             Add(Loc.Home, "Door", art ? Img(1590, 480) : new Vector2(7.2f, -1f), "Sair de casa", 0.6f, 1.9f, 3f, () => StartCoroutine(Go(Loc.Street, StreetHomeX + 0.8f)));
@@ -272,7 +277,7 @@ namespace ElGato
                 S("GpuBox", root, 0.6f, 0.45f, 0.04f, Palette.Ink, new Vector2(StreetStoreX - 0.2f, Floor + 1.4f), 6);
                 S("StoreDoor", root, 1f, 2f, 0.05f, Palette.Ink, new Vector2(StreetStoreX + 1.1f, Floor + 1f), 5);
                 Sign(root, "PeçaCerta", new Vector2(StreetStoreX, Floor + 3.4f), 3.4f, Palette.Glow, 6);
-                SpriteFactory.GlowAt("Neon", root, new Vector2(StreetStoreX, Floor + 3.4f), 4f, Palette.WithAlpha(Palette.Glow, 0.18f), 3);
+                Pulse.On(SpriteFactory.GlowAt("Neon", root, new Vector2(StreetStoreX, Floor + 3.4f), 4f, Palette.WithAlpha(Palette.Glow, 0.22f), 3), 2f, 0.4f, 0.06f);
             }
             Add(Loc.Street, "Home", new Vector2(StreetHomeX, Floor + 1.2f), "Entrar em casa", 0.8f, 2.2f, 3f, () => StartCoroutine(Go(Loc.Home, Img(1480, 0).x)));
             Add(Loc.Street, "Market", new Vector2(StreetMarketX, Floor + 1.2f), "Entrar no mercadinho", 0.8f, 2.6f, 3f, () => StartCoroutine(Go(Loc.Market, marketArt != null ? Img(220, 0).x : -5.5f)));
@@ -302,7 +307,7 @@ namespace ElGato
                 if (store)
                 {
                     Sign(root, "PeçaCerta", new Vector2(2.8f, 3.2f), 5f, Palette.Glow, 4);
-                    SpriteFactory.GlowAt("Neon", root, new Vector2(2.8f, 3.2f), 5f, Palette.WithAlpha(Palette.Glow, 0.18f), 1);
+                    Pulse.On(SpriteFactory.GlowAt("Neon", root, new Vector2(2.8f, 3.2f), 5f, Palette.WithAlpha(Palette.Glow, 0.22f), 1), 2f, 0.4f, 0.06f);
                 }
                 else
                 {

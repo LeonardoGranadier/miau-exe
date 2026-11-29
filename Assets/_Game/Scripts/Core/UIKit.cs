@@ -124,6 +124,7 @@ namespace ElGato
 
         public static void Shake(RectTransform rt, Vector2 basePos, float amplitude, float duration)
         {
+            if (GameSave.ReduceEffects) return;
             Tween.Run(duration, t =>
             {
                 if (rt == null) return;

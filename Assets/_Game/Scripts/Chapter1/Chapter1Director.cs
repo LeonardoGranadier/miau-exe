@@ -257,8 +257,9 @@ namespace ElGato
             }
 
             // A little life on top of the painting: monitor and lamp glow.
-            SpriteFactory.GlowAt("MonitorGlow", room, Img(1220, 450), 5f, Palette.WithAlpha(Palette.Glow, 0.1f), 1);
-            SpriteFactory.GlowAt("LampGlow", room, Img(855, 85), 4f, Palette.WithAlpha(Palette.Warn, 0.07f), 1);
+            Pulse.On(SpriteFactory.GlowAt("MonitorGlow", room, Img(1220, 450), 5f, Palette.WithAlpha(Palette.Glow, 0.14f), 1), 1.3f, 0.4f, 0.04f);
+            Pulse.On(SpriteFactory.GlowAt("LampGlow", room, Img(855, 85), 4f, Palette.WithAlpha(Palette.Warn, 0.09f), 1), 0.6f, 0.2f);
+            Pulse.On(SpriteFactory.GlowAt("PcLed", room, Img(1370, 640), 1.2f, Palette.WithAlpha(Palette.Glow, 0.35f), 2), 3f, 0.5f);
 
             // THE phone, on the nightstand
             var phonePos = Img(148, 548);
@@ -933,6 +934,9 @@ namespace ElGato
 
         void Say(string text, float seconds)
         {
+            float k = GameSave.TextScale; // accessibility: text size option
+            _bubbleText.fontSize = 30f * k;
+            _bubble.sizeDelta = new Vector2(540f * Mathf.Min(k, 1.25f), _bubble.sizeDelta.y);
             _bubbleText.text = text;
             float h = _bubbleText.GetPreferredValues(text, _bubble.sizeDelta.x - 48f, 0f).y + 30f;
             _bubble.sizeDelta = new Vector2(_bubble.sizeDelta.x, Mathf.Max(70f, h));

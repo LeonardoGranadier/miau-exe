@@ -127,6 +127,13 @@ namespace ElGato
                 rt.anchoredPosition = new Vector2(0f, 6f);
                 rt.localScale = new Vector3(s.FaceLeft ? -1f : 1f, 1f, 1f);
             }
+            // Larger text when chosen in the options; it shrinks back only if a long line would not fit.
+            float k = GameSave.TextScale;
+            _text.enableAutoSizing = k > 1f;
+            _text.fontSizeMin = 31f;
+            _text.fontSizeMax = 31f * k;
+            _text.fontSize = 31f * k;
+            _name.fontSize = 34f * Mathf.Min(k, 1.2f);
             _text.text = text;
             _text.maxVisibleCharacters = 0;
             _shown = 0f;

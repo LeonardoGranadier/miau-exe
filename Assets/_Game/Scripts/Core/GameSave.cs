@@ -102,6 +102,21 @@ namespace ElGato
             set { PlayerPrefs.SetFloat(KSfx, Mathf.Clamp01(value)); PlayerPrefs.Save(); }
         }
 
+        // Accessibility: text size for dialogues and bubbles (0 normal, 1 large, 2 huge) and fewer screen effects.
+        const string KTextSize = "ElGato.TextSize", KReduceFx = "ElGato.ReduceFx";
+        public static int TextSize
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(KTextSize, 0), 0, 2);
+            set { PlayerPrefs.SetInt(KTextSize, (value % 3 + 3) % 3); PlayerPrefs.Save(); }
+        }
+        public static float TextScale => TextSize == 2 ? 1.4f : TextSize == 1 ? 1.2f : 1f;
+        public static string TextSizeName => TextSize == 2 ? "Enorme" : TextSize == 1 ? "Grande" : "Normal";
+        public static bool ReduceEffects
+        {
+            get => PlayerPrefs.GetInt(KReduceFx, 0) == 1;
+            set { PlayerPrefs.SetInt(KReduceFx, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+
         public static float MusicVolume
         {
             get => PlayerPrefs.GetFloat(KMusic, 0.6f);

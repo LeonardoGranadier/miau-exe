@@ -123,7 +123,10 @@ namespace ElGato
             _meetCatX = Img(430, 0).x;
             _meetBossX = Img(1250, 0).x;
 
-            SpriteFactory.GlowAt("MonitorGlow", room, Img(505, 555), 2.6f, Palette.WithAlpha(Palette.Glow, 0.12f), 1);
+            Pulse.On(SpriteFactory.GlowAt("MonitorGlow", room, Img(505, 555), 2.6f, Palette.WithAlpha(Palette.Glow, 0.16f), 1), 1.4f, 0.45f, 0.04f);
+            Pulse.On(SpriteFactory.GlowAt("MeetingScreen", room, Img(1305, 420), 2.4f, Palette.WithAlpha(Palette.Glow, 0.14f), 1), 0.9f, 0.35f);
+            for (int i = 0; i < 3; i++) // ceiling lights hum
+                Pulse.On(SpriteFactory.GlowAt("CeilingLight", room, Img(360 + i * 470, 130), 3f, Palette.WithAlpha(Palette.Paper, 0.08f), 1), 0.5f, 0.15f, i == 1 ? 0.03f : 0f);
 
             Add("desk", Img(505, 560), "Usar o PC", 0.8f, 1.3f, 3f, "Meu PC corporativo. Tem 4GB de RAM e muita tristeza.");
             Add("coffee", Img(785, 540), "Máquina de café", 0.7f, 1.4f, 2.6f, "Café de máquina. Gosto de... arrependimento.");

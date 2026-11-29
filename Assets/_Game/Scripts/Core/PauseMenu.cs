@@ -30,16 +30,26 @@ namespace ElGato
             // On PC: ESC / P. The corner button is for touch screens only.
             btn.gameObject.SetActive(Application.isMobilePlatform || UnityEngine.InputSystem.Touchscreen.current != null);
 
+            var tag = UIKit.Panel(canvas, "FastForward", Palette.WithAlpha(Palette.Ink, 0.8f), 16).rectTransform;
+            UIKit.Place(tag, new Vector2(0f, 0f), new Vector2(20, 20), new Vector2(230, 54), new Vector2(0f, 0f));
+            var tl = UIKit.Label(tag, "▶▶ acelerando 3×", 24, Palette.Glow, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Stretch(tl.rectTransform);
+            _fastTag = tag.gameObject;
+            _fastTag.SetActive(false);
+
             _root = UIKit.Stretch(UIKit.Node("Pause", canvas)).gameObject;
             _root.AddComponent<Image>().color = Palette.WithAlpha(Palette.Ink, 0.85f);
             _panel = UIKit.Panel(_root.transform, "Panel", Palette.Paper, 36).rectTransform;
-            UIKit.Place(_panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 820));
+            UIKit.Place(_panel, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(760, 1000));
             var title = UIKit.Label(_panel, "PAUSADO", 64, Palette.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
             UIKit.TopStretch(title.rectTransform, 90, 30);
 
             float y = 150;
             AddButton("Continuar", Palette.Glow, Palette.Ink, ref y, Toggle);
             Settings.AddRows(_panel, ref y);
+            var tip = UIKit.Label(_panel, "Segure TAB (ou o gatilho direito) para acelerar cenas", 22, Palette.InkSoft, TextAlignmentOptions.Center);
+            UIKit.TopStretch(tip.rectTransform, 30, y - 8, 40, 40);
+            y += 26;
             AddButton("Menu principal", Palette.Props, Palette.Paper, ref y, () => { Resume(); GameSave.ToMenu(); });
             if (!Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer) // no "quit" on phones or in the browser
                 AddButton("Sair do jogo", Palette.Live, Palette.White, ref y, () =>
@@ -60,8 +70,36 @@ namespace ElGato
             y += 92;
         }
 
+        // Hold Tab (or the right trigger) to fast-forward cutscenes and dialogues already seen.
+        // Never during action (the escape run, stealth floors, the boss) or inside a minigame/terminal.
+        const float FastSpeed = 3f;
+        bool _fast;
+        GameObject _fastTag;
+
+        static bool FastForwardAllowed()
+        {
+            if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "Chapter5") return false;
+            if (FindAnyObjectByType<Minigame>() != null || FindAnyObjectByType<TerminalQuiz>() != null) return false;
+            var c6 = FindAnyObjectByType<Chapter6Director>();
+            if (c6 != null && c6.InAction) return false;
+            return true;
+        }
+
+        void UpdateFastForward()
+        {
+            var k = Keyboard.current;
+            var g = Gamepad.current;
+            bool held = (k != null && k.tabKey.isPressed) || (g != null && g.rightTrigger.isPressed);
+            bool want = held && !IsPaused && FastForwardAllowed();
+            if (want == _fast) return;
+            _fast = want;
+            Time.timeScale = want ? FastSpeed : 1f;
+            if (_fastTag != null) _fastTag.SetActive(want);
+        }
+
         void Update()
         {
+            UpdateFastForward();
             var k = Keyboard.current;
             if (k == null) return;
             bool esc = k.escapeKey.wasPressedThisFrame;
@@ -80,7 +118,9 @@ namespace ElGato
             else
             {
                 IsPaused = true;
-                _savedTimeScale = Time.timeScale;
+                _savedTimeScale = _fast ? 1f : Time.timeScale;
+                _fast = false;
+                if (_fastTag != null) _fastTag.SetActive(false);
                 Time.timeScale = 0f;
                 _root.SetActive(true);
                 Sfx.Play("open", 0.4f);
@@ -115,6 +155,10 @@ namespace ElGato
                 () => GameSave.SfxVolume -= 0.1f, () => { GameSave.SfxVolume += 0.1f; Sfx.Play("tap", 0.5f); });
             Row(parent, ref y, "Música", () => Mathf.RoundToInt(GameSave.MusicVolume * 10f) + "/10",
                 () => GameSave.MusicVolume -= 0.1f, () => GameSave.MusicVolume += 0.1f);
+            Row(parent, ref y, "Texto", () => GameSave.TextSizeName,
+                () => GameSave.TextSize -= 1, () => GameSave.TextSize += 1);
+            Row(parent, ref y, "Tremer/piscar", () => GameSave.ReduceEffects ? "Reduzido" : "Normal",
+                () => GameSave.ReduceEffects = !GameSave.ReduceEffects, () => GameSave.ReduceEffects = !GameSave.ReduceEffects);
         }
 
         static void Row(RectTransform parent, ref float y, string label, Func<string> value, Action minus, Action plus)

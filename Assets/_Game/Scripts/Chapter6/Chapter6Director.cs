@@ -63,6 +63,8 @@ namespace ElGato
         Interactable _focused, _hiddenAt;
         float _roomW = 16.35f, _floorY, _catY, _vy, _invuln;
         bool _kind, _isTouch, _quizOpen, _caught, _secret;
+        // True while the player is dodging (stealth floors, boss): no fast-forward then.
+        public bool InAction => _state == State.Stealth || _state == State.Boss;
         int _hearts = 5, _bossHp = 3, _floor, _caughtCount;
 
         void Awake()
@@ -1156,6 +1158,7 @@ namespace ElGato
 
         IEnumerator Shake(float seconds, float amount)
         {
+            if (GameSave.ReduceEffects) yield break; // accessibility option
             float t = 0f;
             while (t < seconds)
             {

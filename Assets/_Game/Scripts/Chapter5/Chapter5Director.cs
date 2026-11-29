@@ -856,6 +856,7 @@ namespace ElGato
 
         IEnumerator Shake(float seconds, float amount)
         {
+            if (GameSave.ReduceEffects) yield break; // accessibility option
             float t = 0f;
             while (t < seconds)
             {
