@@ -493,6 +493,7 @@ namespace ElGato
                 (GameSave.Ending.Ch4Evil, "Cap. 4: as máquinas acordaram", "Grite com a IA. (Não recomendamos.)"),
                 (GameSave.Ending.FinalKind, "Final: \"Menos gritos, mais por favor\"", "Termine o jogo com o BIP do seu lado."),
                 (GameSave.Ending.FinalEvil, "Final: \"Do jeito difícil\"", "Termine o jogo com as máquinas contra você."),
+                (GameSave.Ending.FinalSecret, "Final secreto: \"O café do chefe\"", "Na live, não grite nem explique: só peça de novo."),
             };
             for (int i = 0; i < endings.Length; i++)
             {
@@ -500,7 +501,7 @@ namespace ElGato
                 var t = UIKit.Label(p, on ? $"<color=#6EE7A3>✓</color>  <b>{endings[i].name}</b>\n<size=78%><color=#A8B5C8>Visto!</color></size>"
                                           : $"<color=#A8B5C8>?</color>  <b>???</b>\n<size=78%><color=#A8B5C8>Dica: {endings[i].how}</color></size>",
                     28, on ? Text : Soft, TextAlignmentOptions.TopLeft);
-                UIKit.TopStretch(t.rectTransform, 86, 100 + i * 100, 56, 40);
+                UIKit.TopStretch(t.rectTransform, 80, 96 + i * 88, 56, 40);
             }
         }
 

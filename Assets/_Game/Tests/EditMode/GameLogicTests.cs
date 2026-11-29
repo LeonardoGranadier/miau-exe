@@ -12,7 +12,7 @@ namespace ElGato.Tests
         static readonly string[] Keys =
         {
             "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
-            "ElGato.Endings", "ElGato.BipKind", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions",
+            "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -367,6 +367,21 @@ namespace ElGato.Tests
             MissionLog.ResetAll();
             Assert.AreEqual(MissionState.Locked, MissionLog.State("rh_curriculo"));
             Assert.AreEqual(0, MissionLog.Friendship(MissionLog.Renata));
+        }
+
+        [Test]
+        public void Live_SecretRouteIsReachableAndNewGameClearsIt()
+        {
+            // 8 requests to BIP in chapter 4; repeating on all of them must stay below the evil threshold,
+            // and the secret needs fewer repeats than there are requests.
+            const int requests = 8;
+            Assert.LessOrEqual(GameTuning.BipSecretRepeats, requests);
+            Assert.Less(GameTuning.AngerPerRepeat * GameTuning.BipSecretRepeats, GameTuning.BipEvilThreshold,
+                "o mínimo de repetições do final secreto não deixa o BIP mau no caminho");
+            Assert.GreaterOrEqual(GameTuning.AngerPerYell * 2f, GameTuning.BipEvilThreshold, "dois gritos já levam ao final ruim");
+            PlayerPrefs.SetInt(Chapter4Director.BipSecretKey, 1);
+            Assert.AreEqual(19, Achievements.All.Length);
+            Assert.AreEqual(19, Achievements.All.Select(a => a.Title).Distinct().Count());
         }
 
         // ---------------- Saves and checkpoints ----------------

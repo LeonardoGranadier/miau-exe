@@ -20,7 +20,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] Celular e entrevista no estilo novo
   - [x] Novos tipos de desafio
   - [x] Playtest automático (falta o cronometrado por uma pessoa)
-- [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
+- [x] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
 - [ ] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
 - [ ] **Entrega 7: Extras** (corrida infinita, conquistas, galeria de finais)
@@ -28,7 +28,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 ## Decisões em aberto
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
-- Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+- Final secreto: rota "neutra" (5+ "Pedir de novo" e nenhum grito no Cap. 4). Implementado na Entrega 4.
 
 ---
 
@@ -48,6 +48,25 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 Todas as missões são opcionais ("Agora não" segue a história), salvas e com recompensa única.
 O Rafa e a Renata (na demissão) aparecem por retrato no diálogo, porque não há lugar para eles no cenário.
 Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluídas, com a escolha salva), capturas do escritório, da noite e da sala do chefe; 0 erros; 22 testes automáticos passando; save restaurado.
+
+---
+
+## Relatório: Entrega 4 (Cap. 4: a live e o BIP)
+
+| Item | Agora |
+|---|---|
+| Cada live | Escolha do que mostrar primeiro (3 opções por live: mais espectadores, inscritos ou qualidade); no fim, uma reclamação do chat para corrigir (resposta certa = qualidade e inscritos) |
+| Números da live | Inscritos, doações (de mentira) e nota da live em estrelas no resumo de cada live; inscritos também no fim do capítulo |
+| Patrocínio | Live 2: "Ração Turbo Gamer™" (fictício). Aceitar = espectadores e piada da mãe; recusar = inscritos pela integridade |
+| Mãe: "Primeira inscrita" | Live 1: a mãe é a primeira inscrita e doa R$ 5 "pra comprar um casaco"; 3 respostas, ela apoia em todas |
+| Pip: "Beta ao vivo" | Live 2: o Pip (no chat) acha um bug; pedir ajuda ao BIP com educação (melhora a relação e a qualidade), ignorar, ou gritar (conta como grito) |
+| Vínculo com o BIP | Rosto feliz quando você explica bem; tom avermelhado que cresce com a raiva; sinais de corrupção no chat em 3 níveis ("módulo de paciência em 12%") com glitch crescente |
+| Transição para a revolta | Antes do apagão: o chat é inundado por "IA_xx conectada", a tela pisca cada vez mais vermelha e treme |
+| **Final secreto** | Pedir de novo 5+ vezes sem nenhum grito: o BIP conclui que ele faz o trabalho e vira o chefe (gentil); El Gato prepara o café. A campanha segue com o BIP do seu lado, e no epílogo do Cap. 6 o BIP comanda o estúdio. Marca o final "O café do chefe" |
+| Extras e conquistas | Final secreto na lista de finais (com dica); 3 conquistas novas (19 no total) |
+
+Testes: as 3 rotas jogadas do início ao fim por script em velocidade 6× (explicar → final bom; gritar → final ruim; só repetir → final secreto); missões concluídas com a escolha salva; 0 erros. 23 testes automáticos (novo: regras da rota secreta e da contagem de conquistas). Save restaurado depois.
+Não verificado por captura: o resumo de cada live com as estrelas.
 
 ---
 

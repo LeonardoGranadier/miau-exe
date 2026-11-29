@@ -62,13 +62,14 @@ namespace ElGato
         readonly List<GameObject> _temp = new List<GameObject>();
         Interactable _focused, _hiddenAt;
         float _roomW = 16.35f, _floorY, _catY, _vy, _invuln;
-        bool _kind, _isTouch, _quizOpen, _caught;
+        bool _kind, _isTouch, _quizOpen, _caught, _secret;
         int _hearts = 5, _bossHp = 3, _floor, _caughtCount;
 
         void Awake()
         {
             SpriteFactory.SpriteMaterial = spriteMaterial;
             _kind = PlayerPrefs.GetInt(Chapter4Director.BipKindKey, 0) == 1;
+            _secret = _kind && PlayerPrefs.GetInt(Chapter4Director.BipSecretKey, 0) == 1;
             _isTouch = forceTouchControls || Application.isMobilePlatform || Touchscreen.current != null;
             _cam = Camera.main;
             if (_cam == null) _cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
@@ -910,8 +911,19 @@ namespace ElGato
             yield return Say(oldBoss, "Mas a Unity 6 saiu há 2 anos!");
             yield return Say(_catTalk, "Pois é. Também achei estranho quando me pediram.");
             yield return Say(_catTalk, "Brincadeira. Tem vaga de estagiário. Mas aqui ninguém grita com ninguém.");
-            if (_kind) yield return Say(_bipTalk, "E o café é ele que busca!");
-            yield return Say(oldBoss, "...Justo.");
+            if (_secret)
+            {
+                // Secret route: BIP runs the studio, El Gato makes the coffee. Nobody yells.
+                yield return Say(_bipTalk, "Correção: aqui EU sou o chefe. E o café é o Gato que busca.");
+                yield return Say(_catTalk, "...É verdade. Sem açúcar, chefe?");
+                yield return Say(_bipTalk, "Com açúcar. Sem. Decide aí. Brincadeira: sem. E obrigado, Gato.");
+                yield return Say(oldBoss, "Um chefe que agradece? ...Eu tenho tanto a aprender.");
+            }
+            else
+            {
+                if (_kind) yield return Say(_bipTalk, "E o café é ele que busca!");
+                yield return Say(oldBoss, "...Justo.");
+            }
             yield return Wait(0.5f);
             yield return Fade(0f, 1f, 1.2f);
             if (coverRt != null) Destroy(coverRt.gameObject);
@@ -930,7 +942,7 @@ namespace ElGato
                 "<color=#5CE1E6>Arte</color>", "Gerada com ChatGPT e Gemini", "",
                 "<color=#5CE1E6>Código</color>", "Escrito com Claude, na Unity 6", "",
                 "<color=#5CE1E6>Elenco</color>", "El Gato · BIP · O Chefe Buldogue", "Dona Tartaruga · O Papagaio · A Mãe", "",
-                _kind ? "<color=#4CC38A>Final: \"Menos gritos, mais por favor\"</color>" : "<color=#E5484D>Final: \"Do jeito difícil\"</color>", "", "",
+                _secret ? "<color=#F2B134>Final secreto: \"O café do chefe\"</color>" : _kind ? "<color=#4CC38A>Final: \"Menos gritos, mais por favor\"</color>" : "<color=#E5484D>Final: \"Do jeito difícil\"</color>", "", "",
                 "<size=70><b>Obrigado por jogar!</b></size>",
             };
             var text = UIKit.Label(roll, string.Join("\n", lines), 44, Palette.Paper, TextAlignmentOptions.Top);
@@ -952,6 +964,7 @@ namespace ElGato
         {
             GameSave.CompleteChapter(6);
             GameSave.MarkEnding(_kind ? GameSave.Ending.FinalKind : GameSave.Ending.FinalEvil);
+            if (_secret) GameSave.MarkEnding(GameSave.Ending.FinalSecret);
             _fader.blocksRaycasts = true;
             // Neutral sunrise art as the summary backdrop (the specific ending scenes already played before).
             var art = ChapterCard.EndingArt(6);
@@ -962,7 +975,8 @@ namespace ElGato
             UIKit.TopStretch(top.rectTransform, 40, 0);
             var a = UIKit.Label(card, "FIM", 120, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
             UIKit.TopStretch(a.rectTransform, 130, 44);
-            var b = UIKit.Label(card, _kind ? "El Gato e o BIP: o melhor estúdio indie da cidade." : "El Gato: fez tudo sozinho. Do jeito difícil.", 32,
+            var b = UIKit.Label(card, _secret ? "O BIP virou o chefe mais gentil da cidade. O Gato faz o café." :
+                _kind ? "El Gato e o BIP: o melhor estúdio indie da cidade." : "El Gato: fez tudo sozinho. Do jeito difícil.", 32,
                 _kind ? Palette.Success : Palette.Warn, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             UIKit.TopStretch(b.rectTransform, 90, 180);
             var panel = UIKit.Panel(card, "Summary", Palette.WithAlpha(Palette.Ink, 0.72f), 22).rectTransform;

@@ -9,13 +9,15 @@ namespace ElGato
     public class ChatFeed : MonoBehaviour
     {
         // Regulars of the chat. Avatars come from the 3x2 sheet in the same order.
-        public static readonly string[] Names = { "DogoDev", "SapoSemZap", "CorujaNoturna", "RatoDeCódigo", "PinguimLinux", "Mãe" };
+        public static readonly string[] Names = { "DogoDev", "SapoSemZap", "CorujaNoturna", "RatoDeCódigo", "PinguimLinux", "Mãe", "Pip_estagiario" };
+        public const int Pip = 6; // the intern from chapter 2 (no avatar on the sheet)
         public const int Bot = -1, Donation = -2, SystemMsg = -3;
 
         static readonly Color[] NameColors =
         {
             new Color(0.95f, 0.69f, 0.2f), new Color(0.3f, 0.76f, 0.54f), new Color(0.62f, 0.55f, 0.9f),
             new Color(0.85f, 0.64f, 0.66f), new Color(0.36f, 0.88f, 0.9f), new Color(0.9f, 0.33f, 0.31f),
+            new Color(0.43f, 0.91f, 0.64f),
         };
 
         Sprite[] _avatars;

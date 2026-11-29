@@ -13,7 +13,7 @@ namespace ElGato
 {
     // Chapter 4 - "A Live": three livestreams building the game with BIP, the AI helper.
     // How you treat BIP (yell, repeat, explain better) decides the ending.
-    public class Chapter4Director : MonoBehaviour
+    public partial class Chapter4Director : MonoBehaviour
     {
         [SerializeField] Material spriteMaterial;
         [Header("Rooms")]
@@ -320,7 +320,7 @@ namespace ElGato
         // Checkpoint at the start of each live: stage = live, i0 viewers, i1 yells, i2 quality, f0 BIP anger.
         void SaveLive(int live)
         {
-            GameSave.SaveCheckpoint(new Checkpoint { chapter = 4, stage = live, i0 = _viewers, i1 = _yells, i2 = _quality, f0 = _anger, label = "Live " + live });
+            GameSave.SaveCheckpoint(new Checkpoint { chapter = 4, stage = live, i0 = _viewers, i1 = _yells, i2 = _quality, i3 = PackedCareer, f0 = _anger, f1 = _donations, label = "Live " + live });
         }
 
         IEnumerator Story()
@@ -333,6 +333,7 @@ namespace ElGato
                 _yells = cp.i1;
                 _quality = cp.i2;
                 _anger = cp.f0;
+                UnpackCareer(cp.i3, cp.f1);
                 UpdateYells();
                 UpdateViewers(true);
                 _bip.gameObject.SetActive(true); // BIP was installed in live 1
@@ -366,7 +367,9 @@ namespace ElGato
             }
             if (cp == null && Progress.D.gameStages.Count > 0)
                 PostChat((4, "vi o devlog do seu jogo, curti"));
-            PostChat((5, "Lindo, filho!"), (ChatFeed.Bot, "compre seguidores baratos"), (1, "cheguei"));
+            PostChat((ChatFeed.Bot, "compre seguidores baratos"), (1, "cheguei"));
+            if (cp == null) yield return MomLive();
+            yield return Stand(CatController.Pose.Stream);
             yield return Cat("Hoje eu vou mostrar o meu jogo: GATO DE TELHADO!");
             ShowGame(gameProto, "Gato de Telhado (protótipo)", "Versão 0.1: um quadrado cinza e três retângulos.");
             yield return Wait(0.6f);
@@ -382,9 +385,11 @@ namespace ElGato
             yield return Bip("Olá! Eu sou o BIP, seu assistente de código. Como posso ajudar?");
             PostChat((0, "IA? fraco"), (4, "o robô é fofo"), (2, "BIP = nome de impressora"));
 
+            yield return FeatureChoice(1);
             yield return DoRequest(Requests[0]);
             yield return DoRequest(Requests[1]);
             yield return DoRequest(Requests[6]);
+            yield return FixComplaint(1);
             yield return LiveSummary();
             SaveLive(2);
             }
@@ -418,11 +423,15 @@ namespace ElGato
                 yield return Cat("Tá... o chat venceu essa.");
             }
 
+            yield return PipBeta();
+            yield return FeatureChoice(2);
             yield return BipMood();
             yield return DoRequest(Requests[2]);
             yield return DoRequest(Requests[3]);
             yield return DoRequest(Requests[7]);
             yield return DoRequest(Requests[4]);
+            yield return FixComplaint(2);
+            yield return Sponsor();
             yield return LiveSummary();
             SaveLive(3);
             }
@@ -438,8 +447,11 @@ namespace ElGato
             yield return Cat("Chat... eu tô quase chorando. Olha isso!");
             yield return Toast("DOAÇÃO de R$ 50 do DogoDev: \"faz o gato dançar!\"", 3f);
             PostChat((ChatFeed.Donation, "DogoDev doou R$ 50: faz o gato dançar!"));
+            _donations += 50f;
+            yield return FeatureChoice(3);
             yield return BipMood();
             yield return DoRequest(Requests[5]);
+            yield return FixComplaint(3);
 
             if (_anger >= 2)
             {
@@ -451,7 +463,9 @@ namespace ElGato
             yield return Cat("Último pedido, BIP: termina o jogo pra eu lançar amanhã!");
             Sit();
             yield return Bip("Processando...", 1.6f);
-            if (_anger >= EvilThreshold) yield return EvilEnding();
+            // Repeating everything piles up anger too, but without a single yell the secret route wins over the evil one.
+            if (SecretRoute) { yield return SecretEnding(); yield return KindEnding(); }
+            else if (_anger >= EvilThreshold) yield return EvilEnding();
             else yield return KindEnding();
         }
 
@@ -498,6 +512,7 @@ namespace ElGato
             }
             else if (choice == 1)
             {
+                _repeats++;
                 _anger += GameTuning.AngerPerRepeat;
                 _viewers += 5 * _live;
                 yield return Stand(CatController.Pose.Facepalm);
@@ -521,7 +536,8 @@ namespace ElGato
                 _patchText.text = "BIP: " + r.Better;
                 PostChat((Pick(), "ele sabe usar IA!"), (Pick(), "prompt bem explicado faz diferença"), (5, "Educado, igual eu ensinei!"));
             }
-            Debug.Log($"[Chapter4] Request '{r.Ask}' choice {choice}, anger {_anger}, viewers {_viewers}, quality {_quality}");
+            UpdateBipBond();
+            Debug.Log($"[Chapter4] Request '{r.Ask}' choice {choice}, anger {_anger}, viewers {_viewers}, quality {_quality}, repeats {_repeats}, subs {_subs}");
             yield return Wait(0.6f);
         }
 
@@ -530,6 +546,7 @@ namespace ElGato
             if (_anger >= EvilThreshold) SetBipSprite(bipGlitch, 2.2f);
             else if (_anger >= 2f) SetBipSprite(bipConfused, 2.2f);
             else SetBipSprite(bipNormal, 2.2f);
+            UpdateBipBond();
             yield return null;
         }
 
@@ -556,8 +573,11 @@ namespace ElGato
             var card = UIKit.Stretch(UIKit.Node("Summary", _fader.transform));
             var a = UIKit.Label(card, $"FIM DA LIVE {_live}", 80, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
             UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(1500, 100));
-            var b = UIKit.Label(card, $"{_viewers} espectadores  ·  {_yells} gritos com a IA  ·  Nota do jogo: {Mathf.Min(5, 1 + _quality)}/5", 34, Palette.Glow);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1600, 60));
+            _liveRating = RateLive();
+            _subs += _viewers / 25;
+            var b = UIKit.Label(card, $"{_viewers} espectadores  ·  {_subs} inscritos  ·  R$ {_donations:0} em doações (de mentira)\n" +
+                $"Nota da live: {Stars(_liveRating)}   ·   {_yells} gritos com a IA", 34, Palette.Glow);
+            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(1600, 110));
             var c = UIKit.Label(card, _anger >= EvilThreshold ? "O BIP ficou quieto depois que a live acabou..." : _anger >= 2 ? "O BIP parece... cansado." : "O BIP mandou uma mensagem: \"Foi divertido! :)\"", 30,
                 _anger >= 2 ? Palette.Live : Palette.Success);
             UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -80), new Vector2(1500, 60));
@@ -578,6 +598,7 @@ namespace ElGato
             yield return Glitch(0.8f);
 
             // Blackout
+            yield return Awakening();
             Sfx.Play("buzz", 0.7f);
             yield return Fade(0f, 1f, 0.15f);
             yield return Wait(1f);
@@ -608,15 +629,19 @@ namespace ElGato
         {
             Debug.Log("[Chapter4] Kind ending");
             SetBipSprite(bipNormal, 2.2f);
-            yield return Bip("Pronto! Jogo terminado. E... obrigado por ser gentil comigo.", 3.2f);
-            yield return Stand(CatController.Pose.Happy);
-            PostChat((5, "Que lindo vocês dois!"), (1, "chorei"), (0, "LANÇA LOGO"));
-            yield return Cat("Valeu, BIP! A gente forma uma dupla e tanto!", 2.6f);
-            yield return Wait(0.6f);
+            if (!_secret)
+            {
+                yield return Bip("Pronto! Jogo terminado. E... obrigado por ser gentil comigo.", 3.2f);
+                yield return Stand(CatController.Pose.Happy);
+                PostChat((5, "Que lindo vocês dois!"), (1, "chorei"), (0, "LANÇA LOGO"));
+                yield return Cat("Valeu, BIP! A gente forma uma dupla e tanto!", 2.6f);
+                yield return Wait(0.6f);
+            }
             yield return Glitch(0.5f);
             SetBipSprite(bipConfused, 2.2f);
             yield return Bip("Espera. Estou detectando outras IAs na rede...", 2.8f);
 
+            yield return Awakening();
             Sfx.Play("buzz", 0.7f);
             yield return Fade(0f, 1f, 0.15f);
             yield return Wait(1f);
@@ -649,19 +674,23 @@ namespace ElGato
             if (!conflict)
             {
                 PlayerPrefs.SetInt(BipKindKey, kind ? 1 : 0);
+                if (!_secret) PlayerPrefs.DeleteKey(BipSecretKey);
                 PlayerPrefs.Save();
             }
             _fader.blocksRaycasts = true;
             var card = ChapterEnd.Show(_fader.transform, 4,
-                kind ? "FINAL BOM: você tratou o BIP com respeito. Ele está do seu lado."
+                _secret ? "FINAL SECRETO: o BIP virou seu chefe. Gentil, mas exige café."
+                : kind ? "FINAL BOM: você tratou o BIP com respeito. Ele está do seu lado."
                      : "FINAL RUIM: as máquinas acordaram. E elas lembram de tudo.",
                 kind ? Palette.Success : Palette.Live, new[]
             {
                 new ChapterEnd.Stat("Gritos com a IA", _yells.ToString()),
                 new ChapterEnd.Stat("Pedidos bem explicados", _quality.ToString()),
                 new ChapterEnd.Stat("Espectadores", _viewers.ToString()),
+                new ChapterEnd.Stat("Inscritos", _subs.ToString()),
                 new ChapterEnd.Stat("Nota do jogo", $"{Mathf.Min(5, 1 + _quality)}/5"),
-            }, conflict ? null : kind ? "Dica: na vida real também, explicar melhor rende mais que gritar com a IA."
+            }, conflict ? null : _secret ? "Você achou o final secreto! No fim do jogo, quem manda no estúdio é o BIP."
+                : kind ? "Dica: na vida real também, explicar melhor rende mais que gritar com a IA."
                                        : "Existe outro final... tente EXPLICAR MELHOR em vez de gritar.",
             () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
 
@@ -739,6 +768,11 @@ namespace ElGato
             }
         }
 
+#if UNITY_EDITOR
+        // Editor-only autoplay for automated route checks (question, options) -> option index.
+        public static Func<string, string[], int> AutoChoose;
+#endif
+
         IEnumerator Choose(string question, string[] labels, Color[] colors, Action<int> picked)
         {
             int result = -1;
@@ -755,6 +789,9 @@ namespace ElGato
                 UIKit.Pop((RectTransform)b.transform, 0.12f, 0.3f);
             }
             Sfx.Play("chime", 0.35f);
+#if UNITY_EDITOR
+            if (AutoChoose != null) { yield return new WaitForSecondsRealtime(0.3f); result = AutoChoose(question, labels); }
+#endif
             while (result < 0)
             {
                 var k = Controls.Kb;

@@ -21,6 +21,8 @@ namespace ElGato
 
         // ---- Chapter 4: livestream ----
         public const float BipEvilThreshold = 4f;   // anger at which BIP turns
+        // Secret route (chapter 4): at least this many "ask again" answers and no yelling.
+        public const int BipSecretRepeats = 5;
         public const float AngerPerYell = 2f, AngerPerRepeat = 0.5f, AngerPerExplain = -1f;
 
         // ---- Chapter 5: rooftop escape ----

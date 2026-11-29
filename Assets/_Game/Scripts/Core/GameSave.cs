@@ -137,6 +137,7 @@ namespace ElGato
             ClearCheckpoint();
             PlayerPrefs.SetInt(KChapter, 1);
             PlayerPrefs.DeleteKey(Chapter4Director.BipKindKey);
+            PlayerPrefs.DeleteKey(Chapter4Director.BipSecretKey);
             Progress.ResetAll();
             MissionLog.ResetAll();
             PlayerPrefs.Save();

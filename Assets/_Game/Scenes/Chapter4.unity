@@ -162,6 +162,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 55bea4424a37e2e39a70d705b88731f8, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  bipHappy: {fileID: 21300000, guid: b2dd0ea5bd1f7e557aac7aa483e6f82b, type: 3}
   spriteMaterial: {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
   streamerRoomArt: {fileID: 21300000, guid: 1e26342cdbedeaf1e802296acbd41518, type: 3}
   dominatedRoomArt: {fileID: 21300000, guid: bc6c6b8308494997eb882cdad357d4c4, type: 3}
