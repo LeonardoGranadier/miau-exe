@@ -17,7 +17,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] Telas de abertura e encerramento dos 6 capítulos
   - [x] PeixeCode (editor legível)
   - [x] Desktop PeixeOS e PeixeJobs
-  - [ ] Celular e entrevista no estilo novo
+  - [x] Celular e entrevista no estilo novo
   - [ ] Novos tipos de desafio
   - [ ] Playtest completo
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
@@ -29,6 +29,19 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: celular e entrevista (UI, etapa 4)
+
+| Item | Antes | Agora |
+|---|---|---|
+| Celular (VagasJá) | Moldura preta, tela clara, contador simples | Moldura roxa estilo cartoon, barra com hora e bateria, abas com contadores (Vagas, Enviadas, Recusadas), cards escuros com ícone da empresa, cargo, empresa, requisitos e salário; a vaga final fica verde |
+| Telas pequenas | Mesmo tamanho fixo | Letras maiores e 2 cards por vez; os cards sempre cabem acima do botão "Largar o celular" |
+| Entrevista | Caixa de diálogo com opções | Etapas no topo (Perfil, Portfólio, Sinceridade, Lógica) com ✓ nas concluídas; respostas em cards com foco visível; escolha com mouse, setas ↑ ↓ + Enter, ou teclas 1 a 9 (vale para todos os diálogos do jogo) |
+
+Regras do Cap. 1 iguais (rejeições, vaga final, entrevista e ligação da mãe).
+Testes: celular capturado em 1920×1080 e 750×410 (com resposta de empresa); entrevista jogada por script com as etapas; 0 erros; 21 testes automáticos passando; save restaurado.
 
 ---
 

@@ -32,6 +32,29 @@ namespace ElGato
 
         public bool IsOpen => _root.gameObject.activeSelf;
 
+        RectTransform _steps;
+
+        // Progress tracker at the top (e.g. interview stages). current = index of the active step.
+        public void SetSteps(string[] steps, int current)
+        {
+            if (_steps != null) Destroy(_steps.gameObject);
+            if (steps == null) { _steps = null; return; }
+            _steps = UIKit.Panel(transform.parent, "Steps", Palette.WithAlpha(Palette.Ink, 0.92f), 26).rectTransform;
+            float w = steps.Length * 230f;
+            UIKit.Place(_steps, new Vector2(0.5f, 1f), new Vector2(0, -136), new Vector2(w, 64), new Vector2(0.5f, 1f));
+            for (int i = 0; i < steps.Length; i++)
+            {
+                bool done = i < current, on = i == current;
+                string mark = done ? "✓" : (i + 1).ToString();
+                var l = UIKit.Label(_steps, $"<b>{mark}</b>  {steps[i]}", 24, done ? Palette.Success : on ? Palette.Glow : Palette.PropsLight,
+                    TextAlignmentOptions.Center, on ? FontStyles.Bold : FontStyles.Normal);
+                l.rectTransform.anchorMin = new Vector2(i / (float)steps.Length, 0f);
+                l.rectTransform.anchorMax = new Vector2((i + 1) / (float)steps.Length, 1f);
+                l.rectTransform.offsetMin = l.rectTransform.offsetMax = Vector2.zero;
+            }
+            UIKit.Pop(_steps, 0.04f, 0.2f);
+        }
+
 #if UNITY_EDITOR
         // Editor-only autoplay for automated checks: lines advance after AutoDelay, choices use AutoPick.
         public static bool AutoPlay;
@@ -145,11 +168,18 @@ namespace ElGato
             Show(s, text);
             _hint.gameObject.SetActive(false);
             yield return Reveal();
-            int pick = -1;
+            int pick = -1, focus = 0;
+            var cards = new List<Image>();
             for (int i = 0; i < options.Length; i++)
             {
                 int n = i;
-                AddOption($"{i + 1}.  {options[i]}", Palette.Paper, Palette.Ink, options.Length - 1 - i, () => pick = n);
+                var b = AddOption($"{i + 1}.  {options[i]}", Palette.Paper, Palette.Ink, options.Length - 1 - i, () => pick = n);
+                cards.Add((Image)b.targetGraphic);
+                // Hovering moves the keyboard focus too, so mouse and keys never disagree.
+                var trigger = b.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+                var enter = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
+                enter.callback.AddListener(_ => focus = n);
+                trigger.triggers.Add(enter);
             }
 #if UNITY_EDITOR
             if (AutoPlay) { yield return AutoWait(); pick = AutoPick(text, options); }
@@ -157,9 +187,17 @@ namespace ElGato
             while (pick < 0)
             {
                 var k = Controls.Kb;
-                if (k != null)
+                if (k != null && !PauseMenu.IsPaused)
+                {
                     for (int i = 0; i < options.Length && i < 9; i++)
                         if (k[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame) pick = i;
+                    if (k.downArrowKey.wasPressedThisFrame || k.sKey.wasPressedThisFrame) focus = (focus + 1) % options.Length;
+                    if (k.upArrowKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame) focus = (focus + options.Length - 1) % options.Length;
+                    if (k.enterKey.wasPressedThisFrame || k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) pick = focus;
+                }
+                // Visible focus: cyan card with a marker.
+                for (int i = 0; i < cards.Count; i++)
+                    if (cards[i] != null) cards[i].color = i == focus ? Palette.Glow : Palette.Paper;
                 yield return null;
             }
             Sfx.Play("tap", 0.4f);
@@ -247,6 +285,7 @@ namespace ElGato
 
         public void Close()
         {
+            SetSteps(null, 0);
             ClearOptions();
             _root.gameObject.SetActive(false);
         }

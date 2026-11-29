@@ -22,7 +22,8 @@ namespace ElGato
             public RectTransform rt;
             public CanvasGroup group;
             public Image bg;
-            public TextMeshProUGUI title, company, requirements, salary, buttonLabel;
+            public TextMeshProUGUI title, company, requirements, salary, buttonLabel, iconText;
+            public Image iconBg;
             public Button button;
             public Image buttonImage;
             public bool isFinal;
@@ -51,91 +52,195 @@ namespace ElGato
             return app;
         }
 
+        float _k = 1f, _builtScale, _cardH = CardH;
+        int _cardCount = 3;
+        TextMeshProUGUI _tabSent, _tabNo;
+
+        static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
+        static readonly Color Frame = Hex("#2A1F4E"), FrameEdge = Hex("#8B5CF6"), Screen = Hex("#111827"), CardBg = Hex("#1E293B"),
+            Soft = Hex("#A8B5C8"), Text = Hex("#F1F5F9"), Cyan = Hex("#56E2EA"), Green = Hex("#6EE7A3"), Coral = Hex("#FF747C");
+
         void Build()
         {
+            // Small screens (phones in landscape): bigger text and fewer, taller cards.
+            var canvas = GetComponentInParent<Canvas>();
+            float s = canvas != null ? Mathf.Max(0.1f, canvas.rootCanvas.scaleFactor) : 1f;
+            _builtScale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
+            _k = Mathf.Clamp(12.5f / (19f * s), 1f, 1.5f);
+            _cardCount = _k > 1.2f ? 2 : 3;
+            _cardH = CardH * Mathf.Lerp(1f, 1.45f, (_k - 1f) / 0.5f);
+            for (int i = transform.childCount - 1; i >= 0; i--) DestroyImmediate(transform.GetChild(i).gameObject);
+            _cards.Clear();
+
             var root = UIKit.Stretch((RectTransform)transform);
-            _group = gameObject.AddComponent<CanvasGroup>();
-            var dim = gameObject.AddComponent<Image>();
+            if (_group == null) _group = gameObject.AddComponent<CanvasGroup>();
+            var dim = GetComponent<Image>() ?? gameObject.AddComponent<Image>();
             dim.color = Palette.WithAlpha(Palette.Ink, 0.8f);
 
-            // Phone body + screen
-            _phone = UIKit.Panel(root, "Phone", Palette.Ink, 64).rectTransform;
-            UIKit.Place(_phone, new Vector2(0.5f, 0.5f), PhonePos, new Vector2(600, 940));
-            var screen = UIKit.Panel(_phone, "Screen", Palette.ScreenBg, 44).rectTransform;
-            UIKit.Stretch(screen, 22, 22, 22, 22);
+            // Phone body (purple edge + dark frame) and screen
+            float w = 600f * Mathf.Min(_k, 1.35f);
+            _phone = UIKit.Panel(root, "Phone", FrameEdge, 66).rectTransform;
+            UIKit.Place(_phone, new Vector2(0.5f, 0.5f), PhonePos, new Vector2(w, 960));
+            var body = UIKit.Panel(_phone, "Body", Frame, 62).rectTransform;
+            UIKit.Stretch(body, 6, 6, 6, 6);
+            var screen = UIKit.Panel(body, "Screen", Screen, 44).rectTransform;
+            UIKit.Stretch(screen, 18, 18, 18, 18);
             screen.gameObject.AddComponent<RectMask2D>();
 
-            // Header
-            var header = UIKit.Panel(screen, "Header", Palette.Glow, 8).rectTransform;
-            UIKit.TopStretch(header, 156, 0);
-            var notch = UIKit.Panel(header, "Notch", Palette.Ink, 13).rectTransform;
-            UIKit.Place(notch, new Vector2(0.5f, 1f), new Vector2(0, -10), new Vector2(150, 26));
-            var title = UIKit.Label(header, "VagasJá", 56, Palette.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.TopStretch(title.rectTransform, 64, 40, 16, 16);
-            var subtitle = UIKit.Label(header, "As melhores vagas que você não vai conseguir", 21, Palette.InkSoft);
-            UIKit.TopStretch(subtitle.rectTransform, 30, 108, 16, 16);
+            // Status bar: time, notch, signal/battery
+            float sb = 34f * _k;
+            var time = UIKit.Label(screen, "14:27", 22 * _k, Text, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(time.rectTransform, sb, 8, 30, 30);
+            var icons = UIKit.Label(screen, "5G  87%", 20 * _k, Soft, TextAlignmentOptions.Right, FontStyles.Bold);
+            UIKit.TopStretch(icons.rectTransform, sb, 8, 30, 30);
+            var notch = UIKit.Panel(screen, "Notch", Frame, 13).rectTransform;
+            UIKit.Place(notch, new Vector2(0.5f, 1f), new Vector2(0, -10), new Vector2(130, 26));
 
-            _sentText = UIKit.Label(screen, "Currículos enviados: 0", 26, Palette.Ink, TextAlignmentOptions.Center, FontStyles.Bold);
-            _sentLabel = UIKit.TopStretch(_sentText.rectTransform, 40, 166, 16, 16);
+            // App header
+            float y = sb + 16f;
+            var title = UIKit.Label(screen, "<color=#56E2EA>[$]</color> VagasJá", 46 * Mathf.Min(_k, 1.2f), Text, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(title.rectTransform, 56 * _k, y, 26, 26);
+            y += 54 * _k;
+            var subtitle = UIKit.Label(screen, "As melhores vagas que você não vai conseguir", 19 * _k, Soft, TextAlignmentOptions.Left);
+            subtitle.enableAutoSizing = true;
+            subtitle.fontSizeMin = 12;
+            subtitle.fontSizeMax = 19 * _k;
+            UIKit.TopStretch(subtitle.rectTransform, 28 * _k, y, 26, 26);
+            y += 36 * _k;
+
+            // Tabs with counters (text labels, the active one is cyan)
+            var tabs = UIKit.Node("Tabs", screen);
+            UIKit.TopStretch(tabs, 44 * _k, y, 22, 22);
+            TextMeshProUGUI Tab(string label, float x0, float x1, bool on)
+            {
+                var t = UIKit.Panel(tabs, "Tab", on ? Cyan : CardBg, 16).rectTransform;
+                t.anchorMin = new Vector2(x0, 0f);
+                t.anchorMax = new Vector2(x1, 1f);
+                t.offsetMin = new Vector2(3, 0);
+                t.offsetMax = new Vector2(-3, 0);
+                var l = UIKit.Label(t, label, 19 * _k, on ? Screen : Text, TextAlignmentOptions.Center, FontStyles.Bold);
+                l.enableAutoSizing = true;
+                l.fontSizeMin = 11;
+                l.fontSizeMax = 19 * _k;
+                UIKit.Stretch(l.rectTransform, 6, 6, 0, 0);
+                return l;
+            }
+            Tab("Vagas", 0f, 0.3f, true);
+            _tabSent = Tab("", 0.3f, 0.65f, false);
+            _tabNo = Tab("", 0.65f, 1f, false);
+            y += 56 * _k;
+            _sentText = _tabSent;
+            _sentLabel = (RectTransform)_tabSent.transform.parent;
+            RefreshTabs();
 
             _cardsArea = UIKit.Node("Cards", screen);
-            UIKit.Stretch(_cardsArea, 22, 22, 212, 100);
-            for (int i = 0; i < 3; i++)
+            float bottom = 18f + 64f * Mathf.Min(_k, 1.2f) + 16f;
+            UIKit.Stretch(_cardsArea, 20, 20, y, bottom);
+            // Cards always fit between the tabs and the "Largar" button (screen is 960 - 2*24 tall).
+            float area = 960f - 48f - y - bottom;
+            _cardH = Mathf.Min(_cardH, (area - CardGap * (_cardCount - 1)) / _cardCount);
+            for (int i = 0; i < _cardCount; i++)
             {
                 var card = CreateCard(i);
-                Fill(card, JobBoard.NextJob(ref _nextJob), false);
+                bool fin = _finalShown && !_done && i == 0;
+                Fill(card, fin ? JobBoard.FinalJob : JobBoard.NextJob(ref _nextJob), fin);
                 _cards.Add(card);
             }
 
-            var close = UIKit.Button(screen, "Largar o celular", Palette.Props, Palette.Paper, 28, Close, 30);
-            UIKit.Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0, 20), new Vector2(380, 64));
+            var close = UIKit.Button(screen, "Largar o celular", CardBg, Text, 26 * Mathf.Min(_k, 1.3f), Close, 30);
+            UIKit.Place((RectTransform)close.transform, new Vector2(0.5f, 0f), new Vector2(0, 18), new Vector2(w * 0.62f, 64 * Mathf.Min(_k, 1.2f)));
 
             // Toast (company answers slide in from the top of the screen)
             _toastBg = UIKit.Panel(screen, "Toast", Palette.Danger, 26);
             _toast = _toastBg.rectTransform;
-            UIKit.TopStretch(_toast, 176, -220, 18, 18);
-            _toastText = UIKit.Label(_toast, "", 25, Palette.White, TextAlignmentOptions.Left);
+            UIKit.TopStretch(_toast, 176 * _k, -240 * _k, 18, 18);
+            _toastText = UIKit.Label(_toast, "", 25 * Mathf.Min(_k, 1.3f), Palette.White, TextAlignmentOptions.Left);
             UIKit.Stretch(_toastText.rectTransform, 24, 24, 16, 16);
 
             // El Gato's reaction, next to the phone
             var reactionBg = UIKit.Panel(root, "Reaction", Palette.Paper, 32);
             _reaction = reactionBg.rectTransform;
-            UIKit.Place(_reaction, new Vector2(0.5f, 0.5f), new Vector2(150, 160), new Vector2(560, 190), new Vector2(0f, 0.5f));
+            UIKit.Place(_reaction, new Vector2(0.5f, 0.5f), new Vector2(w / 2f - 120f, 160), new Vector2(560, 190 * Mathf.Min(_k, 1.3f)), new Vector2(0f, 0.5f));
             _reactionGroup = reactionBg.gameObject.AddComponent<CanvasGroup>();
             _reactionGroup.alpha = 0f;
-            _reactionText = UIKit.Label(_reaction, "", 32, Palette.Ink, TextAlignmentOptions.Left);
+            _reactionText = UIKit.Label(_reaction, "", 32 * Mathf.Min(_k, 1.3f), Palette.Ink, TextAlignmentOptions.Left);
             UIKit.Stretch(_reactionText.rectTransform, 28, 28, 18, 18);
 
             // El Gato's face while he reads the answers (drawn poses, optional)
             var portraitRt = UIKit.Node("Portrait", root);
-            UIKit.Place(portraitRt, new Vector2(0.5f, 0.5f), new Vector2(430, -490), new Vector2(400, 540), new Vector2(0.5f, 0f));
+            UIKit.Place(portraitRt, new Vector2(0.5f, 0.5f), new Vector2(w / 2f + 130f, -490), new Vector2(400, 540), new Vector2(0.5f, 0f));
             _portrait = portraitRt.gameObject.AddComponent<Image>();
             _portrait.preserveAspect = true;
             _portrait.raycastTarget = false;
             _portrait.enabled = false;
         }
 
+        void RefreshTabs()
+        {
+            if (_tabSent == null) return;
+            _tabSent.text = $"Enviadas {Sent}";
+            _tabNo.text = $"Recusadas {_rejections}";
+        }
+
         JobCard CreateCard(int slot)
         {
             var c = new JobCard();
-            c.bg = UIKit.Panel(_cardsArea, "Card", Palette.Paper, 26);
-            c.rt = UIKit.TopStretch(c.bg.rectTransform, CardH, slot * (CardH + CardGap));
+            float k = _k, h = _cardH;
+            c.bg = UIKit.Panel(_cardsArea, "Card", CardBg, 26);
+            c.rt = UIKit.TopStretch(c.bg.rectTransform, h, slot * (h + CardGap));
             c.group = c.rt.gameObject.AddComponent<CanvasGroup>();
 
-            c.title = UIKit.Label(c.rt, "", 30, Palette.Ink, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-            UIKit.TopStretch(c.title.rectTransform, 40, 14, 22, 22);
-            c.company = UIKit.Label(c.rt, "", 22, Palette.Props, TextAlignmentOptions.TopLeft, FontStyles.Bold);
-            UIKit.TopStretch(c.company.rectTransform, 30, 54, 22, 22);
-            c.requirements = UIKit.Label(c.rt, "", 19, Palette.InkSoft, TextAlignmentOptions.TopLeft);
-            UIKit.TopStretch(c.requirements.rectTransform, 46, 84, 22, 22);
-            c.salary = UIKit.Label(c.rt, "", 19, Palette.Danger, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
-            UIKit.Place(c.salary.rectTransform, new Vector2(0f, 0f), new Vector2(22, 12), new Vector2(250, 46));
+            // Company icon (initial in a colored square)
+            var icon = UIKit.Panel(c.rt, "Icon", Cyan, 14).rectTransform;
+            UIKit.Place(icon, new Vector2(0f, 1f), new Vector2(16, -16), new Vector2(54 * k, 54 * k), new Vector2(0f, 1f));
+            c.iconText = UIKit.Label(icon, "", 30 * k, Screen, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Stretch(c.iconText.rectTransform);
+            c.iconBg = icon.GetComponent<Image>();
+            float left = 30f + 54f * k;
+
+            c.title = UIKit.Label(c.rt, "", 29 * k, Text, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            c.title.enableAutoSizing = true;
+            c.title.fontSizeMin = 14;
+            c.title.fontSizeMax = 29 * k;
+            UIKit.TopStretch(c.title.rectTransform, 38 * k, 12, left, 18);
+            c.company = UIKit.Label(c.rt, "", 21 * k, Cyan, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            c.company.enableAutoSizing = true;
+            c.company.fontSizeMin = 12;
+            c.company.fontSizeMax = 21 * k;
+            UIKit.TopStretch(c.company.rectTransform, 28 * k, 12 + 38 * k, left, 18);
+            c.requirements = UIKit.Label(c.rt, "", 19 * k, Soft, TextAlignmentOptions.TopLeft);
+            c.requirements.overflowMode = TextOverflowModes.Ellipsis;
+            var req = c.requirements.rectTransform;
+            req.anchorMin = Vector2.zero;
+            req.anchorMax = Vector2.one;
+            req.offsetMin = new Vector2(18, 16 + 44 * k);   // stops above the salary / button row
+            req.offsetMax = new Vector2(-18, -(14 + 66 * k));
+            c.requirements.enableAutoSizing = true;
+            c.requirements.fontSizeMin = 15 * k;
+            c.requirements.fontSizeMax = 19 * k;
+            c.salary = UIKit.Label(c.rt, "", 19 * k, Coral, TextAlignmentOptions.BottomLeft, FontStyles.Bold);
+            c.salary.enableAutoSizing = true;
+            c.salary.fontSizeMin = 11;
+            c.salary.fontSizeMax = 19 * k;
+            c.salary.rectTransform.anchorMin = new Vector2(0f, 0f);
+            c.salary.rectTransform.anchorMax = new Vector2(0.55f, 0f);
+            c.salary.rectTransform.pivot = new Vector2(0f, 0f);
+            c.salary.rectTransform.offsetMin = new Vector2(18, 12);
+            c.salary.rectTransform.offsetMax = new Vector2(0, 12 + 44 * k);
 
             var card = c;
-            c.button = UIKit.Button(c.rt, "Candidatar-se", Palette.Glow, Palette.Ink, 24, () => Apply(card), 22);
+            c.button = UIKit.Button(c.rt, "Candidatar-se", Cyan, Screen, 22 * k, () => Apply(card), 22);
             c.buttonImage = (Image)c.button.targetGraphic;
-            UIKit.Place((RectTransform)c.button.transform, new Vector2(1f, 0f), new Vector2(-18, 12), new Vector2(210, 54));
+            var brt = (RectTransform)c.button.transform;
+            brt.anchorMin = new Vector2(0.57f, 0f);
+            brt.anchorMax = new Vector2(1f, 0f);
+            brt.pivot = new Vector2(1f, 0f);
+            brt.offsetMin = new Vector2(0, 12);
+            brt.offsetMax = new Vector2(-16, 12 + 44 * k);
             c.buttonLabel = c.button.GetComponentInChildren<TextMeshProUGUI>();
+            c.buttonLabel.enableAutoSizing = true;
+            c.buttonLabel.fontSizeMin = 12;
+            c.buttonLabel.fontSizeMax = 22 * k;
             return c;
         }
 
@@ -145,10 +250,12 @@ namespace ElGato
             c.title.text = job.Title;
             c.company.text = job.Company;
             c.requirements.text = "Requisitos: " + job.Requirements;
-            c.salary.text = "Salário: " + job.Salary;
-            c.salary.color = isFinal ? Palette.Success : Palette.Danger;
-            c.bg.color = isFinal ? Palette.SuccessSoft : Palette.Paper;
-            c.buttonImage.color = isFinal ? Palette.Success : Palette.Glow;
+            c.salary.text = "<size=80%><color=#A8B5C8>Salário:</color></size> " + job.Salary;
+            c.salary.color = isFinal ? Green : Coral;
+            c.bg.color = isFinal ? Hex("#14352A") : CardBg;
+            c.iconText.text = job.Company.Substring(0, 1).ToUpperInvariant();
+            c.iconBg.color = isFinal ? Green : Cyan;
+            c.buttonImage.color = isFinal ? Green : Cyan;
             c.buttonLabel.text = "Candidatar-se";
             c.button.interactable = true;
         }
@@ -161,7 +268,7 @@ namespace ElGato
             c.buttonLabel.text = "Enviando...";
             Sfx.Play("send");
             Sent++;
-            _sentText.text = $"Currículos enviados: {Sent}";
+            RefreshTabs();
             UIKit.Pop(_sentLabel);
             Tween.Delay(0.9f, () =>
             {
@@ -173,6 +280,7 @@ namespace ElGato
         void Reject(JobCard c)
         {
             _rejections++;
+            RefreshTabs();
             ShowToast("Resposta da empresa", JobBoard.RandomRejection(), Palette.Danger, 2.4f);
             Sfx.Play("buzz", 0.45f);
             UIKit.Shake(_phone, PhonePos, 16f, 0.35f);
@@ -271,6 +379,8 @@ namespace ElGato
             if (IsOpen) return;
             IsOpen = true;
             gameObject.SetActive(true);
+            var cv = GetComponentInParent<Canvas>();
+            if (cv != null && Mathf.Abs(cv.rootCanvas.scaleFactor - _builtScale) > 0.01f && !_busy) Build(); // screen size changed
             Sfx.Play("open", 0.4f);
             if (Sent == 0) ShowReaction(JobBoard.Reaction(0));
             Tween.Run(0.45f, t =>

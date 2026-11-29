@@ -717,6 +717,7 @@ namespace ElGato
             yield return _dialogue.Say(renata, "É o que está escrito na planilha.");
 
             // 1) Three real skills
+            _dialogue.SetSteps(new[] { "Perfil", "Portfólio", "Sinceridade", "Lógica" }, 0);
             List<int> skills = null;
             string[] skillNames =
             {
@@ -730,6 +731,7 @@ namespace ElGato
                 : "Ótimo. Habilidade de verdade vale mais que palavra bonita.");
 
             // 2) Portfolio: what goes first
+            _dialogue.SetSteps(new[] { "Perfil", "Portfólio", "Sinceridade", "Lógica" }, 1);
             int portfolio = 0;
             yield return _dialogue.Ask(renata, "E no portfólio? O que você mostra primeiro?", new[]
             {
@@ -745,6 +747,7 @@ namespace ElGato
             });
 
             // 3) Honest or exaggerated
+            _dialogue.SetSteps(new[] { "Perfil", "Portfólio", "Sinceridade", "Lógica" }, 2);
             int honestPick = 0;
             yield return _dialogue.Ask(renata, "Então... você tem os oito anos de experiência?", new[]
             {
@@ -764,6 +767,7 @@ namespace ElGato
             }
 
             // 4) Logic questions (fictional, no real code). Wrong answers get a hint and another try.
+            _dialogue.SetSteps(new[] { "Perfil", "Portfólio", "Sinceridade", "Lógica" }, 3);
             yield return _dialogue.Say(polvo, "Minha vez. Três perguntinhas de lógica. Sem pressa: errar aqui não elimina ninguém.");
             _logicRight = 0;
             yield return LogicQuestion(polvo, "Um laço conta de 1 até 5 e soma cada número no total. Qual é o total no final?",
@@ -778,6 +782,7 @@ namespace ElGato
                     new[] { "24", "32", "18" }, 1, "Dica: cada número é o dobro do anterior.");
 
             yield return _dialogue.Say(polvo, _logicRight >= 3 ? "Tudo certo de primeira. Gostei de você." : "Passou. Errar e corrigir também é o trabalho.");
+            _dialogue.SetSteps(new[] { "Perfil", "Portfólio", "Sinceridade", "Lógica" }, 4);
             yield return _dialogue.Say(renata, "Parabéns! A vaga é sua. Você começa segunda-feira, 8h em ponto.");
             yield return _dialogue.Say(renata, "Ah, e o seu chefe vai ser o Sr. Buldogue. Ele é... intenso. Boa sorte!");
             _dialogue.Close();
