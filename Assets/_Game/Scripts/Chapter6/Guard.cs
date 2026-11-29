@@ -25,6 +25,8 @@ namespace ElGato
             g.minX = minX;
             g.maxX = maxX;
             g._dir = startRight ? 1f : -1f;
+            g.vision = GameSave.Pick(2.4f, 3.0f, 3.4f);
+            g.speed *= GameSave.Pick(0.85f, 1f, 1.15f);
             g._startX = x;
             g._startDir = g._dir;
             g._visual = new GameObject("Visual").transform;

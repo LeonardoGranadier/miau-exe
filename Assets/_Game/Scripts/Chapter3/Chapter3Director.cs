@@ -320,6 +320,7 @@ namespace ElGato
                 var sr = SpriteFactory.Make("Art", clerk, clerkArt, Vector3.zero, 10);
                 float s = clerkHeight / clerkArt.bounds.size.y;
                 sr.transform.localScale = new Vector3(-s, s, 1f); // face the customer
+                Breathe.On(sr.transform, 0.014f, store ? 2.6f : 1.6f);
                 clerk.position = painted
                     ? (Vector3)(store ? Img(1100, 770) : Img(1400, 760))
                     : new Vector3(3.6f, Floor + 0.2f, 0f);

@@ -1,0 +1,31 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace ElGato
+{
+    // Runs on every scene load: saves which chapter you are on, adds the pause menu and starts its music.
+    public static class GameBoot
+    {
+        static readonly string[] ChapterMusic = { "", "quarto", "escritorio", "bairro", "live", "fuga", "torre" };
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void Init()
+        {
+            SceneManager.sceneLoaded -= OnLoaded;
+            SceneManager.sceneLoaded += OnLoaded;
+        }
+
+        static void OnLoaded(Scene scene, LoadSceneMode mode)
+        {
+            Time.timeScale = 1f;
+            int chapter = GameSave.ChapterOf(scene.name);
+            if (chapter > 0)
+            {
+                GameSave.EnterChapter(chapter);
+                PauseMenu.Ensure();
+                Music.Play(ChapterMusic[Mathf.Clamp(chapter, 0, ChapterMusic.Length - 1)]);
+            }
+            else if (scene.name == "MainMenu") Music.Play("menu");
+        }
+    }
+}

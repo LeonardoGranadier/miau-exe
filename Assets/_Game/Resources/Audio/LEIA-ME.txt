@@ -1,0 +1,34 @@
+SONS E MÚSICAS DE VERDADE
+=========================
+
+O jogo já toca música e efeitos gerados por código. Para trocar por arquivos de
+verdade, coloque o arquivo (.ogg, .mp3 ou .wav) na pasta certa com o NOME EXATO
+abaixo (sem mudar mais nada). O jogo usa o arquivo automaticamente.
+
+Music/  (música de fundo, em loop)
+  menu         -> tela inicial
+  quarto       -> Capítulo 1 (lo-fi tranquilo)
+  escritorio   -> Capítulo 2 (música de escritório chata)
+  bairro       -> Capítulo 3 (rua e lojas)
+  live         -> Capítulo 4 (live, animada)
+  fuga         -> Capítulo 5 (ação, rápida)
+  torre        -> Capítulo 6 (tensão) e final ruim do Cap. 4
+  final        -> epílogo e créditos (feliz)
+
+Sfx/  (efeitos curtos)
+  tap      -> clique de botão
+  talk     -> balão de fala aparecendo
+  open     -> abrir tela / celular / PC
+  close    -> fechar tela
+  buzz     -> erro, rejeição, dano
+  chime    -> acerto, item, aviso bom
+  fanfare  -> vitória, aprovado
+  send     -> enviar currículo, pulo
+  step     -> passo, pancada
+
+Exemplo: Music/fuga.ogg  ou  Sfx/chime.wav
+
+Onde achar sons grátis (veja a licença de cada um):
+  - Kenney.nl (pacotes de áudio, licença CC0: pode usar sem dar crédito)
+  - OpenGameArt.org (filtre por CC0)
+  - Pixabay (músicas e efeitos gratuitos)

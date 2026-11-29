@@ -26,12 +26,19 @@ namespace ElGato
         public static void Play(string id, float volume = 0.5f)
         {
             var clip = Get(id);
-            if (clip != null) Source.PlayOneShot(clip, volume);
+            if (clip != null) Source.PlayOneShot(clip, volume * GameSave.SfxVolume);
         }
 
         static AudioClip Get(string id)
         {
             if (Cache.TryGetValue(id, out var c)) return c;
+            // A real sound file in Resources/Audio/Sfx/<id> replaces the synthesized one.
+            c = Resources.Load<AudioClip>("Audio/Sfx/" + id);
+            if (c != null)
+            {
+                Cache[id] = c;
+                return c;
+            }
             switch (id)
             {
                 case "tap": c = Tone(id, new[] { 620f }, 0.04f, 0f); break;

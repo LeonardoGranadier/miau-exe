@@ -64,14 +64,16 @@ namespace ElGato
 
         // Run state
         bool _running, _finished, _kind;
-        int _phase, _hearts = 3, _fish, _fishTotal, _hits, _retries;
+        int _phase, _hearts = 5, _fish, _fishTotal, _hits, _retries;
         float _distance, _speed, _nextSpawn, _checkpoint, _hintCooldown, _tauntTimer = 12f;
 
         // UI
         Canvas _hud, _overlay;
         RectTransform _hudRect, _progressFill, _touchRoot, _toast;
         TextMeshProUGUI _distText, _fishText, _toastText;
-        Image[] _heartImgs = new Image[3];
+        Image[] _heartImgs = new Image[5];
+        static int MaxHearts => GameSave.Pick(5, 3, 2);
+        static float SpeedScale => GameSave.Pick(0.85f, 1f, 1.12f);
         Image _shieldIcon;
         CanvasGroup _fader;
         SpeechBubble _catTalk, _bipTalk;
@@ -231,7 +233,7 @@ namespace ElGato
         {
             float x = _cam.orthographicSize * _cam.aspect + 3f;
             float roll = UnityEngine.Random.value;
-            float gapScale = Mathf.Lerp(1.15f, 0.9f, _phase / 2f);
+            float gapScale = Mathf.Lerp(1.15f, 0.9f, _phase / 2f) * GameSave.Pick(1.25f, 1f, 0.9f);
 
             if (_phase == 0)
             {
@@ -387,6 +389,7 @@ namespace ElGato
                     _vy = 0f;
                     _grounded = true;
                     Sfx.Play("step", 0.35f);
+                    Fx.Puff(new Vector2(CatX, _ground + 0.1f), Palette.WithAlpha(Palette.PropsLight, 0.5f), 6, 0.45f);
                 }
             }
             _catT.position = new Vector3(CatX, _ground + _catY, 0f);
@@ -464,6 +467,7 @@ namespace ElGato
                             th.done = true;
                             _fish++;
                             Sfx.Play("chime", 0.18f);
+                            Fx.Sparkle(th.t.position, Palette.Warn, 6, 0.8f);
                             Destroy(th.t.gameObject);
                         }
                         else if (th.kind == Kind.Box)
@@ -471,6 +475,7 @@ namespace ElGato
                             th.done = true;
                             _shield = true;
                             Sfx.Play("fanfare", 0.3f);
+                            Fx.Sparkle((Vector2)th.t.position + Vector2.up * 0.5f, Palette.Cardboard, 12, 1.4f);
                             Toast("ESCUDO! A caixa aguenta uma pancada.", Palette.Warn, 1.6f);
                             Destroy(th.t.gameObject);
                         }
@@ -494,6 +499,7 @@ namespace ElGato
         {
             _hits++;
             _invuln = 1.4f;
+            Fx.Sparks((Vector2)_catT.position + Vector2.up * 1.3f, 10);
             StartCoroutine(Shake(0.25f, 0.18f));
             if (_shield)
             {
@@ -588,9 +594,9 @@ namespace ElGato
             _distance = fromDistance;
             _checkpoint = fromDistance;
             _phase = fromDistance < PhaseLength[0] ? 0 : fromDistance < PhaseLength[0] + PhaseLength[1] ? 1 : 2;
-            _speed = PhaseSpeed[_phase];
+            _speed = PhaseSpeed[_phase] * SpeedScale;
             _nextSpawn = _distance + 12f;
-            _hearts = 3;
+            _hearts = MaxHearts;
             _shield = false;
             _invuln = 1f;
             _catY = 0f;
@@ -604,7 +610,7 @@ namespace ElGato
         {
             _phase = phase;
             _checkpoint = phase == 1 ? PhaseLength[0] : PhaseLength[0] + PhaseLength[1];
-            float from = _speed, to = PhaseSpeed[phase];
+            float from = _speed, to = PhaseSpeed[phase] * SpeedScale;
             Toast(PhaseTitle[phase] + "  ·  checkpoint salvo!", Palette.Glow, 2.2f);
             Sfx.Play("fanfare", 0.35f);
             if (_kind) _bipTalk.Say(phase == 1 ? "Drones no céu! Escorrega por baixo!" : "Impressoras atirando papel! Cuidado!", 2.4f);
@@ -714,8 +720,8 @@ namespace ElGato
             _hudRect = (RectTransform)_hud.transform;
 
             var hearts = UIKit.Panel(_hudRect, "Hearts", Palette.WithAlpha(Palette.Ink, 0.85f), 22).rectTransform;
-            UIKit.Place(hearts, new Vector2(0f, 1f), new Vector2(24, -20), new Vector2(300, 74));
-            for (int i = 0; i < 3; i++)
+            UIKit.Place(hearts, new Vector2(0f, 1f), new Vector2(24, -20), new Vector2(80 + MaxHearts * 64, 74));
+            for (int i = 0; i < MaxHearts; i++)
             {
                 _heartImgs[i] = UIKit.Panel(hearts, "Heart", Palette.Live, 22);
                 UIKit.Place(_heartImgs[i].rectTransform, new Vector2(0f, 0.5f), new Vector2(18 + i * 64, 0), new Vector2(50, 46), new Vector2(0f, 0.5f));
@@ -775,7 +781,7 @@ namespace ElGato
 
         void UpdateHud()
         {
-            for (int i = 0; i < 3; i++) _heartImgs[i].color = i < _hearts ? Palette.Live : Palette.WithAlpha(Palette.Wall, 0.8f);
+            for (int i = 0; i < MaxHearts; i++) _heartImgs[i].color = i < _hearts ? Palette.Live : Palette.WithAlpha(Palette.Wall, 0.8f);
             _shieldIcon.enabled = _shield;
             float k = Mathf.Clamp01(_distance / TotalLength);
             _progressFill.anchorMax = new Vector2(Mathf.Max(0.02f, k), 1f);

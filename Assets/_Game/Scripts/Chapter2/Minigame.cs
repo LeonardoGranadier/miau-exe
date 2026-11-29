@@ -66,6 +66,7 @@ namespace ElGato
             UIKit.Stretch(Content, 40, 40, 190, 40);
 
             Build();
+            Duration *= GameSave.Pick(1.3f, 1f, 0.85f);
             TimeLeft = Duration;
             StartCoroutine(Intro());
         }

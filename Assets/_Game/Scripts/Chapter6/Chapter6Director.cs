@@ -46,7 +46,9 @@ namespace ElGato
         Canvas _hud, _screens, _overlay;
         RectTransform _hudRect, _prompt, _touchRoot, _objective, _toast, _bossBar, _bossFill, _heartsPanel;
         TextMeshProUGUI _promptText, _objectiveText, _toastText;
-        Image[] _heartImgs = new Image[3];
+        Image[] _heartImgs = new Image[5];
+        static int MaxHearts => GameSave.Pick(5, 3, 2);
+        static float WarnScale => GameSave.Pick(1.35f, 1f, 0.8f);
         Image _redFlash;
         CanvasGroup _fader;
         Button _interactButton;
@@ -58,7 +60,7 @@ namespace ElGato
         Interactable _focused, _hiddenAt;
         float _roomW = 16.35f, _floorY, _catY, _vy, _invuln;
         bool _kind, _isTouch, _quizOpen, _caught;
-        int _hearts = 3, _bossHp = 3, _floor, _caughtCount;
+        int _hearts = 5, _bossHp = 3, _floor, _caughtCount;
 
         void Awake()
         {
@@ -158,6 +160,7 @@ namespace ElGato
 
             _boss = SpriteFactory.Make("CentralAI", null, bossArt != null ? bossArt : SpriteFactory.Glow, Vector3.zero, 15);
             SetSpriteHeight(_boss, _boss.sprite, 3.6f);
+            Breathe.On(_boss.transform, 0.025f, 1.6f);
             _boss.gameObject.SetActive(false);
 
             if (bipHero != null)
@@ -189,8 +192,8 @@ namespace ElGato
             _objective.gameObject.SetActive(false);
 
             _heartsPanel = UIKit.Panel(_hudRect, "Hearts", Palette.WithAlpha(Palette.Ink, 0.85f), 22).rectTransform;
-            UIKit.Place(_heartsPanel, new Vector2(0f, 1f), new Vector2(24, -20), new Vector2(230, 74));
-            for (int i = 0; i < 3; i++)
+            UIKit.Place(_heartsPanel, new Vector2(0f, 1f), new Vector2(24, -20), new Vector2(30 + MaxHearts * 66, 74));
+            for (int i = 0; i < MaxHearts; i++)
             {
                 _heartImgs[i] = UIKit.Panel(_heartsPanel, "Heart", Palette.Live, 22);
                 UIKit.Place(_heartImgs[i].rectTransform, new Vector2(0f, 0.5f), new Vector2(22 + i * 66, 0), new Vector2(48, 44), new Vector2(0f, 0.5f));
@@ -278,7 +281,7 @@ namespace ElGato
 
         void UpdateHearts()
         {
-            for (int i = 0; i < 3; i++) _heartImgs[i].color = i < _hearts ? Palette.Live : Palette.WithAlpha(Palette.Wall, 0.8f);
+            for (int i = 0; i < MaxHearts; i++) _heartImgs[i].color = i < _hearts ? Palette.Live : Palette.WithAlpha(Palette.Wall, 0.8f);
         }
 
         void UpdateBossBar()
@@ -353,7 +356,7 @@ namespace ElGato
             void Setup()
             {
                 SetRoom(hallArt, 645);
-                PlaceCat(40);
+                PlaceCat(22);
                 ShowBip(true);
                 if (floor == 1)
                 {
@@ -363,7 +366,7 @@ namespace ElGato
                 {
                     _guards.Add(Guard.Create(guardFrames, Img(620, 0).x, _floorY, Img(430, 0).x, Img(800, 0).x, 3.0f, false));
                     _guards.Add(Guard.Create(guardFrames, Img(1180, 0).x, _floorY, Img(960, 0).x, Img(1400, 0).x, 3.0f, true));
-                    _guards[1].speed = 2.1f;
+                    _guards[1].speed = 2.1f * GameSave.Pick(0.85f, 1f, 1.15f);
                 }
                 foreach (var hx in new[] { 450f, 1230f })
                 {
@@ -510,7 +513,7 @@ namespace ElGato
             while (!won)
             {
                 _bossHp = 3;
-                _hearts = 3;
+                _hearts = MaxHearts;
                 UpdateBossBar();
                 UpdateHearts();
                 _bossBar.gameObject.SetActive(true);
@@ -590,7 +593,7 @@ namespace ElGato
             var warnGlow = SpriteFactory.GlowAt("SlamWarnGlow", warn.transform, Vector2.zero, 1f, Palette.WithAlpha(Palette.Live, 0.6f), 29);
             warnGlow.transform.localScale = new Vector3(3.4f, 1.6f, 1f);
             if (_kind && UnityEngine.Random.value < 0.6f) _bipTalk.Say("Cabo! Sai da marca!", 1f);
-            float warnTime = Mathf.Lerp(1.1f, 0.75f, wave / 2f), t = 0f;
+            float warnTime = Mathf.Lerp(1.1f, 0.75f, wave / 2f) * WarnScale, t = 0f;
             while (t < warnTime)
             {
                 t += Time.deltaTime;
@@ -605,6 +608,7 @@ namespace ElGato
                 SpriteFactory.ShapeAt("Stripe", cable.transform, 0.75f, 0.12f, 0.05f, Palette.Live, new Vector2(0f, -3.5f + i * 1.6f), 32, 0f, Palette.Live, 0f);
             Sfx.Play("buzz", 0.5f);
             StartCoroutine(Shake(0.2f, 0.15f));
+            Fx.Puff(new Vector2(x, _floorY + 0.1f), Palette.WithAlpha(Palette.Live, 0.55f), 10, 0.6f);
             float hitFor = 0.35f;
             t = 0f;
             while (t < hitFor)
@@ -625,7 +629,7 @@ namespace ElGato
             warnGlow.transform.localScale = new Vector3(1.2f, 6f, 1f); // parent is scaled by the room width
             Toast("LASER! PULE!", Palette.Live, 0.6f);
             if (_kind && UnityEngine.Random.value < 0.6f) _bipTalk.Say("Laser! PULA!", 1f);
-            float warnTime = Mathf.Lerp(1.2f, 0.85f, wave / 2f), t = 0f;
+            float warnTime = Mathf.Lerp(1.2f, 0.85f, wave / 2f) * WarnScale, t = 0f;
             while (t < warnTime)
             {
                 t += Time.deltaTime;
@@ -692,6 +696,7 @@ namespace ElGato
         IEnumerator BossHurt()
         {
             Sfx.Play("fanfare", 0.4f);
+            Fx.Sparks(_boss.transform.position, 20);
             float t = 0f;
             var home = _boss.transform.position;
             while (t < 0.8f)
@@ -722,6 +727,8 @@ namespace ElGato
                 if (coreRestoredArt != null) _bg.sprite = coreRestoredArt;
                 yield return Fade(1f, 0f, 1f);
                 _cat.SetPose(CatController.Pose.Victory); // this drawing already has BIP next to him
+                Fx.Sparkle((Vector2)_cat.transform.position + Vector2.up * 2f, Palette.Glow, 18, 2.4f);
+                Fx.Sparkle((Vector2)_cat.transform.position + Vector2.up * 2f, Palette.Success, 12, 1.6f);
                 _bipFollow = false;
                 _bip.gameObject.SetActive(false);
                 _bip.transform.position = _cat.transform.position + new Vector3(1.1f, 2.2f, 0f);
@@ -755,6 +762,7 @@ namespace ElGato
 
         IEnumerator Epilogue()
         {
+            Music.Play("final", 2f);
             yield return FloorCard("6 MESES DEPOIS", "Estúdio El Gato Games");
             SetRoom(studioArt, 805);
             PlaceCat(820, false);
@@ -792,6 +800,7 @@ namespace ElGato
             _temp.Add(boss.gameObject);
             if (bossHumble != null) SetSpriteHeight(boss, bossHumble, 4.1f);
             boss.transform.localScale = new Vector3(-boss.transform.localScale.x, boss.transform.localScale.y, 1f);
+            Breathe.On(boss.transform, 0.012f, 2f);
             var bossT = boss.transform;
             float startX = Img(1700, 0).x, endX = Img(1300, 0).x, t = 0f;
             while (t < 1.4f)
@@ -857,11 +866,7 @@ namespace ElGato
             UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 30), new Vector2(1500, 50));
             var tip = UIKit.Label(card, _kind ? "Você viu o final bom!" : "Existe outro final... tente ser gentil com o BIP no Capítulo 4.", 28, Palette.Glow);
             UIKit.Place(tip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(1500, 50));
-            var start = UIKit.Button(card, "Jogar desde o começo", Palette.Glow, Palette.Ink, 34, () =>
-            {
-                Progress.ResetAll();
-                SceneManager.LoadScene("Chapter1");
-            }, 34);
+            var start = UIKit.Button(card, "Menu principal", Palette.Glow, Palette.Ink, 34, GameSave.ToMenu, 34);
             UIKit.Place((RectTransform)start.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -150), new Vector2(520, 90));
             var ch4 = UIKit.Button(card, "Refazer o Capítulo 4", Palette.Props, Palette.Paper, 30, () => SceneManager.LoadScene("Chapter4"), 30);
             UIKit.Place((RectTransform)ch4.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -260), new Vector2(420, 74));

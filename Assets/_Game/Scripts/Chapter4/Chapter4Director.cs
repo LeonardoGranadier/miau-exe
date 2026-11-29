@@ -96,6 +96,24 @@ namespace ElGato
                 Detail = "Uma dança curta de vitória, 3 segundos, e depois volta pro menu.",
                 Better = "Dancinha de vitória de 3 segundos com confete. Perfeita!",
             },
+            new Request
+            {
+                Ask = "BIP, coloca uma música épica no jogo.",
+                Wrong = "Música adicionada! Sou eu cantando 'piu piu piu' em loop.",
+                ChatWrong = new[] { "KKKKK piu piu", "minha cabeça dói", "o BIP canta mal" },
+                Fixed = "Troquei por música de elevador. Épica... pra um elevador.",
+                Detail = "Música de ação: rápida, bateria e baixo, uns 150 BPM, pra fase dos telhados.",
+                Better = "Música de ação a 150 BPM com bateria e baixo. Ficou pesada!",
+            },
+            new Request
+            {
+                Ask = "Traduz o jogo pro inglês.",
+                Wrong = "Traduzido! O título agora é 'Cat of Roof Tile' e 'pular' virou 'to jump of the cat'.",
+                ChatWrong = new[] { "CAT OF ROOF TILE KKKK", "tradutor de 2009", "to jump of the cat" },
+                Fixed = "Agora é 'Rooftop Cat'. Mas o menu ficou em alemão.",
+                Detail = "Traduz pra um inglês natural, título 'Rooftop Cat', e usa os mesmos termos no jogo todo.",
+                Better = "'Rooftop Cat' com textos naturais e consistentes. Ready to ship!",
+            },
         };
 
         static readonly string[] YellLines =
@@ -323,6 +341,7 @@ namespace ElGato
 
             yield return DoRequest(Requests[0]);
             yield return DoRequest(Requests[1]);
+            yield return DoRequest(Requests[6]);
             yield return LiveSummary();
 
             // ---------- LIVE 2 ----------
@@ -355,6 +374,7 @@ namespace ElGato
             yield return BipMood();
             yield return DoRequest(Requests[2]);
             yield return DoRequest(Requests[3]);
+            yield return DoRequest(Requests[7]);
             yield return DoRequest(Requests[4]);
             yield return LiveSummary();
 
@@ -468,6 +488,7 @@ namespace ElGato
         {
             Sfx.Play("chime", 0.5f);
             _bip.gameObject.SetActive(true);
+            Fx.Sparkle(_bipHome, Palette.Glow, 16, 1.8f);
             _bipVisible = true;
             var target = _bip.transform.localScale;
             yield return TweenRoutine(0.5f, t => _bip.transform.localScale = target * Tween.OutBack(t));
@@ -512,6 +533,7 @@ namespace ElGato
             yield return Fade(0f, 1f, 0.15f);
             yield return Wait(1f);
             if (dominatedRoomArt != null) _bg.sprite = dominatedRoomArt;
+            Music.Play("torre", 0.5f);
             if (_chairArm != null) _chairArm.enabled = false;
             _stream.gameObject.SetActive(false);
             _chat.gameObject.SetActive(false);
@@ -550,6 +572,7 @@ namespace ElGato
             yield return Fade(0f, 1f, 0.15f);
             yield return Wait(1f);
             if (dominatedRoomArt != null) _bg.sprite = dominatedRoomArt;
+            Music.Play("torre", 0.5f);
             if (_chairArm != null) _chairArm.enabled = false;
             _stream.gameObject.SetActive(false);
             _chat.gameObject.SetActive(false);

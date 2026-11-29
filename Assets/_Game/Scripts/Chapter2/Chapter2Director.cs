@@ -486,6 +486,13 @@ namespace ElGato
             yield return Fade(1f, 0f, 0.8f);
             yield return _cat.WalkToRoutine(DeskX - 0.6f);
             yield return Cat("Hoje eu vou mostrar meu valor. Cheguei até mais cedo!");
+            yield return BossP(CatController.Pose.Point, "Já que chegou cedo: a minha caixa de e-mails tá um caos. Resolve.");
+            _boss.WalkTo(BossDoorX - 0.7f);
+            _forceGame = "email";
+            yield return Task("desk", "Organize os e-mails do chefe no seu PC", null);
+            bool emailOk = _lastResult;
+            yield return Cat(emailOk ? "Apaguei 4 golpes! Um até fingia ser o chefe pedindo gift card..." : "Respondi um golpe... Tomara que ninguém perceba.");
+            AddFrustration(emailOk ? 0.04f : 0.1f);
             yield return BossP(CatController.Pose.Point, "Gato. Na minha sala. Agora.");
             _boss.WalkTo(BossDoorX + 0.3f);
             yield return Task("boss", "Vá até a sala do chefe", null, minigame: false);
@@ -523,6 +530,7 @@ namespace ElGato
         }
 
         bool _lastResult;
+        string _forceGame;
 
         // Show an objective, wait for the player to use that station, then run its minigame.
         IEnumerator Task(string id, string objective, Action<bool> _, bool minigame = true)
@@ -548,7 +556,12 @@ namespace ElGato
 
             _state = State.Minigame;
             bool? result = null;
-            if (id == "desk" && _wins + _losses == 0) Minigame.Open<TypingGame>(_gameCanvas.transform, r => result = r);
+            if (_forceGame == "email")
+            {
+                _forceGame = null;
+                Minigame.Open<EmailGame>(_gameCanvas.transform, r => result = r);
+            }
+            else if (id == "desk" && _wins + _losses == 0) Minigame.Open<TypingGame>(_gameCanvas.transform, r => result = r);
             else if (id == "desk") Minigame.Open<BugGame>(_gameCanvas.transform, r => result = r);
             else if (id == "coffee") Minigame.Open<CoffeeGame>(_gameCanvas.transform, r => result = r);
             else if (id == "meeting") Minigame.Open<MeetingGame>(_gameCanvas.transform, r => result = r);
