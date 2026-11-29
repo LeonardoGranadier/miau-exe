@@ -21,7 +21,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] Novos tipos de desafio
   - [x] Playtest automático (falta o cronometrado por uma pessoa)
 - [x] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
-- [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
+- [x] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
 - [ ] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
 - [ ] **Entrega 7: Extras** (corrida infinita, conquistas, galeria de finais)
 
@@ -48,6 +48,39 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 Todas as missões são opcionais ("Agora não" segue a história), salvas e com recompensa única.
 O Rafa e a Renata (na demissão) aparecem por retrato no diálogo, porque não há lugar para eles no cenário.
 Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluídas, com a escolha salva), capturas do escritório, da noite e da sala do chefe; 0 erros; 22 testes automáticos passando; save restaurado.
+
+---
+
+## Relatório: Entrega 5 (Caps. 5 e 6: ação)
+
+### Cap. 5: a fuga em 5 regiões
+
+| Região | Cor | O que muda |
+|---|---|---|
+| 1. Telhados residenciais | original | Tutorial: chaminés, antenas, muitos peixinhos, um varal de vez em quando |
+| 2. Centro comercial | neon rosado | Aspiradores-robô das lojas, caixas-escudo, outdoors do BIP (mais no final ruim) |
+| 3. Prédios abandonados | cinza | Impressoras atirando papel e varais; "rota alta" com peixinhos para quem pula cedo |
+| 4. Arranha-céus | azul frio | Esquadrões de drones (dois seguidos, ou drone + obstáculo no chão) |
+| 5. A torre de transmissão | vermelho | Tudo junto, mais rápido, menos peixinhos |
+
+- Checkpoint salvo no início de cada região (antes eram 3 fases); a barra de progresso mostra as 4 marcas.
+- Aviso antes de perigos que chegam rápido: um "!" vermelho piscando na borda direita, na altura do drone ou do aspirador.
+- Rota amiga: o BIP explica cada região e, a partir da região 3, joga uma caixa-escudo para você. Rota ruim: provocações do BIP a cada região.
+- Saves antigos continuam valendo (o checkpoint guarda a distância).
+
+### Cap. 6: chefão em 3 fases
+
+| Fase | Como é |
+|---|---|
+| 1/3: Desvie | 7 ataques (cabos e lasers), avisos cada vez mais curtos; sem terminal |
+| 2/3: Janelas de código | Ataques e, entre eles, um terminal; 2 códigos (errar tira um coração e repete o código) |
+| 3/3: A nova regra | Rota amiga: o BIP vira **herói** e bloqueia todo ataque enquanto você chega ao último terminal. Rota ruim: sem escudo, 5 ataques e o último código sob pressão |
+
+- Perder agora recomeça **só a fase atual**, e o início das fases 2 e 3 é checkpoint salvo ("Chefão · fase 2").
+- Barra da IA Central dividida em 4 partes (1 + 2 + 1).
+
+Testes: Cap. 5 inteiro no piloto automático (5 regiões até o fim, aviso "!" aparecendo, cores por captura); chefão completo com respostas automáticas,
+incluindo derrota forçada na fase 2 (recomeça a fase 2, depois vence); 0 erros; 23 testes automáticos passando; save restaurado.
 
 ---
 

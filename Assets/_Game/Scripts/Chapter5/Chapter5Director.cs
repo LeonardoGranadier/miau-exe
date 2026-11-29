@@ -13,7 +13,7 @@ namespace ElGato
 {
     // Chapter 5 - "A Fuga": endless-runner escape over the rooftops, chased by the machines.
     // Jump (Space/W/Up) over ground hazards, slide (S/Down) under drones, clotheslines and paper.
-    public class Chapter5Director : MonoBehaviour
+    public partial class Chapter5Director : MonoBehaviour
     {
         [SerializeField] Material spriteMaterial;
         [SerializeField] bool forceTouchControls;
@@ -45,7 +45,11 @@ namespace ElGato
         const float Gravity = GameTuning.RunGravity, JumpSpeed = GameTuning.RunJumpSpeed, SlideTime = GameTuning.RunSlideTime;
         static float[] PhaseLength => GameTuning.RunPhaseLength;
         static float[] PhaseSpeed => GameTuning.RunPhaseSpeed;
-        static readonly string[] PhaseTitle = { "FASE 1: Os telhados", "FASE 2: Os drones acordaram", "FASE 3: Todas as máquinas" };
+        static readonly string[] PhaseTitle =
+        {
+            "REGIÃO 1: Telhados residenciais", "REGIÃO 2: Centro comercial", "REGIÃO 3: Prédios abandonados",
+            "REGIÃO 4: Arranha-céus", "REGIÃO 5: A torre de transmissão",
+        };
 
         Camera _cam;
         float _ground, _tileW = 16.35f;
@@ -82,7 +86,11 @@ namespace ElGato
         Coroutine _toastTween;
         bool _isTouch;
 
-        float TotalLength => PhaseLength[0] + PhaseLength[1] + PhaseLength[2];
+        float TotalLength { get { float t = 0f; foreach (var l in PhaseLength) t += l; return t; } }
+
+        // Where each region starts, and which region a distance is in.
+        float RegionStart(int r) { float t = 0f; for (int i = 0; i < r; i++) t += PhaseLength[i]; return t; }
+        int RegionAt(float d) { for (int i = PhaseLength.Length - 1; i > 0; i--) if (d >= RegionStart(i)) return i; return 0; }
         float CatScale(Sprite s, float height) => height / s.bounds.size.y;
 
         void Awake()
@@ -242,36 +250,8 @@ namespace ElGato
         {
             float x = _cam.orthographicSize * _cam.aspect + 3f;
             float roll = UnityEngine.Random.value;
-            float gapScale = Mathf.Lerp(1.15f, 0.9f, _phase / 2f) * GameTuning.RunGapScale;
-
-            if (_phase == 0)
-            {
-                if (roll < 0.35f) { Spawn(Kind.Chimney, x); FishArc(x); }
-                else if (roll < 0.65f) Spawn(Kind.Antenna, x);
-                else if (roll < 0.85f) FishRow(x, 5, 0.9f);
-                else { Spawn(Kind.Chimney, x); Spawn(Kind.Antenna, x + 7.5f); }
-            }
-            else if (_phase == 1)
-            {
-                if (roll < 0.2f) Spawn(Kind.Vacuum, x);
-                else if (roll < 0.4f) { Spawn(Kind.Drone, x, 2.2f); FishRow(x - 1f, 3, 0.6f); }
-                else if (roll < 0.58f) Spawn(Kind.Clothesline, x);
-                else if (roll < 0.75f) { Spawn(Kind.Chimney, x); FishArc(x); }
-                else if (roll < 0.85f) { Spawn(Kind.Box, x); FishRow(x + 2f, 4, 0.9f); }
-                else Spawn(Kind.Antenna, x);
-            }
-            else
-            {
-                if (roll < 0.22f) Spawn(Kind.Printer, x);
-                else if (roll < 0.38f) { Spawn(Kind.Drone, x, 2.2f); Spawn(Kind.Vacuum, x + 9f); }
-                else if (roll < 0.52f) Spawn(Kind.Clothesline, x);
-                else if (roll < 0.66f) { Spawn(Kind.Chimney, x); FishArc(x); }
-                else if (roll < 0.78f) Spawn(Kind.Vacuum, x);
-                else if (roll < 0.86f) { Spawn(Kind.Box, x); FishRow(x + 2f, 4, 0.9f); }
-                else Spawn(Kind.Drone, x, 2.2f);
-            }
-
-            if (!_kind && billboardArt != null && UnityEngine.Random.value < 0.25f) Spawn(Kind.Billboard, x + 4f, 0.2f);
+            float gapScale = Mathf.Lerp(1.15f, 0.88f, _phase / (float)(PhaseLength.Length - 1)) * GameTuning.RunGapScale;
+            SpawnRegionPattern(x, roll);
             _nextSpawn = _distance + _speed * UnityEngine.Random.Range(0.95f, 1.35f) * gapScale + 4f;
         }
 
@@ -305,7 +285,7 @@ namespace ElGato
 
             if (!_finished)
             {
-                int phase = _distance < PhaseLength[0] ? 0 : _distance < PhaseLength[0] + PhaseLength[1] ? 1 : 2;
+                int phase = RegionAt(_distance);
                 if (phase != _phase) StartCoroutine(EnterPhase(phase));
                 if (_distance >= _nextSpawn && _distance < TotalLength - 25f) SpawnPattern();
                 if (_distance >= TotalLength) StartCoroutine(Finish());
@@ -314,6 +294,7 @@ namespace ElGato
             UpdateCat(dt);
             UpdateThings(dx, dt);
             UpdateHints(dt);
+            UpdateWarnings();
             UpdateHud();
         }
 
@@ -620,11 +601,14 @@ namespace ElGato
         void BeginRun(float fromDistance)
         {
             foreach (var th in _things) if (th.t != null) Destroy(th.t.gameObject);
+            foreach (var w in _warnings.Values) if (w != null) Destroy(w.gameObject);
+            _warnings.Clear();
             _things.Clear();
             _distance = fromDistance;
             _checkpoint = fromDistance;
-            _phase = fromDistance < PhaseLength[0] ? 0 : fromDistance < PhaseLength[0] + PhaseLength[1] ? 1 : 2;
+            _phase = RegionAt(fromDistance);
             _speed = PhaseSpeed[_phase] * SpeedScale;
+            ApplyRegionLook(_phase, true);
             _nextSpawn = _distance + 12f;
             _hearts = MaxHearts;
             _shield = false;
@@ -639,12 +623,13 @@ namespace ElGato
         IEnumerator EnterPhase(int phase)
         {
             _phase = phase;
-            _checkpoint = phase == 1 ? PhaseLength[0] : PhaseLength[0] + PhaseLength[1];
+            _checkpoint = RegionStart(phase);
             GameSave.SaveCheckpoint(new Checkpoint { chapter = 5, stage = phase, f0 = _checkpoint, i0 = _fish, i1 = _hits, i2 = _retries, i3 = _fishTotal, label = $"{_checkpoint:0} m" });
             float from = _speed, to = PhaseSpeed[phase] * SpeedScale;
             Toast(PhaseTitle[phase] + "  ·  checkpoint salvo!", Palette.Glow, 2.2f);
             Sfx.Play("fanfare", 0.35f);
-            if (_kind) _bipTalk.Say(phase == 1 ? "Drones no céu! Escorrega por baixo!" : "Impressoras atirando papel! Cuidado!", 2.4f);
+            ApplyRegionLook(phase, false);
+            RegionIntro(phase);
             Debug.Log($"[Chapter5] Phase {phase + 1}");
             float t = 0f;
             while (t < 1.5f)
@@ -762,9 +747,9 @@ namespace ElGato
             _progressFill = fill.rectTransform;
             _progressFill.anchorMin = Vector2.zero;
             _progressFill.pivot = new Vector2(0f, 0.5f);
-            for (int i = 1; i < 3; i++)
+            for (int i = 1; i < PhaseLength.Length; i++)
             {
-                float k = (i == 1 ? PhaseLength[0] : PhaseLength[0] + PhaseLength[1]) / TotalLength;
+                float k = RegionStart(i) / TotalLength;
                 var mark = UIKit.Panel(bar, "Checkpoint", Palette.Warn, 4).rectTransform;
                 mark.anchorMin = mark.anchorMax = new Vector2(k, 0.5f);
                 mark.sizeDelta = new Vector2(8, 40);

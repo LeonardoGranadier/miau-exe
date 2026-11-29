@@ -26,8 +26,9 @@ namespace ElGato
         public const float AngerPerYell = 2f, AngerPerRepeat = 0.5f, AngerPerExplain = -1f;
 
         // ---- Chapter 5: rooftop escape ----
-        public static readonly float[] RunPhaseLength = { 320f, 360f, 420f };
-        public static readonly float[] RunPhaseSpeed = { 9f, 11f, 13f };
+        // Five regions of the escape (residential roofs, shopping district, abandoned buildings, skyscrapers, the tower).
+        public static readonly float[] RunPhaseLength = { 220f, 230f, 240f, 250f, 220f };
+        public static readonly float[] RunPhaseSpeed = { 9f, 10f, 11f, 12.5f, 13.5f };
         public static int RunHearts => GameSave.Pick(5, 3, 2);
         public static float RunSpeedScale => GameSave.Pick(0.85f, 1f, 1.12f);
         public static float RunGapScale => GameSave.Pick(1.25f, 1f, 0.9f);

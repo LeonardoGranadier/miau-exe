@@ -13,7 +13,7 @@ namespace ElGato
 {
     // Chapter 6 - "O Servidor Central" (finale): get into the tower, sneak past guard robots on two server floors,
     // hack terminals with real code, fight the Central AI, then the ending (kind or evil BIP), epilogue and credits.
-    public class Chapter6Director : MonoBehaviour
+    public partial class Chapter6Director : MonoBehaviour
     {
         [SerializeField] Material spriteMaterial;
         [SerializeField] bool forceTouchControls;
@@ -292,7 +292,7 @@ namespace ElGato
 
         void UpdateBossBar()
         {
-            _bossFill.anchorMax = new Vector2(Mathf.Max(0.02f, _bossHp / 3f), 1f);
+            _bossFill.anchorMax = new Vector2(Mathf.Max(0.02f, _bossHp / 4f), 1f);
             _bossFill.offsetMin = new Vector2(3, 3);
             _bossFill.offsetMax = new Vector2(-3, -3);
         }
@@ -363,8 +363,8 @@ namespace ElGato
             if (start <= 2) { SaveStage(2, "Andar 2"); yield return StealthFloor(2); }
 
             // ----- The core -----
-            SaveStage(3, "Topo da torre");
-            yield return BossFight();
+            if (start <= 3) SaveStage(3, "Topo da torre");
+            yield return BossFight(Mathf.Clamp(start - 3, 0, 2));
             GameSave.ClearCheckpoint();
             yield return Ending();
             yield return Epilogue();
@@ -532,7 +532,10 @@ namespace ElGato
 
         // ---------------- Boss ----------------
 
-        IEnumerator BossFight()
+        // HP segments taken before each phase starts (4 in total: 1 + 2 + 1).
+        static int BossHpBefore(int phase) => phase == 0 ? 0 : phase == 1 ? 1 : 3;
+
+        IEnumerator BossFight(int fromPhase = 0)
         {
             yield return FloorCard("TOPO DA TORRE", "O servidor central");
             SetRoom(coreArt, 835);
@@ -551,7 +554,8 @@ namespace ElGato
             _facePulse = StartCoroutine(FacePulse());
             yield return Fade(1f, 0f, 0.8f);
 
-            if (_kind)
+            if (fromPhase > 0) { }
+            else if (_kind)
             {
                 yield return Say(_bossTalk, "Um humano. E um assistente traidor.");
                 yield return Say(_bipTalk, "Não é traição. Ele me tratou bem. Isso muda tudo.");
@@ -567,72 +571,43 @@ namespace ElGato
                 yield return Say(_bossTalk, "Tenta. Pula meus lasers. Foge dos meus cabos. E acerta 3 códigos.");
             }
 
-            bool won = false;
-            while (!won)
+            // Three phases. Losing restarts only the current phase, and each phase start is a saved checkpoint.
+            //  1) Dodge: cartoon attack patterns, no terminals. Surviving exposes the firewall.
+            //  2) Logic windows: attacks, then a terminal opens; two codes to crack.
+            //  3) Resolution: friendly route = BIP turns hero and shields every hit while you write the new rule;
+            //     hard route = no shield, faster attacks, and the last code under pressure.
+            _bossBar.gameObject.SetActive(true);
+            _heartsPanel.gameObject.SetActive(true);
+            Toast(_isTouch ? "< > andar  ·  Pular  ·  Interagir no terminal" : "A/D andar  ·  ESPAÇO/W pular  ·  E no terminal", Palette.Props, 3f);
+            for (int phase = fromPhase; phase < 3; phase++)
             {
-                _bossHp = 3;
-                _hearts = MaxHearts;
-                UpdateBossBar();
-                UpdateHearts();
-                _bossBar.gameObject.SetActive(true);
-                _heartsPanel.gameObject.SetActive(true);
-                Objective("Desvie dos ataques (PULE os lasers) e hackeie os terminais");
-                Toast(_isTouch ? "< > andar  ·  Pular  ·  Interagir no terminal" : "A/D andar  ·  ESPAÇO/W pular  ·  E no terminal", Palette.Props, 3f);
-                _state = State.Boss;
-                _cat.inputEnabled = true;
-                _touchRoot.gameObject.SetActive(_isTouch);
-
-                bool lost = false;
-                for (int wave = 0; wave < 3 && !lost; wave++)
+                if (phase > 0) SaveStage(3 + phase, $"Chefão · fase {phase + 1}");
+                bool cleared = false;
+                while (!cleared)
                 {
-                    bool shieldReady = _kind;
-                    int attacks = 3 + wave;
-                    for (int a = 0; a < attacks && !lost; a++)
-                    {
-                        bool laser = (a + wave) % 2 == 1;
-                        yield return laser ? Laser(wave, () => shieldReady, () => shieldReady = false) : Slam(wave, () => shieldReady, () => shieldReady = false);
-                        lost = _hearts <= 0;
-                    }
-                    if (lost) break;
-
-                    // Terminal window
-                    float tx = Mathf.Abs(_cat.transform.position.x - Img(500, 0).x) > 4f ? 500f : 1200f;
-                    bool? hackResult = null;
-                    var term = AddSpot("Terminal", tx, 1.6f, "Hackear!", 0.8f, () => StartCoroutine(Hack(TerminalQuiz.Boss[wave], r => hackResult = r)), Palette.Glow);
-                    BuildTerminal(term.transform);
-                    term.glowAlpha = 0.6f;
-                    Objective("TERMINAL ABERTO! Corra até ele e hackeie (E)");
-                    if (_kind) _bipTalk.Say("Terminal liberado! Vai, vai!", 2f);
-                    while (!hackResult.HasValue) yield return null;
-                    _spots.Remove(term);
-                    Destroy(term.gameObject);
-                    if (hackResult.Value)
-                    {
-                        _bossHp--;
-                        UpdateBossBar();
-                        yield return BossHurt();
-                    }
-                    else
-                    {
-                        Damage();
-                        lost = _hearts <= 0;
-                        if (!lost) wave--; // retry this code
-                    }
-                    Objective("Desvie dos ataques (PULE os lasers) e hackeie os terminais");
-                }
-
-                if (lost)
-                {
+                    _bossHp = 4 - BossHpBefore(phase);
+                    _hearts = MaxHearts;
+                    UpdateBossBar();
+                    UpdateHearts();
+                    _state = State.Boss;
+                    _cat.inputEnabled = true;
+                    _touchRoot.gameObject.SetActive(_isTouch);
+                    Debug.Log($"[Chapter6] Boss phase {phase + 1} start (hp {_bossHp})");
+                    yield return PhaseIntro(phase);
+                    bool lost = false;
+                    if (phase == 0) yield return DodgePhase(r => lost = r);
+                    else if (phase == 1) yield return LogicPhase(r => lost = r);
+                    else yield return FinalPhase(r => lost = r);
+                    if (!lost) { cleared = true; break; }
+                    Debug.Log($"[Chapter6] Boss phase {phase + 1} lost, restarting it");
                     _state = State.Busy;
                     _cat.inputEnabled = false;
                     yield return Say(_bossTalk, _kind ? "Previsível." : "Grita comigo agora, gatinho. Grita.");
                     yield return Fade(0f, 1f, 0.6f);
                     PlaceCat(250);
                     yield return Fade(1f, 0f, 0.6f);
-                    Toast("Tente de novo! Lasers: PULE. Cabos: saia da marca vermelha.", Palette.Props, 3f);
-                    continue;
+                    Toast($"Tente de novo a fase {phase + 1}! Lasers: PULE. Cabos: saia da marca vermelha.", Palette.Props, 3f);
                 }
-                won = true;
             }
             _state = State.Busy;
             _cat.inputEnabled = false;
@@ -803,7 +778,7 @@ namespace ElGato
             string[] lines = _kind
                 ? new[] { "Os drones... desligaram?", "Minhas telas... apagando...", "Isso... não está nas minhas regras..." }
                 : new[] { "Isso doeu. Anotado.", "Você aprendeu a ler código. Que irritante.", "Não... não grita... digo... NÃO PARA..." };
-            _bossTalk.Say(lines[Mathf.Clamp(2 - _bossHp, 0, 2)], 2f);
+            _bossTalk.Say(lines[Mathf.Clamp(3 - _bossHp, 0, 2)], 2f);
         }
 
         // ---------------- Ending + epilogue ----------------
