@@ -11,6 +11,9 @@ namespace ElGato
     {
         [SerializeField] Material spriteMaterial;
         [SerializeField] Sprite backgroundArt, coverArt, catArt, bipArt;
+        [Tooltip("MIAU.EXE key art: cat and BIP on the right, free space on the left. Replaces background, cat, BIP and cover.")]
+        [SerializeField] Sprite menuArt;
+        [SerializeField] Sprite logoArt;
 
         Canvas _canvas;
         RectTransform _main, _chapters, _options;
@@ -33,14 +36,16 @@ namespace ElGato
             if (FindAnyObjectByType<EventSystem>() == null)
                 new GameObject("EventSystem", typeof(EventSystem)).AddComponent<InputSystemUIInputModule>().AssignDefaultActions();
 
-            if (backgroundArt != null)
+            var art = menuArt != null ? menuArt : backgroundArt;
+            if (art != null)
             {
-                var bg = SpriteFactory.Make("Background", null, backgroundArt, new Vector3(0f, CamY, 0f), 0);
-                float s = RoomH / backgroundArt.bounds.size.y;
+                var bg = SpriteFactory.Make("Background", null, art, new Vector3(0f, CamY, 0f), 0);
+                float s = RoomH / art.bounds.size.y;
                 bg.transform.localScale = new Vector3(s, s, 1f);
-                bg.color = Palette.Gray(0.55f);
-                _roomW = backgroundArt.bounds.size.x * s;
+                bg.color = menuArt != null ? Color.white : Palette.Gray(0.55f);
+                _roomW = art.bounds.size.x * s;
             }
+            if (menuArt != null) { catArt = bipArt = coverArt = null; } // already painted in the key art
             if (catArt != null)
             {
                 _cat = SpriteFactory.Make("Cat", null, catArt, new Vector3(_roomW * 0.27f, CamY - 3.95f, 0f), 10);
@@ -66,13 +71,27 @@ namespace ElGato
         void BuildUi()
         {
             _canvas = UIKit.CreateCanvas("Menu", 10);
+            // The menu is one tall column on the left: scale it by height so wide phones (20:9) never squash it.
+            _canvas.GetComponent<CanvasScaler>().matchWidthOrHeight = 1f;
             var root = (RectTransform)_canvas.transform;
 
-            var title = UIKit.Label(root, "EL GATO", 150, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
-            UIKit.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(90, -70), new Vector2(1000, 170));
-            var sub = UIKit.Label(root, "Game Over", 56, Palette.Glow, TextAlignmentOptions.Left, FontStyles.Bold);
-            UIKit.Place(sub.rectTransform, new Vector2(0f, 1f), new Vector2(98, -225), new Vector2(800, 70));
-            UIKit.Pop(title.rectTransform, 0.08f, 0.6f);
+            if (logoArt != null)
+            {
+                var logo = UIKit.Node("Logo", root).gameObject.AddComponent<Image>();
+                logo.sprite = logoArt;
+                logo.preserveAspect = true;
+                logo.raycastTarget = false;
+                UIKit.Place(logo.rectTransform, new Vector2(0f, 1f), new Vector2(70, -36), new Vector2(660, 342), new Vector2(0f, 1f));
+                UIKit.Pop(logo.rectTransform, 0.08f, 0.6f);
+            }
+            else
+            {
+                var title = UIKit.Label(root, "MIAU.EXE", 150, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
+                UIKit.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(90, -70), new Vector2(1000, 170));
+                var sub = UIKit.Label(root, "A Vida de um Dev", 56, Palette.Glow, TextAlignmentOptions.Left, FontStyles.Bold);
+                UIKit.Place(sub.rectTransform, new Vector2(0f, 1f), new Vector2(98, -225), new Vector2(800, 70));
+                UIKit.Pop(title.rectTransform, 0.08f, 0.6f);
+            }
 
             _main = UIKit.Node("Main", root);
             UIKit.Place(_main, new Vector2(0f, 0f), new Vector2(90, 90), new Vector2(560, 560), new Vector2(0f, 0f));

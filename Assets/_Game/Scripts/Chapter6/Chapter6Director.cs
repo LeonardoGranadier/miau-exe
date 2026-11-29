@@ -898,7 +898,7 @@ namespace ElGato
             UIKit.Place(roll, new Vector2(0.5f, 0f), new Vector2(0, -100), new Vector2(1600, 2400), new Vector2(0.5f, 1f));
             string[] lines =
             {
-                "<size=110><b>EL GATO</b></size>", "<size=60>Game Over</size>", "", "",
+                "<size=110><b>MIAU.EXE</b></size>", "<size=60>A Vida de um Dev</size>", "", "",
                 "<color=#5CE1E6>Ideia, história e direção</color>", "O criador do jogo", "",
                 "<color=#5CE1E6>Arte</color>", "Gerada com ChatGPT e Gemini", "",
                 "<color=#5CE1E6>Código</color>", "Escrito com Claude, na Unity 6", "",

@@ -1,6 +1,6 @@
-# El Gato: progresso do plano de evolução
+# MIAU.EXE — A Vida de um Dev: progresso do plano de evolução
 
-Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md). Cada entrega termina com relatório e commit.
+Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complementado por [PROMPT_CLAUDE_ATUALIZADO.md](PROMPT_CLAUDE_ATUALIZADO.md) e [MIAU_EXE_NPCS_E_MISSOES.md](MIAU_EXE_NPCS_E_MISSOES.md). Cada entrega termina com relatório e commit.
 
 ## Checklist das entregas
 
@@ -9,6 +9,8 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md). Cada entre
 - [x] **Entrega 2: Continuidade** (checkpoints salvos, confirmações, final do Cap. 4 preservado, telas de fim com resumo, testes automatizados)
 - [ ] **Entrega 3: Carreira** (Caps. 1, 2 e 3 expandidos)
   - [x] 3a: Cap. 3 (carreira freelancer, bairro, setup de streamer)
+  - [x] Identidade MIAU.EXE (nome, logo, menu, ícone)
+  - [ ] Sistema de missões e NPCs (13 missões do documento de NPCs)
   - [ ] 3b: Cap. 1 (currículo, entrevista, propostas): aguardando imagens
   - [ ] 3c: Cap. 2 (semana no escritório, colegas, escolhas com o chefe): aguardando imagens
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
@@ -20,6 +22,22 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md). Cada entre
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: Identidade MIAU.EXE
+
+| Item | Antes | Agora |
+|---|---|---|
+| Nome do jogo | El Gato: Game Over | **MIAU.EXE — A Vida de um Dev** (nome do projeto, janela, créditos). El Gato segue como apelido do protagonista e Gato de Telhado como o jogo dele |
+| Menu | Quarto escurecido, título em texto, gato e BIP soltos, capa à direita | Arte oficial do menu, logo e botões na área livre à esquerda. O menu escala pela altura: cabe em 16:9, 20:9 e 4:3 |
+| Ícone | Padrão da Unity | Ícone do El Gato com fone |
+| Divulgação | | Capas horizontal e vertical em `Divulgacao/` (fora do jogo) |
+| Assets novos importados | | 8 NPCs, El Gato discutindo, El Gato de camisa sentado, sala de entrevista, sala do chefe, escritório à noite (`Assets/_Game/Art`), prontos para 3b e 3c |
+
+**Atenção:** com o nome novo, no PC (Linux e Windows) o save começa do zero nas builds (decisão confirmada). No Android não muda.
+
+Testes: menu capturado em 1920×1080, 2400×1080 e 1440×1080, 0 erros.
 
 ---
 
@@ -53,6 +71,7 @@ reputação fica entre 0 e 5; desconto sempre menor e redondo; o urgente não mu
 
 ### Pendências
 
+- (resolvido) as imagens de 3b e 3c chegaram no pacote MIAU.EXE.
 - Sem playtest manual completo do Cap. 3 (as telas novas foram abertas por script).
 - 3b e 3c precisam das imagens pedidas: sala de entrevista, entrevistadores (raposa do RH, polvo da TI), El Gato de camisa e gravata;
   colegas (Coruja, Capivara, Rato), sala do chefe, escritório à noite, El Gato discutindo.
