@@ -20,6 +20,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_Game/Scenes/Chapter5.unity
     guid: ee48334d1c91e4dd78cdfeb579140eb3
+  - enabled: 1
+    path: Assets/_Game/Scenes/Chapter6.unity
+    guid: e730852a029edbbb991df0faf6c87242
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
   m_UseUCBPForAssetBundles: 0

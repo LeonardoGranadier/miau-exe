@@ -23,7 +23,7 @@ namespace ElGato
         SpriteRenderer _art;
         float _frustration;
 
-        public enum Pose { Idle, Phone, Angry, Happy, Typing, Box, Sleep, Shocked, Tray, Point, Present, Money, Stream, Yell, Facepalm, Scared }
+        public enum Pose { Idle, Phone, Angry, Happy, Typing, Box, Sleep, Shocked, Tray, Point, Present, Money, Stream, Yell, Facepalm, Scared, Hide, Hack, Victory }
         Sprite _idleSprite;
         Sprite[] _walkFrames;
         Sprite[] _poses = new Sprite[24]; // indexed by Pose; an array survives editor hot reloads
@@ -60,7 +60,14 @@ namespace ElGato
             _poses[(int)Pose.Typing] = typing;
         }
 
-        public void SetPoseSprite(Pose pose, Sprite sprite) => _poses[(int)pose] = sprite;
+        readonly float[] _poseHeights = new float[24];
+
+        // height > 0: scale this pose to that world height (for trimmed images drawn at another scale).
+        public void SetPoseSprite(Pose pose, Sprite sprite, float height = 0f)
+        {
+            _poses[(int)pose] = sprite;
+            _poseHeights[(int)pose] = height;
+        }
         public bool HasPose(Pose pose) => _poses[(int)pose] != null;
 
         // Hold a pose for some seconds (0 = until changed). Walking interrupts timed poses.
@@ -102,6 +109,14 @@ namespace ElGato
             _art.transform.localScale = new Vector3(s, s, 1f);
         }
 
+        void ShowSpriteHeight(Sprite sprite, float height)
+        {
+            if (_art.sprite == sprite) return;
+            _art.sprite = sprite;
+            float s = height / sprite.bounds.size.y;
+            _art.transform.localScale = new Vector3(s, s, 1f);
+        }
+
         void UpdateArtSprite()
         {
             if (_pose != Pose.Idle && (Time.time > _poseUntil || (IsMoving && _poseUntil != float.MaxValue))) _pose = Pose.Idle;
@@ -120,7 +135,12 @@ namespace ElGato
             }
             _walkFrameTime = 0f;
             var poseSprite = _poses[(int)_pose];
-            if (_pose != Pose.Idle && poseSprite != null) ShowSprite(poseSprite, false);
+            if (_pose != Pose.Idle && poseSprite != null)
+            {
+                float hOverride = _poseHeights[(int)_pose];
+                if (hOverride > 0f) ShowSpriteHeight(poseSprite, hOverride);
+                else ShowSprite(poseSprite, false);
+            }
             else ShowSprite(_idleSprite, false);
         }
 
