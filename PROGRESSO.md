@@ -51,6 +51,25 @@ Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluí
 
 ---
 
+## Relatório: menu principal 2.0
+
+| Item | Agora |
+|---|---|
+| Botões | Painéis inclinados escuros e semitransparentes com borda neon, ícone próprio e marcas roxas no canto. "Continuar" maior, com brilho ciano e o progresso real do save ("Cap. 6 • Topo da torre"). Subtítulos com "x/6 liberados" e "x/16 conquistas" |
+| Novas opções | **Conquistas** (16, calculadas do que o save já registra, inclusive saves antigos) e **Extras** (finais vistos com dica, galeria das artes dos capítulos liberados com visualização ampliada, créditos) |
+| Animações | Botões entram deslizando em sequência, acendem ao passar o mouse, glitch curto ao escolher, sons de seleção e confirmação; BIP recortado da arte flutua, balança e pisca; LEDs, monitores e luminária pulsam |
+| Cenário dinâmico | Caps. 1–2: quarto original. Caps. 3–4: fitas de LED roxas. Caps. 5–6: luz vermelha de alarme, BIP vermelho com glitch. Final bom visto: estúdio |
+| Controles | Mouse, teclado (setas/WASD, Enter/E/Espaço, Esc) e controle (direcional/analógico, A, B). Na confirmação de "Novo jogo", o foco começa em Cancelar (◂ ▸ escolhe, B/Esc cancela) |
+| Rodapé | Versão real do jogo (`Application.version`, hoje v1.0) |
+| Opções | Dificuldade, efeitos e música ajustáveis com ◂ ▸ direto na lista |
+
+Testes: as 4 versões do cenário, Conquistas, Extras, Galeria e Opções capturadas; 1920×1080, 2400×1080, 1440×1080 e 750×410;
+teclado e controle simulados pelo Input System (navegação, voltar, confirmação de novo jogo sem apagar o save); 22 testes automáticos passando.
+
+Observação: depois do reinício do Unity, o Editor passou a guardar o save numa pasta nova (pelo nome MIAU.EXE). O save antigo foi copiado de volta, sem apagar o original.
+
+---
+
 ## Correção: 2º andar do Cap. 6 (dois robôs)
 
 Relato do jogador: "essa fase dos dois robôs não tem como passar". Simulando as rondas, havia três armadilhas:
