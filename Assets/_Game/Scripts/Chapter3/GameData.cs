@@ -1,8 +1,16 @@
 namespace ElGato
 {
+    // How a challenge is played in PeixeCode.
+    //  FixBug: find the buggy line, then pick the fix. CompleteLine: the "____" line is given, pick what goes there.
+    //  PassTests: like FixBug, with the client's tests shown (failing, then passing). OrderLines: click the lines in
+    //  the right order. Refactor: pick the cleaner version that keeps the same result (Fixes hold whole versions, "\n" separated).
+    public enum PuzzleKind { FixBug, CompleteLine, PassTests, OrderLines, Refactor }
+
     // A freelance job: real code with one buggy line and three candidate fixes.
     public class CodePuzzle
     {
+        public PuzzleKind Kind = PuzzleKind.FixBug;
+        public string[] Tests; // PassTests: "call → expected" lines
         public string Id, Client, Brief, Language;
         public int Tier, Reward, Energy;
         public string[] Lines;
@@ -435,6 +443,169 @@ namespace ElGato
                     "SELECT * FROM usuarios, posts;",
                 },
                 Explanation = "Esse é o famoso problema N+1: uma consulta por post. Um JOIN busca posts e autores numa consulta só.",
+            },
+
+            // ---------- New challenge types (UI plan, etapa 5) ----------
+            new CodePuzzle
+            {
+                Id = "ordem_saudacao", Kind = PuzzleKind.OrderLines, Client = "Pet Shop Bigode", Language = "Python", Tier = 0, Reward = 90, Energy = 20,
+                Brief = "\"Meu sobrinho embaralhou o código da mensagem de boas-vindas. Coloca na ordem?\"",
+                Lines = new[]
+                {
+                    "def saudacao(nome):",
+                    "    mensagem = \"Olá, \" + nome + \"!\"",
+                    "    return mensagem",
+                    "print(saudacao(\"Miau\"))",
+                },
+                BugLine = 0,
+                Fixes = new[] { "-", "--", "---" },
+                Explanation = "Primeiro a função é definida (def), depois o corpo dela (indentado) monta e devolve a mensagem. Só então o print pode chamar saudacao(), que já existe.",
+            },
+            new CodePuzzle
+            {
+                Id = "completa_desconto", Kind = PuzzleKind.CompleteLine, Client = "Brechó da Vó Lurdes", Language = "JavaScript", Tier = 0, Reward = 100, Energy = 20,
+                Brief = "\"A função do desconto ficou pela metade. Falta a última linha!\"",
+                Lines = new[]
+                {
+                    "function precoComDesconto(preco, porcento) {",
+                    "  const desconto = preco * porcento / 100;",
+                    "  ____",
+                    "}",
+                    "// precoComDesconto(200, 10) deve dar 180",
+                },
+                BugLine = 2,
+                Fixes = new[] { "  return preco - desconto;", "  return desconto;", "  return preco + desconto;" },
+                Explanation = "O desconto de 10% de 200 é 20. O cliente paga o preço MENOS o desconto: 200 - 20 = 180. Devolver só o desconto daria 20, e somar daria 220.",
+            },
+            new CodePuzzle
+            {
+                Id = "testes_frete", Kind = PuzzleKind.PassTests, Client = "Loja Sete Vidas", Language = "Python", Tier = 1, Reward = 190, Energy = 25,
+                Brief = "\"Compras de R$ 100 ou MAIS têm frete grátis. O cliente de exatos R$ 100 pagou frete!\"",
+                Lines = new[]
+                {
+                    "def frete(total):",
+                    "    if total > 100:",
+                    "        return 0",
+                    "    return 15",
+                },
+                BugLine = 1,
+                Fixes = new[] { "    if total >= 100:", "    if total < 100:", "    if total > 99:" },
+                Tests = new[] { "frete(100)   → 0", "frete(99.90) → 15", "frete(250)   → 0" },
+                Explanation = "\"100 ou mais\" inclui o 100: o sinal certo é >=. Com > 99, uma compra de R$ 99,90 também ganharia frete grátis; com <, tudo fica invertido.",
+            },
+            new CodePuzzle
+            {
+                Id = "ordem_sql", Kind = PuzzleKind.OrderLines, Client = "Escola Pé de Moleque", Language = "SQL", Tier = 1, Reward = 200, Energy = 25,
+                Brief = "\"Quero a lista de aprovados, da maior nota para a menor. As linhas da consulta caíram fora de ordem.\"",
+                Lines = new[]
+                {
+                    "SELECT nome, nota",
+                    "FROM alunos",
+                    "WHERE nota >= 7",
+                    "ORDER BY nota DESC;",
+                },
+                BugLine = 0,
+                Fixes = new[] { "-", "--", "---" },
+                Explanation = "Em SQL a ordem das partes é fixa: SELECT (o que mostrar), FROM (de qual tabela), WHERE (o filtro) e por último ORDER BY (a ordenação). DESC = do maior para o menor.",
+            },
+            new CodePuzzle
+            {
+                Id = "refatora_adulto", Kind = PuzzleKind.Refactor, Client = "Cinema Gato Preto", Language = "JavaScript", Tier = 1, Reward = 210, Energy = 25,
+                Brief = "\"Funciona, mas meu outro dev disse que dá pra escrever em uma linha. Pode deixar mais limpo?\"",
+                Lines = new[]
+                {
+                    "function ehAdulto(idade) {",
+                    "  if (idade >= 18) {",
+                    "    return true;",
+                    "  } else {",
+                    "    return false;",
+                    "  }",
+                    "}",
+                },
+                BugLine = 0,
+                Fixes = new[]
+                {
+                    "function ehAdulto(idade) {\n  return idade >= 18;\n}",
+                    "function ehAdulto(idade) {\n  return idade > 18;\n}",
+                    "function ehAdulto(idade) {\n  return idade >= 18 ? false : true;\n}",
+                },
+                Explanation = "idade >= 18 já É verdadeiro ou falso, então dá para devolver a comparação direto. Trocar por > muda o resultado para quem tem 18 anos, e o ? false : true inverte a resposta.",
+            },
+            new CodePuzzle
+            {
+                Id = "completa_maior", Kind = PuzzleKind.CompleteLine, Client = "Campeonato de Videogame", Language = "Java", Tier = 2, Reward = 360, Energy = 30,
+                Brief = "\"Preciso da maior pontuação do campeonato. Falta a linha de dentro do laço.\"",
+                Lines = new[]
+                {
+                    "public static int maior(int[] pontos) {",
+                    "    int maior = pontos[0];",
+                    "    for (int p : pontos) {",
+                    "        ____",
+                    "    }",
+                    "    return maior;",
+                    "}",
+                },
+                BugLine = 3,
+                Fixes = new[] { "        if (p > maior) maior = p;", "        maior = p;", "        if (p < maior) maior = p;" },
+                Explanation = "O laço passa por cada pontuação e só troca 'maior' quando encontra uma ainda maior. Sem o if, 'maior' vira só o ÚLTIMO número; com <, vira o menor.",
+            },
+            new CodePuzzle
+            {
+                Id = "testes_iniciais", Kind = PuzzleKind.PassTests, Client = "Gráfica Carimbo Feliz", Language = "C#", Tier = 2, Reward = 380, Energy = 30,
+                Brief = "\"O crachá mostra as iniciais do nome. Com nome de uma palavra só, o sistema cai!\"",
+                Lines = new[]
+                {
+                    "static string Iniciais(string nome) {",
+                    "    var partes = nome.Split(' ');",
+                    "    return \"\" + partes[0][0] + partes[1][0];",
+                    "}",
+                },
+                BugLine = 2,
+                Fixes = new[]
+                {
+                    "    return string.Concat(partes.Select(p => p[0]));",
+                    "    return \"\" + partes[0][0];",
+                    "    return \"\" + partes[1][0] + partes[0][0];",
+                },
+                Tests = new[] { "Iniciais(\"El Gato\")  → \"EG\"", "Iniciais(\"Miau\")     → \"M\"", "Iniciais(\"Dona Marta Silva\") → \"DMS\"" },
+                Explanation = "O código supunha sempre 2 palavras: com uma só, partes[1] não existe e o programa quebra. Pegando a primeira letra de CADA parte (Select), funciona com 1, 2 ou 3 nomes.",
+            },
+            new CodePuzzle
+            {
+                Id = "testes_palindromo", Kind = PuzzleKind.PassTests, Client = "Clube do Livro da Coruja", Language = "Python", Tier = 3, Reward = 520, Energy = 35,
+                Brief = "\"O jogo de palíndromos diz que \"Roma me tem amor\" não é palíndromo. É sim!\"",
+                Lines = new[]
+                {
+                    "def eh_palindromo(texto):",
+                    "    limpo = texto.replace(\" \", \"\")",
+                    "    return limpo == limpo[::-1]",
+                },
+                BugLine = 1,
+                Fixes = new[] { "    limpo = texto.replace(\" \", \"\").lower()", "    limpo = texto.lower()", "    limpo = texto.strip()" },
+                Tests = new[] { "eh_palindromo(\"Roma me tem amor\") → True", "eh_palindromo(\"ovo\")  → True", "eh_palindromo(\"gato\") → False" },
+                Explanation = "\"R\" maiúsculo e \"r\" minúsculo são letras diferentes para o computador, e os espaços também contam. Tirando os espaços E passando tudo para minúsculas, \"romametemamor\" lido de trás para frente é igual.",
+            },
+            new CodePuzzle
+            {
+                Id = "refatora_pares", Kind = PuzzleKind.Refactor, Client = "Bingo da Paróquia", Language = "Python", Tier = 3, Reward = 540, Energy = 35,
+                Brief = "\"Conta quantos números pares saíram. Funciona, mas está enorme. Dá pra enxugar?\"",
+                Lines = new[]
+                {
+                    "def contar_pares(numeros):",
+                    "    contador = 0",
+                    "    for n in numeros:",
+                    "        if n % 2 == 0:",
+                    "            contador = contador + 1",
+                    "    return contador",
+                },
+                BugLine = 0,
+                Fixes = new[]
+                {
+                    "def contar_pares(numeros):\n    return sum(1 for n in numeros if n % 2 == 0)",
+                    "def contar_pares(numeros):\n    return sum(n for n in numeros if n % 2 == 0)",
+                    "def contar_pares(numeros):\n    return len(numeros) // 2",
+                },
+                Explanation = "sum(1 for ...) soma 1 para cada número par: é a mesma contagem, numa linha. Somar n somaria os VALORES dos pares (não a quantidade), e len // 2 só chuta metade da lista.",
             },
         };
 

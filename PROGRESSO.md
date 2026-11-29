@@ -18,7 +18,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] PeixeCode (editor legível)
   - [x] Desktop PeixeOS e PeixeJobs
   - [x] Celular e entrevista no estilo novo
-  - [ ] Novos tipos de desafio
+  - [x] Novos tipos de desafio
   - [ ] Playtest completo
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
@@ -29,6 +29,26 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: novos tipos de desafio (UI, etapa 5)
+
+| Tipo | Como joga | Desafios novos |
+|---|---|---|
+| Corrigir bug (já existia) | Achar a linha e escolher a correção | 22 freelas e 2 missões continuam iguais |
+| **Ordenar linhas** | As linhas vêm embaralhadas; clicar na ordem certa (cada linha no lugar fica verde com o número) | Pet Shop Bigode (Python, Estagiário), Escola Pé de Moleque (SQL, Júnior) |
+| **Completar a linha** | A linha `____` já está marcada; escolher o que vai nela | Brechó da Vó Lurdes (JavaScript, Estagiário), Campeonato de Videogame (Java, Pleno) |
+| **Passar nos testes** | Os testes do cliente aparecem na TAREFA com "?"; achar a linha e escolher a correção que deixa todos ✓ | Loja Sete Vidas (frete "100 ou mais", Python, Júnior), Gráfica Carimbo Feliz (iniciais, C#, Pleno), Clube do Livro (palíndromo, Python, Sênior) |
+| **Refatorar** | O código já funciona; escolher a versão mais limpa que dá o MESMO resultado (as erradas mudam o resultado) | Cinema Gato Preto (JavaScript, Júnior), Bingo da Paróquia (Python, Sênior) |
+
+- Agora são **31 freelas**: 9 de Estagiário, 9 de Júnior, 9 de Pleno e 4 de Sênior (o teste garante pelo menos 4 por nível).
+- Todos os desafios são lógica local com respostas definidas e explicação no terminal; nada é executado.
+- Erro dá dica e permite tentar de novo; recompensa continua única (salva por id).
+- Dica por tipo: no ordenar, mostra qual é a próxima linha.
+
+Testes: novo teste automático confere cada tipo (sem linhas vazias ou repetidas no ordenar, `____` no completar, testes no passar, versão menor no refatorar, ao menos 4 freelas por nível); 22 testes passando.
+Cada tipo jogado no Play (acerto e erro) e conferido por captura; 0 erros.
 
 ---
 

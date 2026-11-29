@@ -76,6 +76,40 @@ namespace ElGato.Tests
         }
 
         [Test]
+        public void Challenges_EachKindIsPlayableAndUnambiguous()
+        {
+            var kinds = new HashSet<PuzzleKind>();
+            foreach (var p in GameData.Puzzles)
+            {
+                kinds.Add(p.Kind);
+                switch (p.Kind)
+                {
+                    case PuzzleKind.OrderLines:
+                        Assert.GreaterOrEqual(p.Lines.Length, 3, p.Id);
+                        Assert.IsFalse(p.Lines.Any(l => string.IsNullOrWhiteSpace(l)), $"{p.Id}: linha vazia não dá para ordenar");
+                        Assert.AreEqual(p.Lines.Length, p.Lines.Distinct().Count(), $"{p.Id}: linhas repetidas deixam a ordem ambígua");
+                        break;
+                    case PuzzleKind.CompleteLine:
+                        StringAssert.Contains("____", p.Lines[p.BugLine], $"{p.Id}: a linha a completar precisa do ____");
+                        Assert.IsFalse(p.Fixes.Any(f => f.Contains("____")), p.Id);
+                        break;
+                    case PuzzleKind.PassTests:
+                        Assert.IsNotNull(p.Tests, p.Id);
+                        Assert.GreaterOrEqual(p.Tests.Length, 2, $"{p.Id}: pelo menos 2 testes");
+                        break;
+                    case PuzzleKind.Refactor:
+                        Assert.IsTrue(p.Fixes.All(f => f.Contains("\n")), $"{p.Id}: cada versão tem mais de uma linha");
+                        Assert.Less(p.Fixes[0].Split('\n').Length, p.Lines.Length, $"{p.Id}: a versão certa é mais curta");
+                        break;
+                }
+            }
+            foreach (PuzzleKind k in System.Enum.GetValues(typeof(PuzzleKind)))
+                Assert.IsTrue(kinds.Contains(k), $"existe pelo menos um desafio do tipo {k}");
+            for (int t = 0; t < GameData.TierNames.Length; t++)
+                Assert.GreaterOrEqual(GameData.Puzzles.Count(p => p.Tier == t), 4, $"nível {GameData.TierNames[t]} tem freelas suficientes");
+        }
+
+        [Test]
         public void Lessons_HaveQuizzesWithThreeOptions()
         {
             foreach (var l in GameData.Lessons)
