@@ -330,6 +330,7 @@ MonoBehaviour:
   - {fileID: 21300000, guid: 782355ebb0581dc43a5ed030b0e5baaf, type: 3}
   - {fileID: 21300000, guid: 3da8d7deaa3b44d2c996a01403c31f1e, type: 3}
   - {fileID: 21300000, guid: fc91bd0ed9f3a08e989ea5afeca52229, type: 3}
+  crateArt: {fileID: 21300000, guid: 6ac86975fffbdf1eeb6d4fef213176c4, type: 3}
   bossArt: {fileID: 21300000, guid: 3b66e3f51f022fa1e879974b0c682fb1, type: 3}
   bipNormal: {fileID: 21300000, guid: b2dd0ea5bd1f7e557aac7aa483e6f82b, type: 3}
   bipHero: {fileID: 21300000, guid: 17f7752916ccae310b118aee2e33bb67, type: 3}

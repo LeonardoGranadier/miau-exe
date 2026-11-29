@@ -42,8 +42,23 @@ namespace ElGato
             return g;
         }
 
+        float _stunned;
+
+        // The terminal shuts the robot down for a few seconds: it stops, its light goes out and it sees nothing.
+        public void Stun(float seconds)
+        {
+            _stunned = seconds;
+            _cone.enabled = false;
+            _sr.color = Palette.Gray(0.55f);
+        }
+
+        public bool Stunned => _stunned > 0f;
+
         public void ResetPatrol()
         {
+            _stunned = 0f;
+            _cone.enabled = true;
+            _sr.color = Color.white;
             transform.position = new Vector3(_startX, transform.position.y, 0f);
             _dir = _startDir;
             _pause = 0f;
@@ -52,6 +67,13 @@ namespace ElGato
         void Update()
         {
             if (Paused) return;
+            if (_stunned > 0f)
+            {
+                _stunned -= Time.deltaTime;
+                if (_stunned > 0f) return;
+                _cone.enabled = true;
+                _sr.color = Color.white;
+            }
             float dt = Time.deltaTime;
             if (_pause > 0f)
             {
@@ -85,6 +107,7 @@ namespace ElGato
         // True when the point is inside the flashlight, in front of the guard.
         public bool Sees(float x)
         {
+            if (_stunned > 0f) return false;
             float dx = (x - transform.position.x) * _dir;
             return dx > -0.3f && dx < vision;
         }

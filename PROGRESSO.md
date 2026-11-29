@@ -32,6 +32,20 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 ---
 
+## Correção: 2º andar do Cap. 6 (dois robôs)
+
+Relato do jogador: "essa fase dos dois robôs não tem como passar". Simulando as rondas, havia três armadilhas:
+não existia esconderijo entre os robôs; o robô da esquerda dava meia-volta colado à 1ª caixa (sair dela = ser visto);
+e o robô da direita, mais rápido, patrulhava em cima do terminal.
+
+- Caixa nova no meio (esconderijo), fora do alcance das lanternas dos dois robôs nas pontas da ronda.
+- Robô da esquerda: ronda 380–760 (vira longe da 1ª caixa e não vê o início nem no Difícil).
+- Robô da direita: ronda 1230–1440 (fica à direita do terminal), velocidade 1,9.
+- Hackear o terminal desliga os robôs por 5 segundos (nos dois andares) para dar tempo de chegar à porta.
+- Uma simulação com as regras dos robôs confirma uma rota segura nas três dificuldades (~14 s para quem já sabe o caminho).
+
+---
+
 ## Relatório: playtest automático (UI, etapa 6)
 
 O que foi verificado, sem ninguém jogando:

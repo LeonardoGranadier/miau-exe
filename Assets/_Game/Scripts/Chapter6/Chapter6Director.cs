@@ -26,6 +26,8 @@ namespace ElGato
         [SerializeField] float catHeight = 3.7f;
         [Header("Machines and friends")]
         [SerializeField] Sprite[] guardFrames;
+        [Tooltip("Crate drawn as the extra hiding spot between the two guards (floor 2)")]
+        [SerializeField] Sprite crateArt;
         [SerializeField] Sprite bossArt, bipNormal, bipHero, bipEvil, bossHumble;
 
         enum State { Cutscene, Explore, Stealth, Boss, Busy }
@@ -386,11 +388,21 @@ namespace ElGato
                 }
                 else
                 {
-                    _guards.Add(Guard.Create(guardFrames, Img(620, 0).x, _floorY, Img(430, 0).x, Img(800, 0).x, 3.0f, false));
-                    _guards.Add(Guard.Create(guardFrames, Img(1180, 0).x, _floorY, Img(960, 0).x, Img(1400, 0).x, 3.0f, true));
-                    _guards[1].speed = 2.1f * GameTuning.GuardSpeedScale;
+                    // Tuned with a patrol simulation so a safe route exists on every difficulty:
+                    // the left guard turns well past the first box (and never sees the start), the right guard
+                    // stays right of the terminal, and the middle crate is outside both flashlights at their ends.
+                    _guards.Add(Guard.Create(guardFrames, Img(620, 0).x, _floorY, Img(380, 0).x, Img(760, 0).x, 3.0f, false));
+                    _guards.Add(Guard.Create(guardFrames, Img(1340, 0).x, _floorY, Img(1230, 0).x, Img(1440, 0).x, 3.0f, true));
+                    _guards[1].speed = 1.9f * GameTuning.GuardSpeedScale;
+                    if (crateArt != null)
+                    {
+                        var crate = SpriteFactory.Make("ExtraCrate", null, crateArt, new Vector3(Img(860, 0).x, _floorY, 0f), 8);
+                        float cs = 1.45f / crateArt.bounds.size.y;
+                        crate.transform.localScale = new Vector3(cs, cs, 1f);
+                        _temp.Add(crate.gameObject);
+                    }
                 }
-                foreach (var hx in new[] { 450f, 1230f })
+                foreach (var hx in floor == 1 ? new[] { 450f, 1230f } : new[] { 450f, 860f, 1230f })
                 {
                     Interactable spot = null;
                     spot = AddSpot("Hide", hx, 1.3f, "Esconder atrás da caixa", 0.7f, () => ToggleHide(spot), Palette.Props);
@@ -400,7 +412,8 @@ namespace ElGato
                     if (!ok) return;
                     hacked = true;
                     Sfx.Play("chime", 0.5f);
-                    Toast("Porta de segurança destrancada!", Palette.Success, 1.8f);
+                    foreach (var g in _guards) g.Stun(5f);
+                    Toast("Porta destrancada e robôs desligados por 5 segundos. CORRE pra porta!", Palette.Success, 3f);
                     AddSpot("Door", 1489, 2.2f, "Passar pela porta", 0.6f, () => done = true, Palette.Success);
                     Objective("Chegue na porta sem ser visto");
                 })), Palette.Live);
