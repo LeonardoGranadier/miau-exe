@@ -10,9 +10,9 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 - [ ] **Entrega 3: Carreira** (Caps. 1, 2 e 3 expandidos)
   - [x] 3a: Cap. 3 (carreira freelancer, bairro, setup de streamer)
   - [x] Identidade MIAU.EXE (nome, logo, menu, ícone)
-  - [ ] Sistema de missões e NPCs (13 missões do documento de NPCs)
-  - [ ] 3b: Cap. 1 (currículo, entrevista, propostas): aguardando imagens
-  - [ ] 3c: Cap. 2 (semana no escritório, colegas, escolhas com o chefe): aguardando imagens
+  - [x] Sistema de missões e caixa de diálogo (13 missões cadastradas)
+  - [x] 3b: Cap. 1 (entrevista com Renata e Polvo, ligação da mãe)
+  - [ ] 3c: Cap. 2 (colegas, sala do chefe, horas extras, missões do Nestor, Pip, Rafa e Renata)
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
 - [ ] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
@@ -22,6 +22,33 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: 3b (Cap. 1) e sistema de missões
+
+### O que mudou
+
+| Item | Antes | Agora |
+|---|---|---|
+| Missões secundárias | Só as 2 do bairro, presas ao Cap. 3 | Sistema único (`Core/Missions.cs`) com as **13 missões** do documento: estados bloqueada, disponível, ativa, concluída e dispensada; escolhas e amizade com NPCs salvas; recompensa nunca dada duas vezes; "Novo jogo" zera tudo |
+| Diálogos | Balões soltos em cada capítulo | Caixa de diálogo reutilizável (`Core/Dialogue.cs`): retrato, nome, texto letra por letra, escolhas (também pelas teclas 1 a 9), escolha múltipla, cartão de oferta de missão (objetivo e recompensa antes de aceitar) e aviso "Nova missão / Missão concluída" |
+| Aprovação no Cap. 1 | Mensagem de "aprovado" e fim | Convite para **entrevista** na Latido S.A.: sala de entrevista com a Renata (RH) atrás da mesa e o Polvo (TI) ao lado do arquivo; El Gato de camisa e gravata na cadeira |
+| Missão "Currículo impossível" | | 3 habilidades, o projeto que abre o portfólio, ser sincero ou exagerar (exagerar = pergunta extra), 3 perguntas de lógica do Polvo com dica e nova tentativa ao errar. Sempre termina contratado; depois volta para a comemoração original no quarto |
+| Missão "Antes de desistir" | | Depois de 2 currículos, ao fechar o celular, a mãe liga (pode recusar). Pausa para comer baixa a frustração; falar do medo também ajuda; encerrar não pune |
+| Tela de fim do Cap. 1 | | Mostra como foi a entrevista (sincero ou exagerou) e acertos de lógica de primeira |
+
+### Testes
+
+- 21 testes automáticos passando (3 novos: catálogo das 13 missões; estados só andam para frente e recompensa só uma vez; dispensa, escolhas e amizade sobrevivem ao recarregar e "Novo jogo" zera).
+- Entrevista e ligação da mãe jogadas no Play com respostas automáticas (só no Editor), conferidas por captura: 0 erros.
+- Ajustes feitos depois das capturas: caixa de diálogo mais baixa (cobria os personagens), escolhas em ordem de cima para baixo, aviso de missão no topo, dica "[E]" do quarto escondida na entrevista.
+
+### Pendências
+
+- Sem playtest manual (as telas foram jogadas por script).
+- As recompensas que valem em outros capítulos (conversa diferente no escritório, dicas nos freelas) entram junto com 3c e 3d.
+- As 2 missões do bairro do Cap. 3 continuam no sistema antigo do Cap. 3.
 
 ---
 

@@ -229,6 +229,11 @@ MonoBehaviour:
   catTyping: {fileID: 21300000, guid: ad1c814924b478999833a1200533c05d, type: 3}
   chairArm: {fileID: 21300000, guid: 4d899f011b2b62d269936a7e7f4f3ceb, type: 3}
   seatPos: {x: 2.6, y: -0.445}
+  interviewArt: {fileID: 21300000, guid: 52697d722ab14d8a0b1baac2e222a197, type: 3}
+  catInterviewSit: {fileID: 21300000, guid: 5ba78a2c4947c0b93a836ea54037f824, type: 3}
+  renataArt: {fileID: 21300000, guid: 0f92485b326e95a21971e921da57f76a, type: 3}
+  polvoArt: {fileID: 21300000, guid: a3342d04409bddfc5ade8129a98d9e1d, type: 3}
+  martaArt: {fileID: 21300000, guid: a58944b61efd6dac8ac37e191f93ae9b, type: 3}
 --- !u!4 &358740024
 Transform:
   m_ObjectHideFlags: 0

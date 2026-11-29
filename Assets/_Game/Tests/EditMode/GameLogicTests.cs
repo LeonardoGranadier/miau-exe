@@ -12,7 +12,7 @@ namespace ElGato.Tests
         static readonly string[] Keys =
         {
             "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
-            "ElGato.Endings", "ElGato.BipKind", "ElGato.SfxVolume", "ElGato.MusicVolume",
+            "ElGato.Endings", "ElGato.BipKind", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -32,6 +32,7 @@ namespace ElGato.Tests
             }
             foreach (var k in Keys) PlayerPrefs.DeleteKey(k);
             Progress.Load();
+            MissionLog.Load();
         }
 
         [TearDown]
@@ -50,6 +51,7 @@ namespace ElGato.Tests
             }
             PlayerPrefs.Save();
             Progress.Load();
+            MissionLog.Load();
         }
 
         // ---------------- Content ----------------
@@ -274,6 +276,63 @@ namespace ElGato.Tests
             Assert.IsNotNull(Progress.D.missions);
             Assert.IsNotNull(Progress.D.gameStages);
             Assert.AreEqual(0f, Progress.D.reputation);
+        }
+
+        // ---------------- Side missions ----------------
+
+        [Test]
+        public void Missions_CatalogHasThirteenUniqueMissions()
+        {
+            Assert.AreEqual(13, MissionLog.All.Length);
+            Assert.AreEqual(13, MissionLog.All.Select(m => m.Id).Distinct().Count());
+            foreach (var m in MissionLog.All)
+            {
+                Assert.That(m.Chapter, Is.InRange(1, GameSave.ChapterCount), m.Id);
+                Assert.IsNotEmpty(m.Title, m.Id);
+                Assert.IsNotEmpty(m.Objective, m.Id);
+                Assert.IsNotEmpty(m.Reward, m.Id);
+            }
+        }
+
+        [Test]
+        public void Missions_StatesMoveForwardAndRewardOnlyOnce()
+        {
+            const string id = "mae_primeira_ligacao";
+            Assert.AreEqual(MissionState.Locked, MissionLog.State(id));
+            MissionLog.Unlock(id);
+            Assert.AreEqual(MissionState.Available, MissionLog.State(id));
+            Assert.IsTrue(MissionLog.Start(id));
+            Assert.AreEqual(MissionState.Active, MissionLog.State(id));
+            MissionLog.Unlock(id);
+            Assert.AreEqual(MissionState.Active, MissionLog.State(id), "unlock nunca volta uma missão para trás");
+            Assert.IsTrue(MissionLog.Complete(id, "pausa"), "primeira conclusão dá recompensa");
+            Assert.IsFalse(MissionLog.Complete(id, "medo"), "repetir não dá recompensa de novo");
+            Assert.AreEqual("pausa", MissionLog.Choice(id), "a escolha original fica salva");
+            Assert.IsFalse(MissionLog.Dismiss(id), "missão concluída não pode ser dispensada");
+            Assert.IsFalse(MissionLog.Start(id));
+        }
+
+        [Test]
+        public void Missions_DismissedAndChoicesSurviveReloadAndNewGameClears()
+        {
+            MissionLog.Unlock("pip_commit");
+            Assert.IsTrue(MissionLog.Dismiss("pip_commit"));
+            MissionLog.Complete("rh_curriculo", "honesto");
+            MissionLog.AddFriendship(MissionLog.Renata, 1);
+            MissionLog.AddFriendship(MissionLog.Renata, 99);
+            Assert.IsTrue(MissionLog.Claim("bonus"));
+            Assert.IsFalse(MissionLog.Claim("bonus"), "bônus guardado só vale uma vez");
+
+            MissionLog.Load();
+            Assert.AreEqual(MissionState.Dismissed, MissionLog.State("pip_commit"));
+            Assert.IsFalse(MissionLog.IsOpen("pip_commit"));
+            Assert.AreEqual("honesto", MissionLog.Choice("rh_curriculo"));
+            Assert.AreEqual(5, MissionLog.Friendship(MissionLog.Renata), "amizade tem teto");
+            Assert.IsFalse(MissionLog.Claim("bonus"));
+
+            MissionLog.ResetAll();
+            Assert.AreEqual(MissionState.Locked, MissionLog.State("rh_curriculo"));
+            Assert.AreEqual(0, MissionLog.Friendship(MissionLog.Renata));
         }
 
         // ---------------- Saves and checkpoints ----------------

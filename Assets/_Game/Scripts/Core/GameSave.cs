@@ -138,6 +138,7 @@ namespace ElGato
             PlayerPrefs.SetInt(KChapter, 1);
             PlayerPrefs.DeleteKey(Chapter4Director.BipKindKey);
             Progress.ResetAll();
+            MissionLog.ResetAll();
             PlayerPrefs.Save();
             SceneManager.LoadScene("Chapter1");
         }

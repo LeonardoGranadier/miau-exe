@@ -185,11 +185,11 @@ namespace ElGato
         void Approve(JobCard c)
         {
             _done = true;
-            c.buttonLabel.text = "APROVADO!";
-            ShowToast("Nova mensagem!", "PARABÉNS! Você foi aprovado na Latido S.A.! Comece segunda-feira, 8h em ponto.", Palette.Success, 6f);
+            c.buttonLabel.text = "ENTREVISTA!";
+            ShowToast("Nova mensagem!", "Latido S.A.: gostamos do seu perfil! Venha para uma ENTREVISTA hoje à tarde.", Palette.Success, 6f);
             Sfx.Play("fanfare", 0.5f);
             UIKit.Pop(_phone, 0.06f, 0.4f);
-            ShowReaction("ESPERA... EU FUI APROVADO?!");
+            ShowReaction("ESPERA... UMA ENTREVISTA?!");
             Approved?.Invoke();
         }
 

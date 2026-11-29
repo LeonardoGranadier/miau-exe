@@ -26,6 +26,9 @@ namespace ElGato
         [SerializeField] Sprite chairArm;
         [Tooltip("Where El Gato sits to type: x in world units, y = drop below the floor line")]
         [SerializeField] Vector2 seatPos = new Vector2(2.6f, -0.445f);
+        [Header("Interview (3b)")]
+        [SerializeField] Sprite interviewArt;
+        [SerializeField] Sprite catInterviewSit, renataArt, polvoArt, martaArt;
 
         enum State { Intro, Explore, Phone, Ending }
 
@@ -48,6 +51,11 @@ namespace ElGato
         bool _isTouch, _hintDismissed, _approved;
         Coroutine _frustrationTween;
         SpriteRenderer _chairArm;
+        Transform _roomRoot;
+        Dialogue _dialogue;
+        Canvas _talkCanvas;
+        int _logicRight, _logicTries, _logicCount;
+        bool _honest;
 
         void Awake()
         {
@@ -61,6 +69,8 @@ namespace ElGato
             BuildHud();
             BuildPhone();
             BuildOverlay();
+            _talkCanvas = UIKit.CreateCanvas("Dialogue", 25);
+            _dialogue = Dialogue.Create(_talkCanvas.transform);
         }
 
         void Start() => StartCoroutine(IntroRoutine());
@@ -231,6 +241,7 @@ namespace ElGato
         void BuildArtRoom()
         {
             var room = new GameObject("Room").transform;
+            _roomRoot = room;
             var bg = SpriteFactory.Make("Background", room, roomArt, new Vector3(0f, CamY, 0f), 0);
             float scale = RoomH / roomArt.bounds.size.y;
             bg.transform.localScale = new Vector3(scale, scale, 1f);
@@ -449,6 +460,7 @@ namespace ElGato
             yield return Fade(1f, 0f, 1f);
             Destroy(card.gameObject);
             _fader.blocksRaycasts = false;
+            if (_state != State.Intro) yield break; // something (a phone call) already took over
 
             _state = State.Explore;
             Say("Mais um dia sem emprego...", 2.6f);
@@ -519,8 +531,8 @@ namespace ElGato
         void OnApproved()
         {
             _approved = true;
-            Debug.Log("[Chapter1] Approved! Starting ending.");
-            StartCoroutine(EndingRoutine());
+            Debug.Log("[Chapter1] Interview call! Starting interview.");
+            StartCoroutine(interviewArt != null ? InterviewRoutine() : EndingRoutine());
         }
 
         void OnPhoneClosed()
@@ -529,6 +541,11 @@ namespace ElGato
             _state = State.Explore;
             _cat.inputEnabled = true;
             _touchRoot.gameObject.SetActive(_isTouch);
+            if (_phone.Sent >= 2 && MissionLog.IsOpen("mae_primeira_ligacao") && martaArt != null)
+            {
+                StartCoroutine(MomCallRoutine());
+                return;
+            }
             if (_phone.Sent >= 4)
             {
                 _cat.SetPose(CatController.Pose.Angry, 2.6f);
@@ -542,10 +559,13 @@ namespace ElGato
             }
         }
 
-        IEnumerator EndingRoutine()
+        IEnumerator EndingRoutine(bool fromInterview = false)
         {
-            yield return Wait(2.6f);
-            _phone.Close();
+            if (!fromInterview)
+            {
+                yield return Wait(2.6f);
+                _phone.Close();
+            }
             _state = State.Ending;
             _cat.inputEnabled = false;
             yield return Wait(0.5f);
@@ -563,14 +583,265 @@ namespace ElGato
             ShowEndCard();
         }
 
+        // ---------------- Side mission: mom's first call (mae_primeira_ligacao) ----------------
+
+        IEnumerator MomCallRoutine()
+        {
+            _state = State.Ending; // blocks interaction
+            _cat.inputEnabled = false;
+            _touchRoot.gameObject.SetActive(false);
+            if (_focused != null) { _focused.SetFocused(false); _focused = null; }
+            _prompt.gameObject.SetActive(false);
+            _cat.SetPose(CatController.Pose.Phone);
+            Sfx.Play("chime", 0.5f);
+            Say("O celular tá tocando... é a mãe.", 2.4f);
+            yield return Wait(1.6f);
+            var m = MissionLog.Get("mae_primeira_ligacao");
+            MissionLog.Unlock(m.Id);
+            bool? answer = null;
+            Dialogue.Offer(_talkCanvas.transform, m, () => answer = true, () => answer = false);
+            while (answer == null) yield return null;
+            if (answer == true)
+            {
+                MissionLog.Start(m.Id);
+                var mom = new Speaker("Dona Marta (mãe)", martaArt, Palette.Warn);
+                var me = new Speaker("El Gato", catPhone != null ? catPhone : catArt, Palette.Glow);
+                yield return _dialogue.Say(mom, "Filho, você já almoçou?");
+                yield return _dialogue.Say(me, "Tô ocupado procurando emprego.");
+                yield return _dialogue.Say(mom, "Então procura depois de comer. Nenhum código compila de barriga vazia.");
+                int pick = 0;
+                yield return _dialogue.Ask(mom, "Tá tudo bem mesmo, meu filho?", new[]
+                {
+                    "Tá bom, mãe. Vou fazer uma pausa e comer.",
+                    "Na real... tenho medo de nunca conseguir um emprego.",
+                    "Mãe, agora não dá. Te ligo depois.",
+                }, i => pick = i);
+                string choice;
+                if (pick == 0)
+                {
+                    choice = "pausa";
+                    yield return _dialogue.Say(mom, "Isso! Esquenta aquela sopa que eu deixei. E não é miojo, viu?");
+                    yield return _dialogue.Say(me, "...Era miojo. Mas tudo bem. Obrigado, mãe.");
+                    SetFrustration(Mathf.Max(0.05f, _frustration - 0.25f));
+                    _cat.SetFrustration(Mathf.Max(0f, _frustration - 0.25f));
+                }
+                else if (pick == 1)
+                {
+                    choice = "medo";
+                    yield return _dialogue.Say(mom, "Medo é normal. Seu pai mandou 40 cartas antes de virar carteiro. E ele era o carteiro.");
+                    yield return _dialogue.Say(mom, "Você é bom no que faz. Só falta alguém perceber. Eu já percebi.");
+                    yield return _dialogue.Say(me, "...Valeu, mãe. De verdade.");
+                    SetFrustration(Mathf.Max(0.05f, _frustration - 0.15f));
+                }
+                else
+                {
+                    choice = "encerrar";
+                    yield return _dialogue.Say(mom, "Tá bom, tá bom. Te amo, filho. Come alguma coisa!");
+                }
+                _dialogue.Close();
+                MissionLog.AddFriendship(MissionLog.Marta, pick == 2 ? 0 : 1);
+                if (MissionLog.Complete(m.Id, choice)) Dialogue.Banner(_talkCanvas.transform, "Missão concluída", m, Palette.Success);
+                Say(pick == 2 ? "Depois eu ligo de volta. Prometo." : "Bora. Com a barriga cheia agora.", 2.6f);
+            }
+            else
+            {
+                MissionLog.Dismiss(m.Id);
+                Say("Depois eu ligo de volta. Prometo.", 2.6f);
+            }
+            _cat.ClearPose();
+            _state = State.Explore;
+            _cat.inputEnabled = true;
+            _touchRoot.gameObject.SetActive(_isTouch);
+        }
+
+        // ---------------- Interview (rh_curriculo) ----------------
+
+        SpriteRenderer Person(string name, Transform root, Sprite art, Vector2 feet, float height, bool faceLeft, int order)
+        {
+            var sr = SpriteFactory.Make(name, root, art, feet, order);
+            float s = height / art.bounds.size.y;
+            sr.transform.localScale = new Vector3(faceLeft ? -s : s, s, 1f);
+            return sr;
+        }
+
+        Transform BuildInterviewSet()
+        {
+            var set = new GameObject("InterviewRoom").transform;
+            var bg = SpriteFactory.Make("Background", set, interviewArt, new Vector3(0f, CamY, 0f), 0);
+            float scale = RoomH / interviewArt.bounds.size.y;
+            bg.transform.localScale = new Vector3(scale, scale, 1f);
+
+            // Renata stands behind the desk; the front of the desk (cut from the painting) is drawn over her legs.
+            if (renataArt != null) Person("Renata", set, renataArt, Img(878, 772), catHeight * 0.98f, true, 20);
+            var tex = interviewArt.texture;
+            var deskRect = new Rect(742, 941 - 796, 1012 - 742, 796 - 611); // image px 742..1012 x 611..796
+            var desk = SpriteFactory.Make("DeskFront", set, Sprite.Create(tex, deskRect, new Vector2(0.5f, 0.5f), 100f), Img(877, 703.5f), 30);
+            desk.transform.localScale = new Vector3(scale, scale, 1f);
+            // The octopus from IT stands by the cabinet, El Gato sits in the left chair facing them.
+            if (polvoArt != null) Person("Polvo", set, polvoArt, Img(1290, 838), catHeight * 1.0f, true, 22);
+            if (catInterviewSit != null) Person("ElGatoSeated", set, catInterviewSit, Img(650, 818), catHeight * 0.84f, false, 25);
+            var polvoFeet = new GameObject("PolvoShadow").transform;
+            polvoFeet.SetParent(set, false);
+            polvoFeet.position = Img(1290, 838);
+            Shadow.Add(polvoFeet, 1.7f, 21);
+            return set;
+        }
+
+        IEnumerator InterviewRoutine()
+        {
+            yield return Wait(2.6f);
+            _phone.Close();
+            _state = State.Ending;
+            _cat.inputEnabled = false;
+            _touchRoot.gameObject.SetActive(false);
+            yield return Wait(0.4f);
+            _cat.SetHappy();
+            if (_focused != null) { _focused.SetFocused(false); _focused = null; }
+            _prompt.gameObject.SetActive(false);
+            SetFrustration(Mathf.Max(0.05f, _frustration - 0.3f));
+            Say("UMA ENTREVISTA! Camisa... gravata... cadê a gravata?!", 2.8f);
+            yield return Wait(3f);
+            _fader.blocksRaycasts = true;
+            yield return Fade(0f, 1f, 0.9f);
+
+            var set = BuildInterviewSet();
+            if (_roomRoot != null) _roomRoot.gameObject.SetActive(false);
+            _cat.gameObject.SetActive(false);
+            _hint.gameObject.SetActive(false);
+            Music.Play("escritorio");
+            yield return Wait(0.3f);
+            yield return Fade(1f, 0f, 0.9f);
+            _fader.blocksRaycasts = false;
+
+            var m = MissionLog.Get("rh_curriculo");
+            MissionLog.Start(m.Id);
+            Dialogue.Banner(_talkCanvas.transform, "Nova missão", m, Palette.Warn);
+            yield return Wait(1.2f);
+
+            var renata = new Speaker("Renata (RH)", renataArt, Palette.Warn);
+            var polvo = new Speaker("Polvo (TI)", polvoArt, Palette.Purple);
+            var me = new Speaker("El Gato", catInterviewSit, Palette.Glow);
+
+            yield return _dialogue.Say(renata, "Boa tarde! Eu sou a Renata, do RH. E este é o Polvo, da TI.");
+            yield return _dialogue.Say(polvo, "Oi. Eu resolvo oito chamados ao mesmo tempo. Por motivos óbvios.");
+            yield return _dialogue.Say(renata, "Sua experiência é interessante. Só faltam oito anos de experiência para a nossa vaga júnior.");
+            yield return _dialogue.Say(me, "Mas... júnior?");
+            yield return _dialogue.Say(renata, "É o que está escrito na planilha.");
+
+            // 1) Three real skills
+            List<int> skills = null;
+            string[] skillNames =
+            {
+                "Lógica de programação", "Python (projetos pessoais)", "Git: commit, push e pânico",
+                "Um jogo em Unity (inacabado)", "Inglês técnico", "Esquentar miojo em 2 minutos",
+            };
+            yield return _dialogue.Pick(renata, "Vamos montar seu perfil. Escolha as 3 habilidades que você mais domina de verdade.", skillNames, 3, l => skills = l);
+            bool miojo = skills.Contains(5);
+            yield return _dialogue.Say(renata, miojo
+                ? "Miojo em 2 minutos. Vou anotar como \"gestão de tempo\"."
+                : "Ótimo. Habilidade de verdade vale mais que palavra bonita.");
+
+            // 2) Portfolio: what goes first
+            int portfolio = 0;
+            yield return _dialogue.Ask(renata, "E no portfólio? O que você mostra primeiro?", new[]
+            {
+                "Meu jogo: \"Gato de Telhado\" (protótipo)",
+                "O site que eu fiz pra loja da minha mãe",
+                "Uma calculadora de quantos miojos cabem no salário",
+            }, i => portfolio = i);
+            yield return _dialogue.Say(portfolio == 0 ? polvo : renata, portfolio switch
+            {
+                0 => "Um jogo! Ainda é um quadrado cinza, mas é um quadrado cinza com física. Gostei.",
+                1 => "Um cliente real, mesmo que seja a sua mãe. Isso conta!",
+                _ => "...Resultado: 4,7 miojos. Muito preocupante. E muito bem programado.",
+            });
+
+            // 3) Honest or exaggerated
+            int honestPick = 0;
+            yield return _dialogue.Ask(renata, "Então... você tem os oito anos de experiência?", new[]
+            {
+                "Não. Tenho projetos pessoais e muita vontade de aprender.",
+                "Claro! Oito anos. De... experiência de vida. Conta, né?",
+            }, i => honestPick = i);
+            _honest = honestPick == 0;
+            if (_honest)
+            {
+                MissionLog.AddFriendship(MissionLog.Renata, 1);
+                yield return _dialogue.Say(renata, "Obrigada pela sinceridade. Sério. Metade dos candidatos diz que inventou a internet.");
+            }
+            else
+            {
+                yield return _dialogue.Say(renata, "Hmm. Vou anotar aqui: \"oito anos (de vida)\".");
+                yield return _dialogue.Say(polvo, "Com oito anos de experiência, então, vai ter uma pergunta a mais. Pra conferir.");
+            }
+
+            // 4) Logic questions (fictional, no real code). Wrong answers get a hint and another try.
+            yield return _dialogue.Say(polvo, "Minha vez. Três perguntinhas de lógica. Sem pressa: errar aqui não elimina ninguém.");
+            _logicRight = 0;
+            yield return LogicQuestion(polvo, "Um laço conta de 1 até 5 e soma cada número no total. Qual é o total no final?",
+                new[] { "10", "15", "5" }, 1, "Dica: 1 + 2 + 3 + 4 + 5. Uma soma de cada vez.");
+            yield return LogicQuestion(polvo, "Regra: SE chove, ENTÃO a rua fica molhada. Hoje a rua está seca. O que dá para concluir?",
+                new[] { "Choveu, mas secou rápido", "Não dá para saber nada", "Não choveu" }, 2,
+                "Dica: se tivesse chovido, a rua estaria molhada. Ela está?");
+            yield return LogicQuestion(polvo, "A lista é [gato, peixe, novelo]. Contando as posições a partir do 0, qual item está na posição 1?",
+                new[] { "peixe", "gato", "novelo" }, 0, "Dica: gato é a posição 0. Quem vem depois?");
+            if (!_honest)
+                yield return LogicQuestion(polvo, "A pergunta dos oito anos: qual é o próximo número em 2, 4, 8, 16, ...?",
+                    new[] { "24", "32", "18" }, 1, "Dica: cada número é o dobro do anterior.");
+
+            yield return _dialogue.Say(polvo, _logicRight >= 3 ? "Tudo certo de primeira. Gostei de você." : "Passou. Errar e corrigir também é o trabalho.");
+            yield return _dialogue.Say(renata, "Parabéns! A vaga é sua. Você começa segunda-feira, 8h em ponto.");
+            yield return _dialogue.Say(renata, "Ah, e o seu chefe vai ser o Sr. Buldogue. Ele é... intenso. Boa sorte!");
+            _dialogue.Close();
+            string choice = (_honest ? "honesto" : "exagerou") + "|" + string.Join(",", skills) + "|p" + portfolio;
+            if (MissionLog.Complete(m.Id, choice)) Dialogue.Banner(_talkCanvas.transform, "Missão concluída", m, Palette.Success);
+            Debug.Log($"[Chapter1] Interview done: {choice}, logic {_logicRight}/{_logicCount} first try, tries {_logicTries}");
+            yield return Wait(2.2f);
+
+            // Back home for the celebration (the original ending).
+            _fader.blocksRaycasts = true;
+            yield return Fade(0f, 1f, 0.8f);
+            Destroy(set.gameObject);
+            if (_roomRoot != null) _roomRoot.gameObject.SetActive(true);
+            _cat.gameObject.SetActive(true);
+            _cat.transform.position = new Vector3(-1f, _floorY, 0f);
+            Music.Play("quarto");
+            yield return Fade(1f, 0f, 0.8f);
+            _fader.blocksRaycasts = false;
+            yield return EndingRoutine(true);
+        }
+
+        IEnumerator LogicQuestion(Speaker who, string question, string[] options, int correct, string hint)
+        {
+            bool first = true;
+            while (true)
+            {
+                int pick = -1;
+                yield return _dialogue.Ask(who, question, options, i => pick = i);
+                _logicTries++;
+                if (pick == correct)
+                {
+                    _logicCount++;
+                    if (first) _logicRight++;
+                    Sfx.Play("chime", 0.4f);
+                    yield return _dialogue.Say(who, first ? "Certo!" : "Isso! Agora sim.");
+                    yield break;
+                }
+                first = false;
+                Sfx.Play("buzz", 0.3f);
+                yield return _dialogue.Say(who, "Quase. " + hint);
+            }
+        }
+
         void ShowEndCard()
         {
             ChapterEnd.Show(_fader.transform, 1, "El Gato conseguiu um emprego. O que poderia dar errado?", Palette.Glow, new[]
             {
                 new ChapterEnd.Stat("Currículos enviados", _phone.Sent.ToString()),
                 new ChapterEnd.Stat("Rejeições", Mathf.Max(0, _phone.Sent - 1).ToString()),
-                new ChapterEnd.Stat("Vaga conquistada", "Dev Júnior"),
-                new ChapterEnd.Stat("Empresa", "Latido S.A."),
+                new ChapterEnd.Stat("Entrevista", interviewArt == null ? "-" : (_honest ? "Sincero" : "Exagerou")),
+                new ChapterEnd.Stat("Lógica de primeira", interviewArt == null ? "-" : $"{_logicRight}/{_logicCount}"),
+                new ChapterEnd.Stat("Vaga", "Dev Júnior"),
             }, "Segunda-feira, 8h. O chefe é um buldogue. E ele já não gostou de você.",
             () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
             _fader.blocksRaycasts = true;
