@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace ElGato
 {
@@ -34,6 +35,8 @@ namespace ElGato
             A("Aprendiz do Nestor", "Faça a mentoria das horas extras.", () => MissionLog.IsDone("mentor_primeiro_bug")),
             A("Freelancer", "Entregue 10 freelas no Capítulo 3.", () => Progress.D.puzzles.Count >= 10),
             A("Sênior", "Chegue ao nível Sênior estudando.", () => Progress.Tier >= GameData.TierNames.Length - 1),
+            A("Corredor infinito", "Corra 1000 m na corrida infinita.", () => Chapter5Director.BestDistance >= 1000),
+            A("sudo miau", "Descubra o código secreto no menu.", () => PlayerPrefs.GetInt(MainMenuDirector.DevModeKey, 0) == 1),
             A("Bairro amigo", "Ajude a Dona Tartaruga e o Papagaio.", () => Progress.D.missions.Count >= 2),
             A("Streamer de respeito", "Compre o setup completo de streamer.", () => Progress.D.setup.Count >= GameData.Setup.Length),
         };

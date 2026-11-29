@@ -23,7 +23,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 - [x] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [x] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
 - [x] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
-- [ ] **Entrega 7: Extras** (corrida infinita, conquistas, galeria de finais)
+- [x] **Entrega 7: Extras** (corrida infinita, conquistas, galeria de finais)
 
 ## Decisões em aberto
 
@@ -48,6 +48,21 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 Todas as missões são opcionais ("Agora não" segue a história), salvas e com recompensa única.
 O Rafa e a Renata (na demissão) aparecem por retrato no diálogo, porque não há lugar para eles no cenário.
 Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluídas, com a escolha salva), capturas do escritório, da noite e da sala do chefe; 0 erros; 22 testes automáticos passando; save restaurado.
+
+---
+
+## Relatório: Entrega 7 (extras)
+
+| Item | Agora |
+|---|---|
+| **Corrida infinita** | Em Extras, liberada depois de terminar o Cap. 5. As 5 regiões do Cap. 5 se repetem sem fim, a velocidade sobe aos poucos (até um limite), pontuação = metros + 10 por peixinho, **recorde local** e melhor pontuação salvos; tela de "NOVO RECORDE!". Não mexe na campanha (nem no "Continuar", nem em checkpoints) |
+| Segredo | No menu principal, o código clássico ↑↑↓↓←→←→ B A: "$ sudo miau --modo-dev" e uma fala do BIP |
+| Conquistas | +2: "Corredor infinito" (1000 m) e "sudo miau" (o segredo). 21 no total |
+| Já existiam (menu 2.0) | Conquistas, galeria das artes, lista de finais com dicas, escolher capítulo, dificuldades |
+
+Testes: corrida infinita aberta pelo menu, 1558 m no piloto automático (regiões repetindo, velocidade 14,9 aos 1400 m), derrota com novo recorde; campanha intacta (Cap. 6, sem checkpoint novo); segredo digitado por teclado simulado; 0 erros; 25 testes automáticos. Recorde e segredo de teste apagados depois; save restaurado.
+
+Fora desta entrega (podem virar próximos passos): modo carreira freelancer avulso; roupas e acessórios desbloqueáveis (precisam de artes novas).
 
 ---
 

@@ -66,6 +66,7 @@ namespace ElGato
         {
             SpriteFactory.SpriteMaterial = spriteMaterial;
             Time.timeScale = 1f;
+            Chapter5Director.Endless = false;
             _cam = Camera.main;
             if (_cam == null) _cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             _cam.orthographic = true;
@@ -468,6 +469,9 @@ namespace ElGato
         void ShowExtras()
         {
             Clear();
+            Add(iconPlay, "Corrida infinita", Chapter5Director.StartEndless,
+                Chapter5Director.EndlessUnlocked ? $"recorde: {Chapter5Director.BestDistance} m" : "termine o Capítulo 5 para liberar",
+                enabled: Chapter5Director.EndlessUnlocked);
             Add(iconTrophy, "Finais", ExtrasEndings);
             Add(iconLayers, "Galeria", ExtrasGallery);
             Add(iconPuzzle, "Créditos", ExtrasCredits);
@@ -655,8 +659,36 @@ namespace ElGato
             }
         }
 
+        // ---------------- Secret: the classic cheat code ----------------
+
+        static readonly Key[] Konami = { Key.UpArrow, Key.UpArrow, Key.DownArrow, Key.DownArrow, Key.LeftArrow, Key.RightArrow, Key.LeftArrow, Key.RightArrow, Key.B, Key.A };
+        int _konami;
+        public const string DevModeKey = "ElGato.DevMode";
+
+        void CheckSecret(Keyboard k)
+        {
+            if (k == null || !k.anyKey.wasPressedThisFrame) return;
+            if (k[Konami[_konami]].wasPressedThisFrame) _konami++;
+            else _konami = k[Konami[0]].wasPressedThisFrame ? 1 : 0;
+            if (_konami < Konami.Length) return;
+            _konami = 0;
+            PlayerPrefs.SetInt(DevModeKey, 1);
+            PlayerPrefs.Save();
+            Sfx.Play("fanfare", 0.5f);
+            var box = UIKit.Panel(_root, "DevMode", new Color(0.04f, 0.06f, 0.13f, 0.95f), 20).rectTransform;
+            UIKit.Place(box, new Vector2(0.5f, 0f), new Vector2(0, 80), new Vector2(980, 120), new Vector2(0.5f, 0f));
+            var t = UIKit.Label(box, "<color=#6EE7A3>$ sudo miau --modo-dev</color>\nBIP: \"Permissão concedida. Mas lembra: com grandes poderes vêm grandes bugs.\"",
+                26, Text, TextAlignmentOptions.Center);
+            UIKit.Stretch(t.rectTransform, 20, 20, 10, 10);
+            UIKit.Pop(box, 0.1f, 0.3f);
+            var go = box.gameObject;
+            Tween.Delay(5f, () => { if (go != null) Destroy(go); });
+            Debug.Log("[Menu] Dev mode secret found");
+        }
+
         void HandleInput()
         {
+            CheckSecret(Keyboard.current);
             var k = Keyboard.current;
             var g = Gamepad.current;
             var confirmBox = _canvas.transform.Find("Confirm");

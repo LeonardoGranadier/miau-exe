@@ -12,7 +12,7 @@ namespace ElGato.Tests
         static readonly string[] Keys =
         {
             "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
-            "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions", "ElGato.TextSize", "ElGato.ReduceFx", "ElGato.CodeZoom",
+            "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions", "ElGato.TextSize", "ElGato.ReduceFx", "ElGato.CodeZoom", "ElGato.EndlessBest", "ElGato.EndlessBestScore", "ElGato.DevMode",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -380,8 +380,8 @@ namespace ElGato.Tests
                 "o mínimo de repetições do final secreto não deixa o BIP mau no caminho");
             Assert.GreaterOrEqual(GameTuning.AngerPerYell * 2f, GameTuning.BipEvilThreshold, "dois gritos já levam ao final ruim");
             PlayerPrefs.SetInt(Chapter4Director.BipSecretKey, 1);
-            Assert.AreEqual(19, Achievements.All.Length);
-            Assert.AreEqual(19, Achievements.All.Select(a => a.Title).Distinct().Count());
+            Assert.AreEqual(21, Achievements.All.Length);
+            Assert.AreEqual(21, Achievements.All.Select(a => a.Title).Distinct().Count());
         }
 
         [Test]
@@ -396,6 +396,18 @@ namespace ElGato.Tests
             Assert.IsFalse(GameSave.ReduceEffects);
             GameSave.ReduceEffects = true;
             Assert.IsTrue(GameSave.ReduceEffects);
+        }
+
+        [Test]
+        public void Endless_LockedUntilChapter5AndNeverTouchesTheCampaign()
+        {
+            Assert.IsFalse(Chapter5Director.EndlessUnlocked, "save novo: corrida infinita bloqueada");
+            GameSave.CompleteChapter(5);
+            Assert.IsTrue(Chapter5Director.EndlessUnlocked);
+            Assert.AreEqual(0, Chapter5Director.BestDistance, "recorde começa em zero");
+            PlayerPrefs.SetInt(Chapter5Director.EndlessBestKey, 1234);
+            Assert.IsTrue(Achievements.All.First(a => a.Title == "Corredor infinito").Unlocked());
+            Assert.AreEqual(6, GameSave.CurrentChapter, "a corrida infinita não mexe no capítulo da campanha");
         }
 
         // ---------------- Saves and checkpoints ----------------

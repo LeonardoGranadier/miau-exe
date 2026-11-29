@@ -148,6 +148,7 @@ namespace ElGato
 
         public static void NewGame()
         {
+            Chapter5Director.Endless = false;
             _resuming = false;
             ClearCheckpoint();
             PlayerPrefs.SetInt(KChapter, 1);
@@ -161,12 +162,14 @@ namespace ElGato
 
         public static void Continue()
         {
+            Chapter5Director.Endless = false;
             _resuming = true;
             SceneManager.LoadScene("Chapter" + Mathf.Clamp(CurrentChapter, 1, ChapterCount));
         }
 
         public static void LoadChapter(int n)
         {
+            Chapter5Director.Endless = false;
             _resuming = false;
             if (n != CurrentChapter) ClearCheckpoint();
             if (n == 3 && CurrentChapter != 3) Progress.ResetAll();

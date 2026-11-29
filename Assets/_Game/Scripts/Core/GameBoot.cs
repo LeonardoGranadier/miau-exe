@@ -21,7 +21,7 @@ namespace ElGato
             int chapter = GameSave.ChapterOf(scene.name);
             if (chapter > 0)
             {
-                GameSave.EnterChapter(chapter);
+                if (!(chapter == 5 && Chapter5Director.Endless)) GameSave.EnterChapter(chapter); // the endless run is not the campaign
                 PauseMenu.Ensure();
                 Music.Play(ChapterMusic[Mathf.Clamp(chapter, 0, ChapterMusic.Length - 1)]);
             }

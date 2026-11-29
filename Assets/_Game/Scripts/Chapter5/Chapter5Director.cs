@@ -283,7 +283,14 @@ namespace ElGato
             Scroll(_roofTiles, dx);
             _distance += _speed * dt;
 
-            if (!_finished)
+            if (Endless)
+            {
+                int phase = EndlessRegion();
+                if (phase != _phase) StartCoroutine(EnterPhase(phase));
+                _speed = EndlessSpeed();
+                if (_distance >= _nextSpawn) SpawnPattern();
+            }
+            else if (!_finished)
             {
                 int phase = RegionAt(_distance);
                 if (phase != _phase) StartCoroutine(EnterPhase(phase));
@@ -556,6 +563,7 @@ namespace ElGato
 
         IEnumerator Story()
         {
+            if (Endless) { yield return EndlessStory(); yield break; }
             var cp = GameSave.TakeResume(5);
             if (cp != null)
             {
@@ -623,6 +631,14 @@ namespace ElGato
         IEnumerator EnterPhase(int phase)
         {
             _phase = phase;
+            if (Endless)
+            {
+                // No checkpoints in the endless run: just the new scenery and BIP's line.
+                Toast(PhaseTitle[phase], Palette.Glow, 1.8f);
+                ApplyRegionLook(phase, false);
+                RegionIntro(phase);
+                yield break;
+            }
             _checkpoint = RegionStart(phase);
             GameSave.SaveCheckpoint(new Checkpoint { chapter = 5, stage = phase, f0 = _checkpoint, i0 = _fish, i1 = _hits, i2 = _retries, i3 = _fishTotal, label = $"{_checkpoint:0} m" });
             float from = _speed, to = PhaseSpeed[phase] * SpeedScale;
@@ -642,6 +658,7 @@ namespace ElGato
 
         IEnumerator Caught()
         {
+            if (Endless) { yield return EndlessOver(); yield break; }
             _running = false;
             _retries++;
             yield return Wait(0.4f);
@@ -792,11 +809,11 @@ namespace ElGato
         {
             for (int i = 0; i < MaxHearts; i++) _heartImgs[i].color = i < _hearts ? Palette.Live : Palette.WithAlpha(Palette.Wall, 0.8f);
             _shieldIcon.enabled = _shield;
-            float k = Mathf.Clamp01(_distance / TotalLength);
+            float k = Endless ? Mathf.Clamp01(_distance / Mathf.Max(500f, BestDistance)) : Mathf.Clamp01(_distance / TotalLength);
             _progressFill.anchorMax = new Vector2(Mathf.Max(0.02f, k), 1f);
             _progressFill.offsetMin = new Vector2(3, 3);
             _progressFill.offsetMax = new Vector2(-3, -3);
-            _distText.text = $"{Mathf.Min(_distance, TotalLength):0} m";
+            _distText.text = Endless ? $"{_distance:0} m  ·  recorde {Mathf.Max(BestDistance, Mathf.RoundToInt(_distance))}" : $"{Mathf.Min(_distance, TotalLength):0} m";
             _fishText.text = _fish.ToString();
         }
 
