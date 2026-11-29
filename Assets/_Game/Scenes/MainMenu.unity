@@ -1137,6 +1137,18 @@ MonoBehaviour:
   bipArt: {fileID: 21300000, guid: b2dd0ea5bd1f7e557aac7aa483e6f82b, type: 3}
   menuArt: {fileID: 21300000, guid: c6fb19213fe05d9aeaf1864e05751ff2, type: 3}
   logoArt: {fileID: 21300000, guid: f756ec43aa09b4210b61a8f36d75c595, type: 3}
+  menuNoBipArt: {fileID: 21300000, guid: 31cc2c2c7bec78e69ac7d2b9890084f4, type: 3}
+  menuBipArt: {fileID: 21300000, guid: 1b8faed7f0b81b02ea09cd11ace87c8e, type: 3}
+  studioArt: {fileID: 21300000, guid: d6c53433f548e3fb0a6b74e404d3a659, type: 3}
+  iconPlay: {fileID: 21300000, guid: c97753d5430e52d739952fdde19da6ae, type: 3}
+  iconGamepad: {fileID: 21300000, guid: 806628f4ffcd53ac6bacaa5c161f9cc1, type: 3}
+  iconLayers: {fileID: 21300000, guid: ded648f94cffd773f9d75187bd919d9e, type: 3}
+  iconTrophy: {fileID: 21300000, guid: 86e1443e49accdda7a7d71585829030f, type: 3}
+  iconPuzzle: {fileID: 21300000, guid: 60c0f7f0a8e42ac53a3fa7ff7cf3ca41, type: 3}
+  iconGear: {fileID: 21300000, guid: 6d6672049089194279b1ff7b076bee4e, type: 3}
+  iconPower: {fileID: 21300000, guid: 85ad51c1eadb36e40bd441105e6ca0db, type: 3}
+  iconBack: {fileID: 21300000, guid: 7fa8e485681beb0709f1e6f7bb147b36, type: 3}
+  iconLock: {fileID: 21300000, guid: 80aee8552acb5dd8281dffe57cc09cf7, type: 3}
 --- !u!4 &1836530189
 Transform:
   m_ObjectHideFlags: 0
