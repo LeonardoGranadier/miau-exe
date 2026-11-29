@@ -241,6 +241,10 @@ namespace ElGato
             UIKit.Place(_stream, new Vector2(0f, 1f), new Vector2(24, -104), new Vector2(540, 392));
             _previewCaption = UIKit.Label(_stream, "Tela compartilhada", 22, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
             UIKit.TopStretch(_previewCaption.rectTransform, 34, 6, 16, 16);
+            _previewCaption.textWrappingMode = TextWrappingModes.NoWrap;
+            _previewCaption.enableAutoSizing = true;  // long game names shrink a little instead of being cut
+            _previewCaption.fontSizeMin = 16;
+            _previewCaption.fontSizeMax = 22;
             _preview = UIKit.Node("Game", _stream).gameObject.AddComponent<Image>();
             _preview.preserveAspect = true;
             _preview.raycastTarget = false;

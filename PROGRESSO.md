@@ -19,7 +19,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [x] Desktop PeixeOS e PeixeJobs
   - [x] Celular e entrevista no estilo novo
   - [x] Novos tipos de desafio
-  - [ ] Playtest completo
+  - [x] Playtest automático (falta o cronometrado por uma pessoa)
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
 - [ ] **Entrega 6: Polimento** (UI, acessibilidade, áudio)
@@ -29,6 +29,27 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: playtest automático (UI, etapa 6)
+
+O que foi verificado, sem ninguém jogando:
+
+| Verificação | Resultado |
+|---|---|
+| Referências de arte nas 7 cenas (menu e Caps. 1 a 6) | 169 campos, nenhum vazio ou quebrado |
+| Cada cena aberta no Play por ~25 s, com os diálogos avançando sozinhos | 0 erros e 0 avisos no console em todas |
+| Textos cortados ou vazando da caixa (varredura em 3 momentos de cada cena) | 1 encontrado: legenda "Tela compartilhada: Gato de Telhado (protótipo)" no Cap. 4. Corrigido (diminui um pouco em vez de cortar) |
+| Testes automáticos | 22 passando |
+| Telas novas (aberturas, encerramentos, PeixeOS, PeixeCode, PeixeJobs, celular, entrevista) | Conferidas por captura em 1920×1080 e 750×410 nas etapas anteriores |
+
+### O que ainda precisa de uma pessoa
+
+- **Duração**: não dá para medir sem alguém jogando. Sugestão: cronometrar uma partida do início ao fim e anotar o tempo de cada capítulo (meta do plano: 60–90 min no caminho principal).
+- **Sensação de dificuldade**: em especial o 2º andar do Cap. 6 (dois guardas) e a corrida do Cap. 5.
+- **Finais**: os dois finais (BIP gentil e BIP mau) só foram vistos por partes; vale jogar um de cada até o fim.
+- **Celular de verdade**: as capturas simulam 750×410; testar num Android confirma tamanho de toque e leitura.
 
 ---
 
