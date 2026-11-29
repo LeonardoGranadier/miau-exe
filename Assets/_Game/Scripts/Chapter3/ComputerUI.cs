@@ -331,10 +331,14 @@ namespace ElGato
             }
         }
 
+        // Pay for a finished job, rounded to R$ 5.
+        public static int Pay(CodePuzzle p, int mistakes) =>
+            Mathf.RoundToInt(p.Reward * Mathf.Max(GameTuning.FreelaMinPay, 1f - GameTuning.FreelaMistakePenalty * mistakes) / 5f) * 5;
+
         void ShowResult(CodePuzzle p, RectTransform options, TextMeshProUGUI step, int mistakes)
         {
             for (int i = options.childCount - 1; i >= 0; i--) Destroy(options.GetChild(i).gameObject);
-            int pay = Mathf.RoundToInt(p.Reward * Mathf.Max(0.4f, 1f - 0.15f * mistakes) / 5f) * 5;
+            int pay = Pay(p, mistakes);
             step.text = mistakes == 0 ? "Bug corrigido de primeira! Cliente feliz." : $"Bug corrigido! ({mistakes} erro{(mistakes > 1 ? "s" : "")} no caminho)";
 
             var why = UIKit.Panel(options, "Why", Palette.Paper, 20).rectTransform;

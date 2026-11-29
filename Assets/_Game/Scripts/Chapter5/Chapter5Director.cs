@@ -575,6 +575,24 @@ namespace ElGato
 
         IEnumerator Story()
         {
+            var cp = GameSave.TakeResume(5);
+            if (cp != null)
+            {
+                // Resume at the saved checkpoint: stage = phase, f0 = distance, i0 fish, i1 hits, i2 retries, i3 fish spawned
+                _fish = cp.i0;
+                _hits = cp.i1;
+                _retries = cp.i2;
+                _fishTotal = cp.i3;
+                Debug.Log($"[Chapter5] Resuming at {cp.f0:0} m");
+                yield return Fade(1f, 0f, 0.6f);
+                Toast($"Continuando do checkpoint: {cp.f0:0} m", Palette.Glow, 2.5f);
+                yield return Countdown();
+                _touchRoot.gameObject.SetActive(_isTouch);
+                _bipTalk.target = _bip.transform;
+                _bipTalk.headHeight = 0.9f;
+                BeginRun(cp.f0);
+                yield break;
+            }
             yield return TitleCard("CAPÍTULO 5", "A Fuga", _kind ? "Com o BIP do seu lado." : "As máquinas lembram de tudo.", 2.8f);
             SetCatSprite(scaredArt != null ? scaredArt : runFrames[0], 3.4f);
             yield return Fade(1f, 0f, 0.8f);
@@ -622,6 +640,7 @@ namespace ElGato
         {
             _phase = phase;
             _checkpoint = phase == 1 ? PhaseLength[0] : PhaseLength[0] + PhaseLength[1];
+            GameSave.SaveCheckpoint(new Checkpoint { chapter = 5, stage = phase, f0 = _checkpoint, i0 = _fish, i1 = _hits, i2 = _retries, i3 = _fishTotal, label = $"{_checkpoint:0} m" });
             float from = _speed, to = PhaseSpeed[phase] * SpeedScale;
             Toast(PhaseTitle[phase] + "  ·  checkpoint salvo!", Palette.Glow, 2.2f);
             Sfx.Play("fanfare", 0.35f);
@@ -706,22 +725,15 @@ namespace ElGato
         void ShowEndCard()
         {
             _fader.blocksRaycasts = true;
-            var card = UIKit.Stretch(UIKit.Node("EndCard", _fader.transform));
-            var a = UIKit.Label(card, "Fim do Capítulo 5", 84, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 240), new Vector2(1500, 110));
-            var b = UIKit.Label(card, _kind ? "Você escapou, com o BIP do seu lado." : "Você escapou. Por enquanto.", 36, _kind ? Palette.Success : Palette.Live);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 130), new Vector2(1500, 60));
-            var c = UIKit.Label(card, $"Distância: {TotalLength:0} m  ·  Peixinhos: {_fish}/{_fishTotal}  ·  Batidas: {_hits}  ·  Tentativas: {_retries + 1}", 30, Palette.Paper);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(1600, 50));
-            var d = UIKit.Label(card, "Próximo: Capítulo 6 - O Servidor Central (final)", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(1500, 60));
-            var next = UIKit.Button(card, "Continuar: Capítulo 6", Palette.Glow, Palette.Ink, 36, () => SceneManager.LoadScene("Chapter6"), 36);
-            UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -160), new Vector2(520, 90));
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 30,
-                () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), 30);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -270), new Vector2(340, 74));
-            UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
-            Debug.Log("[Chapter5] End card shown.");
+            ChapterEnd.Show(_fader.transform, 5, _kind ? "Você escapou, com o BIP do seu lado." : "Você escapou. Por enquanto.",
+                _kind ? Palette.Success : Palette.Live, new[]
+            {
+                new ChapterEnd.Stat("Distância", $"{TotalLength:0} m"),
+                new ChapterEnd.Stat("Peixinhos", $"{_fish}/{_fishTotal}"),
+                new ChapterEnd.Stat("Batidas", _hits.ToString()),
+                new ChapterEnd.Stat("Tentativas", (_retries + 1).ToString()),
+            }, _kind ? "A torre de transmissão. Lá em cima, o servidor central. E a resposta." : "A torre de transmissão. Lá em cima, o BIP espera por você.",
+            () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
         }
 
         // ---------------- HUD ----------------

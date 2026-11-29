@@ -1,0 +1,276 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace ElGato.Tests
+{
+    // Game rules that must never break: content data, economy (no softlock), energy, progress and saves.
+    // PlayerPrefs used by the game are backed up before each test and restored after, so tests never touch your save.
+    public class GameLogicTests
+    {
+        static readonly string[] Keys =
+        {
+            "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
+            "ElGato.Endings", "ElGato.BipKind", "ElGato.SfxVolume", "ElGato.MusicVolume",
+        };
+
+        readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
+
+        [SetUp]
+        public void Backup()
+        {
+            _backup.Clear();
+            foreach (var k in Keys)
+            {
+                if (!PlayerPrefs.HasKey(k)) continue;
+                // Every key is either a string, an int or a float; store all three readings and the type that matches.
+                var str = PlayerPrefs.GetString(k, "\u0001");
+                if (str != "\u0001") _backup[k] = "s" + str;
+                else if (PlayerPrefs.GetInt(k, int.MinValue) != int.MinValue) _backup[k] = "i" + PlayerPrefs.GetInt(k);
+                else _backup[k] = "f" + PlayerPrefs.GetFloat(k).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+            foreach (var k in Keys) PlayerPrefs.DeleteKey(k);
+            Progress.Load();
+        }
+
+        [TearDown]
+        public void Restore()
+        {
+            foreach (var k in Keys) PlayerPrefs.DeleteKey(k);
+            foreach (var kv in _backup)
+            {
+                var v = kv.Value.Substring(1);
+                switch (kv.Value[0])
+                {
+                    case 's': PlayerPrefs.SetString(kv.Key, v); break;
+                    case 'i': PlayerPrefs.SetInt(kv.Key, int.Parse(v)); break;
+                    default: PlayerPrefs.SetFloat(kv.Key, float.Parse(v, System.Globalization.CultureInfo.InvariantCulture)); break;
+                }
+            }
+            PlayerPrefs.Save();
+            Progress.Load();
+        }
+
+        // ---------------- Content ----------------
+
+        [Test]
+        public void Freelas_AreWellFormed()
+        {
+            var ids = new HashSet<string>();
+            foreach (var p in GameData.Puzzles)
+            {
+                Assert.IsTrue(ids.Add(p.Id), $"id repetido: {p.Id}");
+                Assert.AreEqual(3, p.Fixes.Length, $"{p.Id}: precisa de 3 correções");
+                Assert.That(p.BugLine, Is.InRange(0, p.Lines.Length - 1), $"{p.Id}: linha do bug fora do código");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(p.Lines[p.BugLine]), $"{p.Id}: a linha do bug está vazia");
+                Assert.That(p.Tier, Is.InRange(0, GameData.TierNames.Length - 1), $"{p.Id}: nível inválido");
+                Assert.Greater(p.Reward, 0);
+                Assert.Greater(p.Energy, 0);
+                Assert.LessOrEqual(p.Energy, Progress.MaxEnergy, $"{p.Id}: custa mais energia do que existe");
+                Assert.IsNotEmpty(p.Explanation);
+                Assert.AreEqual(p.Fixes.Length, p.Fixes.Distinct().Count(), $"{p.Id}: correções repetidas");
+            }
+        }
+
+        [Test]
+        public void Lessons_HaveQuizzesWithThreeOptions()
+        {
+            foreach (var l in GameData.Lessons)
+            {
+                Assert.IsNotEmpty(l.Quiz, l.Title);
+                foreach (var q in l.Quiz)
+                {
+                    Assert.AreEqual(3, q.Options.Length, $"{l.Title}: {q.Text}");
+                    Assert.AreEqual(3, q.Options.Distinct().Count(), $"{l.Title}: opções repetidas");
+                }
+            }
+        }
+
+        [Test]
+        public void Terminals_HaveThreeDistinctAnswers()
+        {
+            var all = new List<TerminalQuiz.Item> { TerminalQuiz.Keypad, TerminalQuiz.Floor1, TerminalQuiz.Floor2 };
+            all.AddRange(TerminalQuiz.Boss);
+            Assert.AreEqual(3, TerminalQuiz.Boss.Length, "o chefão tem 3 terminais");
+            foreach (var t in all)
+            {
+                Assert.AreEqual(3, t.Options.Length, t.Title);
+                Assert.AreEqual(3, t.Options.Distinct().Count(), t.Title);
+                Assert.IsNotEmpty(t.Lines, t.Title);
+            }
+        }
+
+        [Test]
+        public void JobBoard_ReactionsNeverRunOut()
+        {
+            for (int i = 0; i < 50; i++) Assert.IsNotEmpty(JobBoard.Reaction(i));
+            int idx = 0;
+            for (int i = 0; i < 40; i++) Assert.IsNotNull(JobBoard.NextJob(ref idx));
+        }
+
+        // ---------------- Economy and progression ----------------
+
+        [Test]
+        public void Tier_ThresholdsMatchLessons()
+        {
+            Assert.AreEqual(0, GameData.TierFor(0));
+            Assert.AreEqual(0, GameData.TierFor(1));
+            Assert.AreEqual(1, GameData.TierFor(2));
+            Assert.AreEqual(2, GameData.TierFor(4));
+            Assert.AreEqual(2, GameData.TierFor(GameData.Lessons.Length));
+            Assert.GreaterOrEqual(GameData.Lessons.Length, GameData.LessonsForTier.Last(), "dá para chegar ao último nível");
+        }
+
+        [Test]
+        public void Economy_WorstCaseStillBuysEveryPart()
+        {
+            // Every job finished with many mistakes, one light bill paid: the parts must still be affordable.
+            int start = new Progress.Data().money;
+            int worstIncome = GameData.Puzzles.Sum(p => ComputerUI.Pay(p, 20));
+            int parts = GameData.Parts.Sum(p => p.Price);
+            Assert.GreaterOrEqual(start + worstIncome - GameTuning.LightBill, parts,
+                $"pior caso: R$ {start + worstIncome - GameTuning.LightBill} para R$ {parts} em peças");
+        }
+
+        [Test]
+        public void Economy_PayNeverDropsBelowFloorAndRoundsToFive()
+        {
+            foreach (var p in GameData.Puzzles)
+            {
+                for (int m = 0; m < 10; m++)
+                {
+                    int pay = ComputerUI.Pay(p, m);
+                    Assert.AreEqual(0, pay % 5, $"{p.Id} com {m} erros");
+                    Assert.GreaterOrEqual(pay, Mathf.RoundToInt(p.Reward * GameTuning.FreelaMinPay) - 5);
+                    Assert.LessOrEqual(pay, p.Reward);
+                    if (m > 0) Assert.LessOrEqual(pay, ComputerUI.Pay(p, m - 1), "mais erros nunca pagam mais");
+                }
+            }
+        }
+
+        [Test]
+        public void Progress_MoneyAndEnergyRules()
+        {
+            Progress.ResetAll();
+            var d = Progress.D;
+            Assert.AreEqual(1, d.day);
+            Assert.IsFalse(Progress.Spend(d.money + 1), "não gasta o que não tem");
+            int before = d.money;
+            Progress.AddMoney(100);
+            Assert.IsTrue(Progress.Spend(50));
+            Assert.AreEqual(before + 50, d.money);
+
+            Assert.IsTrue(Progress.UseEnergy(30));
+            Assert.AreEqual(Progress.MaxEnergy - 30, d.energy);
+            Assert.IsFalse(Progress.UseEnergy(Progress.MaxEnergy), "não usa energia que não tem");
+            Progress.GainEnergy(500);
+            Assert.AreEqual(Progress.MaxEnergy, d.energy, "energia nunca passa do máximo");
+
+            Progress.UseEnergy(80);
+            d.energyDrinkToday = true;
+            Progress.NextDay();
+            Assert.AreEqual(2, d.day);
+            Assert.AreEqual(Progress.MaxEnergy, d.energy, "dormir recupera tudo");
+            Assert.IsFalse(d.energyDrinkToday, "energético libera de novo no dia seguinte");
+        }
+
+        [Test]
+        public void Progress_SameRewardIsNeverCountedTwice()
+        {
+            Progress.ResetAll();
+            Progress.Mark(Progress.D.puzzles, "padaria");
+            Progress.Mark(Progress.D.puzzles, "padaria");
+            Progress.Mark(Progress.D.parts, "ram");
+            Progress.Mark(Progress.D.parts, "ram");
+            Assert.AreEqual(1, Progress.D.puzzles.Count);
+            Assert.AreEqual(1, Progress.D.parts.Count);
+        }
+
+        [Test]
+        public void Progress_SurvivesSaveAndLoad()
+        {
+            Progress.ResetAll();
+            Progress.AddMoney(321);
+            Progress.Mark(Progress.D.lessons, GameData.Lessons[0].Title);
+            Progress.Mark(Progress.D.parts, "gpu");
+            Progress.NextDay();
+            int money = Progress.D.money;
+
+            Progress.Load();
+            Assert.AreEqual(money, Progress.D.money);
+            Assert.AreEqual(2, Progress.D.day);
+            CollectionAssert.Contains(Progress.D.lessons, GameData.Lessons[0].Title);
+            CollectionAssert.Contains(Progress.D.parts, "gpu");
+            Assert.IsFalse(Progress.HasAllParts);
+        }
+
+        // ---------------- Saves and checkpoints ----------------
+
+        [Test]
+        public void Chapters_UnlockInOrderAndNeverLock()
+        {
+            Assert.AreEqual(1, GameSave.Unlocked);
+            GameSave.EnterChapter(3);
+            Assert.AreEqual(3, GameSave.CurrentChapter);
+            Assert.AreEqual(3, GameSave.Unlocked);
+            GameSave.EnterChapter(1);
+            Assert.AreEqual(3, GameSave.Unlocked, "voltar a um capítulo antigo não tranca os outros");
+            GameSave.CompleteChapter(5);
+            Assert.AreEqual(6, GameSave.Unlocked);
+            Assert.AreEqual(6, GameSave.CurrentChapter);
+            GameSave.CompleteChapter(6);
+            Assert.AreEqual(6, GameSave.Unlocked);
+        }
+
+        [Test]
+        public void Checkpoint_RoundTripAndClearedWhenChapterEnds()
+        {
+            GameSave.EnterChapter(5);
+            GameSave.SaveCheckpoint(new Checkpoint { chapter = 5, stage = 2, f0 = 680f, i0 = 42, label = "680 m" });
+            var cp = GameSave.PeekCheckpoint();
+            Assert.IsNotNull(cp);
+            Assert.AreEqual(2, cp.stage);
+            Assert.AreEqual(680f, cp.f0);
+            Assert.AreEqual(42, cp.i0);
+
+            Assert.IsNull(GameSave.TakeResume(5), "sem \"Continuar\", o capítulo começa do início");
+
+            GameSave.CompleteChapter(5);
+            Assert.IsNull(GameSave.PeekCheckpoint(), "terminar o capítulo apaga o checkpoint");
+        }
+
+        [Test]
+        public void Checkpoint_FromAnotherChapterIsIgnored()
+        {
+            GameSave.EnterChapter(4);
+            GameSave.SaveCheckpoint(new Checkpoint { chapter = 4, stage = 3, label = "Live 3" });
+            GameSave.EnterChapter(5);
+            Assert.IsNull(GameSave.PeekCheckpoint(), "o checkpoint do Cap. 4 não vale no Cap. 5");
+        }
+
+        [Test]
+        public void Endings_AreRememberedTogether()
+        {
+            GameSave.MarkEnding(GameSave.Ending.Ch4Kind);
+            GameSave.MarkEnding(GameSave.Ending.FinalEvil);
+            GameSave.MarkEnding(GameSave.Ending.Ch4Kind);
+            var seen = GameSave.EndingsSeen;
+            Assert.IsTrue((seen & GameSave.Ending.Ch4Kind) != 0);
+            Assert.IsTrue((seen & GameSave.Ending.FinalEvil) != 0);
+            Assert.IsTrue((seen & GameSave.Ending.FinalKind) == 0);
+        }
+
+        [Test]
+        public void Difficulty_PicksTheRightValue()
+        {
+            GameSave.Difficulty = Difficulty.Easy;
+            Assert.AreEqual(5, GameTuning.RunHearts);
+            GameSave.Difficulty = Difficulty.Normal;
+            Assert.AreEqual(3, GameTuning.RunHearts);
+            GameSave.Difficulty = Difficulty.Hard;
+            Assert.AreEqual(2, GameTuning.RunHearts);
+            Assert.Greater(GameTuning.GuardVision, 3f);
+        }
+    }
+}

@@ -6,7 +6,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md). Cada entre
 
 - [x] **Entrega 0: Diagnóstico** (inventário de código, cenas, assets, saves e capturas)
 - [x] **Entrega 1: Base visual e controles (P0)**
-- [ ] **Entrega 2: Continuidade** (checkpoints salvos nos Caps. 5 e 6, confirmação antes de apagar o progresso, "Refazer Cap. 4" sem perder o original, telas de fim com resumo, testes automatizados)
+- [x] **Entrega 2: Continuidade** (checkpoints salvos, confirmações, final do Cap. 4 preservado, telas de fim com resumo, testes automatizados)
 - [ ] **Entrega 3: Carreira** (Caps. 1, 2 e 3 expandidos)
 - [ ] **Entrega 4: Live** (Cap. 4, vínculo com o BIP, final secreto)
 - [ ] **Entrega 5: Ação** (Caps. 5 e 6: regiões, chefão em 3 fases)
@@ -17,6 +17,51 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md). Cada entre
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: Entrega 2 (continuidade)
+
+### O que mudou
+
+| Item | Antes | Agora |
+|---|---|---|
+| Checkpoints | Só valiam com o jogo aberto | Salvos de verdade: Cap. 2 (início de cada dia), Cap. 4 (início de cada live), Cap. 5 (cada fase da fuga), Cap. 6 (andar 1, andar 2, topo). "Continuar" retoma de onde parou, com dinheiro, gritos, peixinhos etc. |
+| Menu "Continuar" | Mostrava só o capítulo | Mostra o ponto: "Cap. 2 · Dia 2", "Cap. 5 · 680 m" |
+| "Novo jogo" | Apagava direto | Pede confirmação e explica o que será apagado (capítulos desbloqueados continuam) |
+| Refazer o Cap. 4 | Sobrescrevia o final da campanha | Se o novo final for diferente, o jogo pergunta qual seguir nos Caps. 5 e 6 |
+| Telas de fim de capítulo | Texto simples | Tela padrão para todos: capítulo, resultado, painel com resumo das escolhas e números, teaser do próximo, botões Continuar / Jogar de novo / Menu |
+| Terminar um capítulo | Só desbloqueava ao entrar no próximo | Desbloqueia o próximo na hora e faz o "Continuar" apontar para ele |
+| Jogar de novo o Cap. 3 | Apagava o progresso direto | Pede confirmação |
+| Finais vistos | Não eram registrados | Registrados (base para a galeria de finais da Entrega 7) |
+| **Bug de economia** | Pagamento mínimo dos freelas era 40%: errando muito, o dinheiro não dava para as peças (travava o Cap. 3) | Mínimo 70% e penalidade de 10% por erro: no pior caso sobra dinheiro para todas as peças. Garantido por teste |
+
+### Testes automatizados (novos)
+
+15 testes de EditMode em `Assets/_Game/Tests/EditMode/GameLogicTests.cs`, todos passando:
+conteúdo (freelas, aulas, terminais, vagas), economia (pior caso compra todas as peças, pagamento nunca abaixo do mínimo,
+mais erros nunca pagam mais), energia e dinheiro, recompensa nunca contada duas vezes, save e load,
+desbloqueio de capítulos, checkpoint (ida e volta, apagado ao terminar, ignorado em outro capítulo), finais e dificuldade.
+Os testes fazem backup do seu save antes e restauram depois.
+
+Para rodar: Unity > Window > General > Test Runner > EditMode > Run All.
+
+### Arquivos
+
+- Novos: `Core/ChapterEnd.cs` (tela de fim + confirmação), `Scripts/ElGato.asmdef`, `Tests/EditMode/*`
+- Alterados: `Core/{GameSave,GameTuning,MainMenuDirector}.cs`, `Chapter3/ComputerUI.cs`, diretores dos Caps. 1 a 6
+
+### Testes feitos
+
+- Os 15 testes automatizados: todos passaram.
+- "Continuar" testado nos Caps. 2, 4, 5 e 6 a partir de um checkpoint salvo: todos retomam no ponto certo, sem erros.
+- Confirmação do "Novo jogo", escolha de final ao refazer o Cap. 4 e telas de fim (Caps. 1 e 4) conferidas por captura.
+- As cenas abertas no Play: 0 erros.
+
+### Pendências
+
+- Sem playtest manual.
+- Caps. 1 e 3 não têm checkpoint no meio (o 1 é curto; o 3 já salva tudo a cada ação).
 
 ---
 

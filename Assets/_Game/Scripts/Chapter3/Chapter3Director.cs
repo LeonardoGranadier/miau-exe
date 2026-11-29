@@ -579,7 +579,7 @@ namespace ElGato
                 case 1: break;
                 case 2: Toast("Mensagem da Mãe: \"Soube da demissão, filho. Come direito, viu?\"", Palette.Props, 4f); break;
                 case 3:
-                    int bill = Mathf.Min(60, d.money);
+                    int bill = Mathf.Min(GameTuning.LightBill, d.money);
                     Progress.Spend(bill);
                     Toast($"Conta de luz chegou: -R$ {bill}. O PC batata gasta mais que geladeira.", Palette.Danger, 4f);
                     break;
@@ -740,25 +740,23 @@ namespace ElGato
         {
             var d = Progress.D;
             _fader.blocksRaycasts = true;
-            var card = UIKit.Stretch(UIKit.Node("EndCard", _fader.transform));
-            var a = UIKit.Label(card, "Fim do Capítulo 3", 84, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 240), new Vector2(1500, 110));
-            var b = UIKit.Label(card, "PC novo montado. Agora não tem mais desculpa.", 36, Palette.Glow);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 130), new Vector2(1500, 60));
-            var c = UIKit.Label(card, $"Dias: {d.day}  ·  Freelas: {d.puzzles.Count}/{GameData.Puzzles.Length}  ·  Aulas: {d.lessons.Count}/{GameData.Lessons.Length}  ·  Sobrou: R$ {d.money}", 30, Palette.Paper);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(1600, 50));
-            var e = UIKit.Label(card, "Próximo: Capítulo 4 - A Live (e o BIP)", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(e.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(1500, 60));
-            var next = UIKit.Button(card, "Continuar: Capítulo 4", Palette.Glow, Palette.Ink, 36, () => SceneManager.LoadScene("Chapter4"), 36);
-            UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -160), new Vector2(520, 90));
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 30, () =>
+            ChapterEnd.Show(_fader.transform, 3, "PC novo montado. Agora não tem mais desculpa.", Palette.Glow, new[]
             {
-                Progress.ResetAll();
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            }, 30);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -270), new Vector2(340, 74));
-            UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
-            Debug.Log("[Chapter3] End card shown.");
+                new ChapterEnd.Stat("Dias", d.day.ToString()),
+                new ChapterEnd.Stat("Nível", GameData.TierNames[Progress.Tier]),
+                new ChapterEnd.Stat("Freelas feitos", $"{d.puzzles.Count}/{GameData.Puzzles.Length}"),
+                new ChapterEnd.Stat("Aulas", $"{d.lessons.Count}/{GameData.Lessons.Length}"),
+                new ChapterEnd.Stat("Dinheiro que sobrou", $"R$ {d.money}"),
+                new ChapterEnd.Stat("Peças compradas", $"{d.parts.Count}/{GameData.Parts.Length}"),
+            }, "Hora de mostrar o jogo pro mundo. Ao vivo. Com uma IA ajudando. O que pode dar errado?",
+            () =>
+            {
+                Confirm.Show(_fader.transform, "Jogar o Capítulo 3 de novo?", "Dinheiro, aulas, freelas e peças voltam do zero.", "Recomeçar", "Cancelar", () =>
+                {
+                    Progress.ResetAll();
+                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                });
+            });
         }
 
         // ---------------- Helpers ----------------

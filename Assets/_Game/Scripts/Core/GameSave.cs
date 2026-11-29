@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -5,9 +6,68 @@ namespace ElGato
 {
     public enum Difficulty { Easy, Normal, Hard }
 
+    // A point inside a chapter to resume from ("Continuar"). Meaning of the fields is per chapter.
+    [Serializable]
+    public class Checkpoint
+    {
+        public int chapter, stage;
+        public float f0, f1;
+        public int i0, i1, i2, i3;
+        public string label; // shown on the menu, e.g. "Dia 2" or "680 m"
+    }
+
     // Saved across sessions: which chapter you are on, which are unlocked, difficulty and volumes.
     public static class GameSave
     {
+        const string KCheckpoint = "ElGato.Checkpoint", KEndings = "ElGato.Endings";
+        static bool _resuming;
+
+        // ---------------- Checkpoints ----------------
+
+        public static void SaveCheckpoint(Checkpoint c)
+        {
+            PlayerPrefs.SetString(KCheckpoint, JsonUtility.ToJson(c));
+            PlayerPrefs.Save();
+            Debug.Log($"[Save] Checkpoint chapter {c.chapter} stage {c.stage} ({c.label})");
+        }
+
+        public static Checkpoint PeekCheckpoint()
+        {
+            var json = PlayerPrefs.GetString(KCheckpoint, "");
+            if (string.IsNullOrEmpty(json)) return null;
+            var c = JsonUtility.FromJson<Checkpoint>(json);
+            return c != null && c.chapter == CurrentChapter ? c : null;
+        }
+
+        public static void ClearCheckpoint()
+        {
+            PlayerPrefs.DeleteKey(KCheckpoint);
+            PlayerPrefs.Save();
+        }
+
+        // Called once by a chapter on start: the checkpoint to resume from, or null to start from the beginning.
+        public static Checkpoint TakeResume(int chapter)
+        {
+            if (!_resuming) return null;
+            _resuming = false;
+            var c = PeekCheckpoint();
+            return c != null && c.chapter == chapter ? c : null;
+        }
+
+        // ---------------- Endings seen (gallery, replays) ----------------
+
+        [Flags] public enum Ending { None = 0, Ch4Kind = 1, Ch4Evil = 2, FinalKind = 4, FinalEvil = 8, FinalSecret = 16 }
+
+        public static Ending EndingsSeen => (Ending)PlayerPrefs.GetInt(KEndings, 0);
+
+        public static void MarkEnding(Ending e)
+        {
+            PlayerPrefs.SetInt(KEndings, (int)(EndingsSeen | e));
+            PlayerPrefs.Save();
+        }
+
+        public static bool HasBipChoice => PlayerPrefs.HasKey(Chapter4Director.BipKindKey);
+
         public const int ChapterCount = 6;
         const string KChapter = "ElGato.Chapter", KUnlocked = "ElGato.Unlocked", KDifficulty = "ElGato.Difficulty";
         const string KSfx = "ElGato.SfxVolume", KMusic = "ElGato.MusicVolume";
@@ -50,13 +110,31 @@ namespace ElGato
 
         public static void EnterChapter(int n)
         {
+            var cp = PeekCheckpoint();
+            if (CurrentChapter != n || (cp != null && cp.chapter != n)) PlayerPrefs.DeleteKey(KCheckpoint);
             PlayerPrefs.SetInt(KChapter, n);
             if (n > Unlocked) PlayerPrefs.SetInt(KUnlocked, n);
             PlayerPrefs.Save();
         }
 
+        // End of a chapter: unlock the next one and make it the one "Continuar" opens.
+        public static void CompleteChapter(int n)
+        {
+            ClearCheckpoint();
+            int next = Mathf.Min(n + 1, ChapterCount);
+            if (next > Unlocked) PlayerPrefs.SetInt(KUnlocked, next);
+            if (n < ChapterCount)
+            {
+                PlayerPrefs.SetInt(KChapter, next);
+                if (next == 3) Progress.ResetAll(); // the freelance days start fresh
+            }
+            PlayerPrefs.Save();
+        }
+
         public static void NewGame()
         {
+            _resuming = false;
+            ClearCheckpoint();
             PlayerPrefs.SetInt(KChapter, 1);
             PlayerPrefs.DeleteKey(Chapter4Director.BipKindKey);
             Progress.ResetAll();
@@ -64,10 +142,16 @@ namespace ElGato
             SceneManager.LoadScene("Chapter1");
         }
 
-        public static void Continue() => SceneManager.LoadScene("Chapter" + Mathf.Clamp(CurrentChapter, 1, ChapterCount));
+        public static void Continue()
+        {
+            _resuming = true;
+            SceneManager.LoadScene("Chapter" + Mathf.Clamp(CurrentChapter, 1, ChapterCount));
+        }
 
         public static void LoadChapter(int n)
         {
+            _resuming = false;
+            if (n != CurrentChapter) ClearCheckpoint();
             if (n == 3 && CurrentChapter != 3) Progress.ResetAll();
             SceneManager.LoadScene("Chapter" + n);
         }

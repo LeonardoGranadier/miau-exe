@@ -313,10 +313,33 @@ namespace ElGato
 
         // ---------------- Story ----------------
 
+        // Checkpoint at the start of each live: stage = live, i0 viewers, i1 yells, i2 quality, f0 BIP anger.
+        void SaveLive(int live)
+        {
+            GameSave.SaveCheckpoint(new Checkpoint { chapter = 4, stage = live, i0 = _viewers, i1 = _yells, i2 = _quality, f0 = _anger, label = "Live " + live });
+        }
+
         IEnumerator Story()
         {
-            yield return TitleCard("CAPÍTULO 4", "A Live", "Agora o mundo inteiro vai ver. (umas 3 pessoas)", 2.8f);
+            var cp = GameSave.TakeResume(4);
+            int startLive = cp != null ? cp.stage : 1;
+            if (cp != null)
+            {
+                _viewers = cp.i0;
+                _yells = cp.i1;
+                _quality = cp.i2;
+                _anger = cp.f0;
+                UpdateYells();
+                UpdateViewers(true);
+                _bip.gameObject.SetActive(true); // BIP was installed in live 1
+                _bipVisible = true;
+                StartCoroutine(BipMood());
+                Debug.Log($"[Chapter4] Resuming at live {startLive}");
+            }
+            else yield return TitleCard("CAPÍTULO 4", "A Live", "Agora o mundo inteiro vai ver. (umas 3 pessoas)", 2.8f);
 
+            if (startLive <= 1)
+            {
             // ---------- LIVE 1 ----------
             yield return LiveCard(1, "Primeira live da história do El Gato");
             Sit();
@@ -343,7 +366,11 @@ namespace ElGato
             yield return DoRequest(Requests[1]);
             yield return DoRequest(Requests[6]);
             yield return LiveSummary();
+            SaveLive(2);
+            }
 
+            if (startLive <= 2)
+            {
             // ---------- LIVE 2 ----------
             yield return LiveCard(2, "A live viralizou (um pouco)");
             _viewers += 120;
@@ -377,6 +404,8 @@ namespace ElGato
             yield return DoRequest(Requests[7]);
             yield return DoRequest(Requests[4]);
             yield return LiveSummary();
+            SaveLive(3);
+            }
 
             // ---------- LIVE 3 ----------
             yield return LiveCard(3, "A live do lançamento");
@@ -592,28 +621,53 @@ namespace ElGato
 
         void ShowEndCard(bool kind)
         {
-            PlayerPrefs.SetInt(BipKindKey, kind ? 1 : 0);
-            PlayerPrefs.Save();
+            // A replay never silently overwrites the ending the campaign already uses: ask first.
+            bool had = GameSave.HasBipChoice;
+            bool previous = PlayerPrefs.GetInt(BipKindKey, 0) == 1;
+            bool conflict = had && previous != kind;
+            GameSave.MarkEnding(kind ? GameSave.Ending.Ch4Kind : GameSave.Ending.Ch4Evil);
+            if (!conflict)
+            {
+                PlayerPrefs.SetInt(BipKindKey, kind ? 1 : 0);
+                PlayerPrefs.Save();
+            }
             _fader.blocksRaycasts = true;
-            var card = UIKit.Stretch(UIKit.Node("EndCard", _fader.transform));
-            var a = UIKit.Label(card, "Fim do Capítulo 4", 84, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 250), new Vector2(1500, 110));
-            var b = UIKit.Label(card, kind ? "FINAL BOM: você tratou o BIP com respeito. Ele está do seu lado."
-                                           : "FINAL RUIM: as máquinas acordaram. E elas lembram de tudo.", 34, kind ? Palette.Success : Palette.Live);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 140), new Vector2(1600, 60));
-            var c = UIKit.Label(card, $"Gritos com a IA: {_yells}  ·  Espectadores: {_viewers}  ·  Nota do jogo: {Mathf.Min(5, 1 + _quality)}/5", 30, Palette.Paper);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 60), new Vector2(1600, 50));
-            var tip = UIKit.Label(card, kind ? "Dica: na vida real também, explicar melhor rende mais que gritar com a IA."
-                                             : "Dica: jogue de novo e tente EXPLICAR MELHOR em vez de gritar...", 26, Palette.Glow);
-            UIKit.Place(tip.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 0), new Vector2(1600, 50));
-            var d = UIKit.Label(card, kind ? "Próximo: Capítulo 5 - A Fuga (com o BIP do seu lado)" : "Próximo: Capítulo 5 - Fuga das Máquinas", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -70), new Vector2(1500, 60));
-            var next = UIKit.Button(card, "Continuar: Capítulo 5", Palette.Glow, Palette.Ink, 36, () => SceneManager.LoadScene("Chapter5"), 36);
-            UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -190), new Vector2(520, 90));
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 30,
-                () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), 30);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -300), new Vector2(340, 74));
-            UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
+            var card = ChapterEnd.Show(_fader.transform, 4,
+                kind ? "FINAL BOM: você tratou o BIP com respeito. Ele está do seu lado."
+                     : "FINAL RUIM: as máquinas acordaram. E elas lembram de tudo.",
+                kind ? Palette.Success : Palette.Live, new[]
+            {
+                new ChapterEnd.Stat("Gritos com a IA", _yells.ToString()),
+                new ChapterEnd.Stat("Pedidos bem explicados", _quality.ToString()),
+                new ChapterEnd.Stat("Espectadores", _viewers.ToString()),
+                new ChapterEnd.Stat("Nota do jogo", $"{Mathf.Min(5, 1 + _quality)}/5"),
+            }, conflict ? null : kind ? "Dica: na vida real também, explicar melhor rende mais que gritar com a IA."
+                                       : "Existe outro final... tente EXPLICAR MELHOR em vez de gritar.",
+            () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+
+            if (conflict)
+            {
+                var box = UIKit.Panel(card, "EndingChoice", Palette.WithAlpha(Palette.Warn, 0.95f), 24).rectTransform;
+                UIKit.Place(box, new Vector2(0.5f, 0f), new Vector2(0, 186), new Vector2(1240, 110), new Vector2(0.5f, 0f));
+                var q = UIKit.Label(box, $"Sua campanha já usa o final {(previous ? "BOM" : "RUIM")}. Qual final seguir nos Capítulos 5 e 6?",
+                    26, Palette.Ink, TextAlignmentOptions.Left, FontStyles.Bold);
+                UIKit.Stretch(q.rectTransform, 24, 520, 6, 6);
+                TextMeshProUGUI status = null;
+                var keep = UIKit.Button(box, "Manter o anterior", Palette.Props, Palette.Paper, 24, () =>
+                {
+                    PlayerPrefs.SetInt(BipKindKey, previous ? 1 : 0); PlayerPrefs.Save();
+                    status.text = "Mantido o final " + (previous ? "BOM" : "RUIM") + ".";
+                }, 18);
+                UIKit.Place((RectTransform)keep.transform, new Vector2(1f, 0.5f), new Vector2(-260, 0), new Vector2(230, 64), new Vector2(1f, 0.5f));
+                var use = UIKit.Button(box, "Usar este", Palette.Ink, Palette.Paper, 24, () =>
+                {
+                    PlayerPrefs.SetInt(BipKindKey, kind ? 1 : 0); PlayerPrefs.Save();
+                    status.text = "Agora a campanha segue o final " + (kind ? "BOM" : "RUIM") + ".";
+                }, 18);
+                UIKit.Place((RectTransform)use.transform, new Vector2(1f, 0.5f), new Vector2(-16, 0), new Vector2(230, 64), new Vector2(1f, 0.5f));
+                status = UIKit.Label(card, "Enquanto você não escolher, vale o anterior.", 24, Palette.Paper, TextAlignmentOptions.Center);
+                UIKit.Place(status.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 160), new Vector2(1200, 30), new Vector2(0.5f, 0f));
+            }
             Debug.Log("[Chapter4] End card shown (" + (kind ? "kind" : "evil") + ").");
         }
 

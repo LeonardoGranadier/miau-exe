@@ -78,8 +78,18 @@ namespace ElGato
             UIKit.Place(_main, new Vector2(0f, 0f), new Vector2(90, 90), new Vector2(560, 560), new Vector2(0f, 0f));
             float y = 0;
             if (GameSave.HasSave)
-                MenuButton(_main, $"Continuar  <size=24>(Cap. {GameSave.CurrentChapter})</size>", Palette.Glow, Palette.Ink, ref y, GameSave.Continue);
-            MenuButton(_main, "Novo jogo", GameSave.HasSave ? Palette.Props : Palette.Glow, GameSave.HasSave ? Palette.Paper : Palette.Ink, ref y, GameSave.NewGame);
+            {
+                var cp = GameSave.PeekCheckpoint();
+                string where = cp != null ? $"Cap. {GameSave.CurrentChapter} · {cp.label}" : $"Cap. {GameSave.CurrentChapter}";
+                MenuButton(_main, $"Continuar  <size=24>({where})</size>", Palette.Glow, Palette.Ink, ref y, GameSave.Continue);
+            }
+            MenuButton(_main, "Novo jogo", GameSave.HasSave ? Palette.Props : Palette.Glow, GameSave.HasSave ? Palette.Paper : Palette.Ink, ref y, () =>
+            {
+                if (!GameSave.HasSave) { GameSave.NewGame(); return; }
+                Confirm.Show(_canvas.transform, "Começar um novo jogo?",
+                    $"Seu progresso atual (Capítulo {GameSave.CurrentChapter}) e a escolha do BIP serão apagados. Capítulos desbloqueados continuam liberados.",
+                    "Apagar e começar", "Cancelar", GameSave.NewGame);
+            });
             MenuButton(_main, "Escolher capítulo", Palette.Props, Palette.Paper, ref y, () => Show(_chapters));
             MenuButton(_main, "Opções", Palette.Props, Palette.Paper, ref y, () => Show(_options));
             if (!Application.isMobilePlatform)

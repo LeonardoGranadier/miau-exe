@@ -565,24 +565,15 @@ namespace ElGato
 
         void ShowEndCard()
         {
-            var card = UIKit.Node("EndCard", _fader.transform);
-            UIKit.Stretch(card);
-            var a = UIKit.Label(card, "Fim do Capítulo 1", 84, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 230), new Vector2(1500, 110));
-            var b = UIKit.Label(card, "El Gato conseguiu um emprego. O que poderia dar errado?", 36, Palette.Glow);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 120), new Vector2(1500, 60));
-            var c = UIKit.Label(card, $"Currículos enviados: {_phone.Sent}", 30, Palette.Paper);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1500, 50));
-            var d = UIKit.Label(card, "Próximo: Capítulo 2 - O Emprego dos Sonhos (só que não)", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -40), new Vector2(1500, 60));
-            var next = UIKit.Button(card, "Continuar: Capítulo 2", Palette.Glow, Palette.Ink, 36,
-                () => SceneManager.LoadScene("Chapter2"), 36);
-            UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -170), new Vector2(520, 90));
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 30,
-                () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), 30);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -280), new Vector2(340, 74));
-            UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
-            Debug.Log("[Chapter1] End card shown.");
+            ChapterEnd.Show(_fader.transform, 1, "El Gato conseguiu um emprego. O que poderia dar errado?", Palette.Glow, new[]
+            {
+                new ChapterEnd.Stat("Currículos enviados", _phone.Sent.ToString()),
+                new ChapterEnd.Stat("Rejeições", Mathf.Max(0, _phone.Sent - 1).ToString()),
+                new ChapterEnd.Stat("Vaga conquistada", "Dev Júnior"),
+                new ChapterEnd.Stat("Empresa", "Latido S.A."),
+            }, "Segunda-feira, 8h. O chefe é um buldogue. E ele já não gostou de você.",
+            () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
+            _fader.blocksRaycasts = true;
         }
 
         // ---------------- Per frame ----------------

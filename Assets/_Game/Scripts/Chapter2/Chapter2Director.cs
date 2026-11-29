@@ -378,10 +378,27 @@ namespace ElGato
 
         // ---------------- The story ----------------
 
+        // Checkpoint at the start of each day: stage = day, i0/i1 = wins/losses, f0 = frustration.
+        void SaveDay(int day)
+        {
+            GameSave.SaveCheckpoint(new Checkpoint { chapter = 2, stage = day, i0 = _wins, i1 = _losses, f0 = _frustration, label = "Dia " + day });
+        }
+
         IEnumerator Story()
         {
-            yield return TitleCard("CAPÍTULO 2", "O Emprego dos Sonhos", "(só que não)", 2.8f);
+            var cp = GameSave.TakeResume(2);
+            int startDay = cp != null ? cp.stage : 1;
+            if (cp != null)
+            {
+                _wins = cp.i0;
+                _losses = cp.i1;
+                AddFrustration(cp.f0);
+                Debug.Log($"[Chapter2] Resuming at day {startDay}");
+            }
+            else yield return TitleCard("CAPÍTULO 2", "O Emprego dos Sonhos", "(só que não)", 2.8f);
 
+            if (startDay <= 1)
+            {
             // ---- Day 1 ----
             yield return DayCard("Dia 1", "Segunda-feira, 8h02");
             _boss.transform.position = new Vector3(DeskX + 1.6f, FloorY, 0f);
@@ -424,7 +441,11 @@ namespace ElGato
             }
             AddFrustration(coffeeOk ? 0.1f : 0.18f);
             yield return Fade(0f, 1f, 0.8f);
+            SaveDay(2);
+            }
 
+            if (startDay <= 2)
+            {
             // ---- Day 2 ----
             yield return DayCard("Dia 2", "Terça-feira, 8h00 (em ponto!)");
             _cat.transform.position = new Vector3(DeskX - 0.6f, FloorY, 0f);
@@ -476,6 +497,8 @@ namespace ElGato
             AddFrustration(0.25f);
             yield return Fade(0f, 1f, 0.8f);
             EnterMeetingRoom(false);
+            SaveDay(3);
+            }
 
             // ---- Day 3 ----
             yield return DayCard("Dia 3", "Quarta-feira, 7h45 (chegou mais cedo!)");
@@ -672,26 +695,14 @@ namespace ElGato
         void ShowEndCard()
         {
             _fader.blocksRaycasts = true;
-            var card = UIKit.Stretch(UIKit.Node("EndCard", _fader.transform));
-            var a = UIKit.Label(card, "Fim do Capítulo 2", 84, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 240), new Vector2(1500, 110));
-            var b = UIKit.Label(card, "Demitido em 3 dias. Novo recorde da Latido S.A.", 36, Palette.Glow);
-            UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 130), new Vector2(1500, 60));
-            var c = UIKit.Label(card, $"Tarefas cumpridas: {_wins} de {_wins + _losses}  ·  Créditos recebidos: 0", 30, Palette.Paper);
-            UIKit.Place(c.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(1500, 50));
-            var d = UIKit.Label(card, "Próximo: Capítulo 3 - Por Conta Própria", 32, Palette.Warn, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(d.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -30), new Vector2(1500, 60));
-            var next = UIKit.Button(card, "Continuar: Capítulo 3", Palette.Glow, Palette.Ink, 36, () =>
+            ChapterEnd.Show(_fader.transform, 2, "Demitido em 3 dias. Novo recorde da Latido S.A.", Palette.Live, new[]
             {
-                Progress.ResetAll(); // fresh start for the freelance days
-                SceneManager.LoadScene("Chapter3");
-            }, 36);
-            UIKit.Place((RectTransform)next.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -160), new Vector2(520, 90));
-            var again = UIKit.Button(card, "Jogar de novo", Palette.Props, Palette.Paper, 30,
-                () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex), 30);
-            UIKit.Place((RectTransform)again.transform, new Vector2(0.5f, 0.5f), new Vector2(0, -270), new Vector2(340, 74));
-            UIKit.Pop(a.rectTransform, 0.1f, 0.5f);
-            Debug.Log("[Chapter2] End card shown.");
+                new ChapterEnd.Stat("Tarefas cumpridas", $"{_wins} de {_wins + _losses}"),
+                new ChapterEnd.Stat("Créditos recebidos", "0"),
+                new ChapterEnd.Stat("Frustração final", $"{Mathf.RoundToInt(_frustration * 100)}%"),
+                new ChapterEnd.Stat("Dias de emprego", "3"),
+            }, "Sem emprego, sem chefe, sem plano. Só um PC batata e uma ideia.",
+            () => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex));
         }
 
         // ---------------- Per frame ----------------

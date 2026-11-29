@@ -296,10 +296,25 @@ namespace ElGato
 
         // ---------------- Story ----------------
 
+        // Checkpoints: stage 1 = floor 1, 2 = floor 2, 3 = the core. i0 = times caught.
+        void SaveStage(int stage, string label)
+        {
+            GameSave.SaveCheckpoint(new Checkpoint { chapter = 6, stage = stage, i0 = _caughtCount, label = label });
+        }
+
         IEnumerator Story()
         {
-            yield return TitleCard("CAPÍTULO 6", "O Servidor Central", "O final.", 2.8f);
+            var cp = GameSave.TakeResume(6);
+            int start = cp != null ? cp.stage : 0;
+            if (cp != null)
+            {
+                _caughtCount = cp.i0;
+                Debug.Log($"[Chapter6] Resuming at stage {start}");
+            }
+            else yield return TitleCard("CAPÍTULO 6", "O Servidor Central", "O final.", 2.8f);
 
+            if (start <= 0)
+            {
             // ----- Tower base -----
             SetRoom(towerArt, 712);
             PlaceCat(30);
@@ -338,12 +353,16 @@ namespace ElGato
             Busy();
             yield return Fade(0f, 1f, 0.6f);
 
+            }
+
             // ----- Server floors -----
-            yield return StealthFloor(1);
-            yield return StealthFloor(2);
+            if (start <= 1) { SaveStage(1, "Andar 1"); yield return StealthFloor(1); }
+            if (start <= 2) { SaveStage(2, "Andar 2"); yield return StealthFloor(2); }
 
             // ----- The core -----
+            SaveStage(3, "Topo da torre");
             yield return BossFight();
+            GameSave.ClearCheckpoint();
             yield return Ending();
             yield return Epilogue();
         }
@@ -904,6 +923,8 @@ namespace ElGato
 
         void ShowEndCard()
         {
+            GameSave.CompleteChapter(6);
+            GameSave.MarkEnding(_kind ? GameSave.Ending.FinalKind : GameSave.Ending.FinalEvil);
             _fader.blocksRaycasts = true;
             var card = UIKit.Stretch(UIKit.Node("EndCard", _fader.transform));
             var a = UIKit.Label(card, "FIM", 150, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);

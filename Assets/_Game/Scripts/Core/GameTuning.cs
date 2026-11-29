@@ -7,6 +7,12 @@ namespace ElGato
         // ---- Chapter 1: job hunt ----
         public const int RejectionsBeforeOffer = 6;
 
+        // ---- Chapter 3: freelance economy ----
+        // Each wrong click on a job lowers its pay, but never below this share. Chosen so that even
+        // the worst case (every job with many mistakes) still pays for all PC parts: no softlock.
+        public const float FreelaMistakePenalty = 0.1f, FreelaMinPay = 0.7f;
+        public const int LightBill = 60;
+
         // ---- Chapter 2: office minigames ----
         public static float MinigameTimeScale => GameSave.Pick(1.3f, 1f, 0.85f);
 
