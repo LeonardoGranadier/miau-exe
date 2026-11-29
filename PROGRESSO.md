@@ -15,7 +15,7 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
   - [ ] 3c: Cap. 2 (colegas, sala do chefe, horas extras, missões do Nestor, Pip, Rafa e Renata)
 - [ ] **Interface MIAU.EXE** (plano de UI)
   - [x] Telas de abertura e encerramento dos 6 capítulos
-  - [ ] PeixeCode (editor legível)
+  - [x] PeixeCode (editor legível)
   - [ ] Desktop PeixeOS e PeixeJobs
   - [ ] Celular e entrevista no estilo novo
   - [ ] Novos tipos de desafio
@@ -29,6 +29,24 @@ Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complement
 
 - Nomes dos capítulos: mantidos os atuais por enquanto (o plano sugere outros).
 - Final secreto: proposta é a rota "neutra" (mais "Pedir de novo" no Cap. 4). Decidir até a Entrega 4.
+
+---
+
+## Relatório: PeixeCode (UI, etapa 2)
+
+| Item | Antes | Agora |
+|---|---|---|
+| Tela de código dos freelas e missões | Caixa clara pequena, letras miúdas, uma única caixa de código | App **PeixeCode** em tela cheia dentro do monitor: barra com dia, dinheiro, energia, cargo e reputação; cabeçalho com cliente, linguagem e objetivo; editor com aba (`app.js`, `main.py`, `Program.cs`...); painel TAREFA; terminal com os resultados |
+| Fonte do código | Fonte comum com espaçamento forçado | **DejaVu Sans Mono** (livre, com acentos), também usada como reserva para símbolos (✓ ► ▸) no jogo todo |
+| Legibilidade | Tamanho fixo | Tamanho adaptado à tela: código com no mínimo ~15 px reais (inclusive em 750×410); **zoom 80–160%** (A−/A+ ou teclas − e +), salvo nas configurações; rolagem vertical e horizontal em vez de encolher; painel TAREFA recolhível |
+| Cores | Tudo ciano | Cores por linguagem (Python, JavaScript, Java, C#, SQL): palavras-chave em **negrito**, comentários em *itálico*, textos verdes, números, chamadas de função; nunca só a cor indica algo |
+| Linhas | Clique só no texto | Linha inteira clicável (número + código), passar o mouse mostra o foco, setas ↑ ↓ e Enter também funcionam; linha marcada com borda e ícone (► bug, ✓ corrigida) |
+| Correções | Botões claros | Lista com teclas 1, 2, 3; erro risca a opção; o terminal diz "× Teste do cliente: falhou" ou "✓ aprovado" e explica o porquê |
+| Dica | Não existia | Opcional: mostra o trecho do bug ou risca uma alternativa errada |
+| Desistir | Sem confirmação | Pede confirmação |
+
+Regras e pagamento continuam os mesmos (erros reduzem pouco o pagamento; recompensa única).
+Testes: PeixeCode aberto e jogado em 1920×1080, 1280×720 e 750×410; 0 erros; 21 testes automáticos passando.
 
 ---
 

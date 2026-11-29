@@ -91,6 +91,7 @@ namespace ElGato
             if (!IsOpen) return;
             IsOpen = false;
             _mission = null;
+            CloseCode();
             Sfx.Play("close", 0.4f);
             Tween.Run(0.2f, t => _group.alpha = 1f - t, () =>
             {
@@ -112,6 +113,7 @@ namespace ElGato
 
         void Clear()
         {
+            CloseCode();
             for (int i = _content.childCount - 1; i >= 0; i--) Destroy(_content.GetChild(i).gameObject);
         }
 
@@ -236,155 +238,56 @@ namespace ElGato
             ShowPuzzle(p);
         }
 
+        PeixeCode _codeView;
+
+        // The job opens in PeixeCode (full-screen editor app inside the monitor).
         void ShowPuzzle(CodePuzzle p)
         {
             Clear();
-            int mistakes = 0;
-            bool lineFound = false;
-
-            var head = UIKit.Label(_content, $"<b>{p.Client}</b>  <size=24>[{p.Language}]</size>\n<size=26>{p.Brief}</size>", 32, Palette.Ink, TextAlignmentOptions.TopLeft);
-            UIKit.TopStretch(head.rectTransform, 96, 0, 0, 220);
-            var giveUp = BackButton(ShowFreelas, "Desistir");
-
-            var step = UIKit.Label(_content, "1) Clique na linha que tem o BUG", 30, Palette.Props, TextAlignmentOptions.Left, FontStyles.Bold);
-            UIKit.TopStretch(step.rectTransform, 40, 104);
-
-            var codeBox = UIKit.Panel(_content, "Code", Palette.Ink, 18).rectTransform;
-            float rowH = 38f;
-            UIKit.TopStretch(codeBox, p.Lines.Length * rowH + 24, 152);
-            var rows = new List<(Image bg, TextMeshProUGUI text)>();
-
-            var options = UIKit.Node("Options", _content);
-            UIKit.Stretch(options, 0, 0, 152 + p.Lines.Length * rowH + 44, 0);
-
-            for (int i = 0; i < p.Lines.Length; i++)
-            {
-                int index = i;
-                var row = UIKit.Node("Row", codeBox);
-                UIKit.TopStretch(row, rowH, 12 + i * rowH, 8, 8);
-                var bg = row.gameObject.AddComponent<Image>();
-                bg.color = Palette.Clear;
-                var num = UIKit.Label(row, (i + 1).ToString(), 22, Palette.WithAlpha(Palette.PropsLight, 0.8f), TextAlignmentOptions.Right);
-                UIKit.Place(num.rectTransform, new Vector2(0f, 0.5f), new Vector2(0, 0), new Vector2(44, rowH), new Vector2(0f, 0.5f));
-                var text = UIKit.Label(row, Code(p.Lines[i]), 23, Palette.Glow, TextAlignmentOptions.Left);
-                text.textWrappingMode = TextWrappingModes.NoWrap;
-                UIKit.Stretch(text.rectTransform, 64, 8, 0, 0);
-                rows.Add((bg, text));
-                if (string.IsNullOrEmpty(p.Lines[i])) continue;
-
-                var btn = row.gameObject.AddComponent<Button>();
-                btn.targetGraphic = bg;
-                var colors = btn.colors;
-                colors.highlightedColor = Palette.WithAlpha(Palette.Glow, 0.25f);
-                colors.normalColor = Palette.White;
-                btn.colors = colors;
-                btn.onClick.AddListener(() =>
+            bool urgent = _mission == null && IsUrgent(p);
+            _codeView = PeixeCode.Open((RectTransform)_content.parent, p,
+                m => _mission != null ? Pay(p, m) : FinalPay(p, m, urgent),
+                m => { CloseCode(); Deliver(p, m, urgent); },
+                () =>
                 {
-                    if (lineFound) return;
-                    if (index == p.BugLine)
-                    {
-                        lineFound = true;
-                        bg.color = Palette.WithAlpha(Palette.Warn, 0.45f);
-                        Sfx.Play("chime", 0.35f);
-                        step.text = "2) Agora escolha a correção certa para essa linha";
-                        ShowFixes(p, options, rows[p.BugLine], step, giveUp, () => mistakes, () => mistakes++);
-                    }
-                    else
-                    {
-                        mistakes++;
-                        Sfx.Play("buzz", 0.3f);
-                        Tween.Run(0.5f, t => { if (bg != null) bg.color = Palette.WithAlpha(Palette.Danger, 0.5f * (1f - t)); });
-                        Toast("Essa linha está certa. Procure de novo! (cada erro reduz o pagamento)", Palette.Danger);
-                    }
+                    CloseCode();
+                    if (_mission != null) { _mission = null; Close(); }
+                    else ShowFreelas();
                 });
-            }
+            _toast.SetAsLastSibling();
         }
 
-        void ShowFixes(CodePuzzle p, RectTransform options, (Image bg, TextMeshProUGUI text) bugRow, TextMeshProUGUI step,
-            Button giveUp, Func<int> getMistakes, Action addMistake)
+        void CloseCode()
         {
-            var order = new List<int> { 0, 1, 2 };
-            for (int i = order.Count - 1; i > 0; i--)
-            {
-                int j = UnityEngine.Random.Range(0, i + 1);
-                (order[i], order[j]) = (order[j], order[i]);
-            }
+            if (_codeView != null) Destroy(_codeView.gameObject);
+            _codeView = null;
+        }
 
-            for (int k = 0; k < order.Count; k++)
+        void Deliver(CodePuzzle p, int mistakes, bool urgent)
+        {
+            int pay = _mission != null ? Pay(p, mistakes) : FinalPay(p, mistakes, urgent);
+            float repDelta = mistakes == 0 ? GameTuning.RepPerFlawlessJob : mistakes >= 3 ? -GameTuning.RepLossSloppyJob : 0f;
+            Progress.AddMoney(pay);
+            Sfx.Play("chime", 0.5f);
+            if (_mission != null)
             {
-                int fix = order[k];
-                Button b = null;
-                b = UIKit.Button(options, "", Palette.Paper, Palette.Ink, 22, () =>
-                {
-                    if (fix == 0)
-                    {
-                        bugRow.text.text = Code(p.Fixes[0]);
-                        bugRow.text.color = Palette.Success;
-                        bugRow.bg.color = Palette.WithAlpha(Palette.Success, 0.25f);
-                        Sfx.Play("fanfare", 0.4f);
-                        giveUp.gameObject.SetActive(false);
-                        ShowResult(p, options, step, getMistakes());
-                    }
-                    else
-                    {
-                        addMistake();
-                        b.interactable = false;
-                        ((Image)b.targetGraphic).color = Palette.WithAlpha(Palette.Danger, 0.35f);
-                        Sfx.Play("buzz", 0.3f);
-                        Toast("O cliente testou e... não funcionou. Tente outra!", Palette.Danger);
-                    }
-                }, 14);
-                var rt = (RectTransform)b.transform;
-                UIKit.TopStretch(rt, 58, k * 68);
-                var label = b.GetComponentInChildren<TextMeshProUGUI>();
-                label.text = Code(p.Fixes[fix].TrimStart());
-                label.alignment = TextAlignmentOptions.Left;
-                label.fontStyle = FontStyles.Normal;
-                label.textWrappingMode = TextWrappingModes.NoWrap;
-                UIKit.Stretch(label.rectTransform, 24, 24, 0, 0);
-                UIKit.Pop(rt, 0.05f, 0.2f);
+                var done = _mission;
+                _mission = null;
+                Close();
+                done(pay);
+                return;
             }
+            Progress.Mark(Progress.D.puzzles, p.Id);
+            if (repDelta != 0f) Progress.AddReputation(repDelta);
+            JobDone?.Invoke(p, pay);
+            ShowFreelas();
+            string rep = repDelta > 0 ? "  Reputação subiu!" : repDelta < 0 ? "  Reputação caiu (muitos erros)." : "";
+            Toast($"+R$ {pay}{(urgent ? " (urgente!)" : "")}.{rep}", repDelta < 0 ? Palette.Warn : Palette.Success);
         }
 
         // Pay for a finished job, rounded to R$ 5.
         public static int Pay(CodePuzzle p, int mistakes) =>
             Mathf.RoundToInt(p.Reward * Mathf.Max(GameTuning.FreelaMinPay, 1f - GameTuning.FreelaMistakePenalty * mistakes) / 5f) * 5;
-
-        void ShowResult(CodePuzzle p, RectTransform options, TextMeshProUGUI step, int mistakes)
-        {
-            for (int i = options.childCount - 1; i >= 0; i--) Destroy(options.GetChild(i).gameObject);
-            bool urgent = _mission == null && IsUrgent(p);
-            int pay = _mission != null ? Pay(p, mistakes) : FinalPay(p, mistakes, urgent);
-            step.text = mistakes == 0 ? "Bug corrigido de primeira! Cliente feliz." : $"Bug corrigido! ({mistakes} erro{(mistakes > 1 ? "s" : "")} no caminho)";
-
-            var why = UIKit.Panel(options, "Why", Palette.Paper, 20).rectTransform;
-            UIKit.TopStretch(why, 120, 0);
-            var whyText = UIKit.Label(why, "<b>Por que estava errado?</b> " + p.Explanation, 24, Palette.Ink, TextAlignmentOptions.TopLeft);
-            UIKit.Stretch(whyText.rectTransform, 20, 20, 12, 12);
-
-            float repDelta = mistakes == 0 ? GameTuning.RepPerFlawlessJob : mistakes >= 3 ? -GameTuning.RepLossSloppyJob : 0f;
-            var get = UIKit.Button(options, $"Receber R$ {pay}", Palette.Success, Palette.White, 32, () =>
-            {
-                Progress.AddMoney(pay);
-                Sfx.Play("chime", 0.5f);
-                if (_mission != null)
-                {
-                    var done = _mission;
-                    _mission = null;
-                    Close();
-                    done(pay);
-                    return;
-                }
-                Progress.Mark(Progress.D.puzzles, p.Id);
-                if (repDelta != 0f) Progress.AddReputation(repDelta);
-                JobDone?.Invoke(p, pay);
-                ShowFreelas();
-                string rep = repDelta > 0 ? "  Reputação subiu!" : repDelta < 0 ? "  Reputação caiu (muitos erros)." : "";
-                Toast($"+R$ {pay}{(urgent ? " (urgente!)" : "")}.{rep}", repDelta < 0 ? Palette.Warn : Palette.Success);
-            }, 22);
-            UIKit.Place((RectTransform)get.transform, new Vector2(0.5f, 1f), new Vector2(0, -136), new Vector2(380, 70), new Vector2(0.5f, 1f));
-            UIKit.Pop((RectTransform)get.transform, 0.12f, 0.3f);
-        }
 
         Action<int> _mission;
 

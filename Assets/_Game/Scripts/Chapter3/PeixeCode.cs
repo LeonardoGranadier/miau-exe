@@ -1,0 +1,625 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace ElGato
+{
+    // PeixeCode: the code editor app of PeixeOS. Readability first: monospaced font, line numbers,
+    // syntax colors (plus bold/italic, so color is never the only cue), adaptive sizes, zoom 80-160%,
+    // scrolling instead of shrinking text, a task panel and a terminal with explicit results.
+    // Gameplay is the same as before: find the buggy line, pick the right fix, deliver.
+    public class PeixeCode : MonoBehaviour
+    {
+        // Palette from the UI plan (all text pairs are above 4.5:1 contrast on their background).
+        public static readonly Color EditorBg = Hex("#111827"), PanelBg = Hex("#1E293B"), Text = Hex("#F1F5F9"),
+            Comment = Hex("#A8B5C8"), Cyan = Hex("#56E2EA"), Green = Hex("#6EE7A3"), Error = Hex("#FF747C"),
+            Keyword = Hex("#C4B5FD"), Number = Hex("#FBBF6A"), Bar = Hex("#0B1120"), Line = Hex("#334155");
+
+        const string ZoomKey = "ElGato.CodeZoom";
+        public static float Zoom
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetFloat(ZoomKey, 1f), 0.8f, 1.6f);
+            set { PlayerPrefs.SetFloat(ZoomKey, Mathf.Clamp(Mathf.Round(value * 10f) / 10f, 0.8f, 1.6f)); PlayerPrefs.Save(); }
+        }
+
+        static TMP_FontAsset _mono;
+        public static TMP_FontAsset Mono => _mono != null ? _mono : (_mono = Resources.Load<TMP_FontAsset>("Fonts/CodeMono SDF"));
+
+        CodePuzzle _p;
+        Func<int, int> _payFor;
+        Action<int> _deliver;
+        Action _giveUp;
+        RectTransform _root, _side, _sideBody, _options, _rowsRoot, _viewport;
+        ScrollRect _scroll;
+        TextMeshProUGUI _status, _zoomLabel, _terminal, _stepsText, _hintText;
+        Button _deliverButton, _hintButton, _collapseButton;
+        readonly List<(Image bg, Image[] border, TextMeshProUGUI code, TextMeshProUGUI mark)> _rows = new List<(Image, Image[], TextMeshProUGUI, TextMeshProUGUI)>();
+        float _builtScale;
+        readonly List<string> _log = new List<string>();
+        int _mistakes, _focusRow = -1, _step = 1, _hintsUsed;
+        bool _sideCollapsed;
+        float _body, _code;
+        List<int> _fixOrder;
+        readonly List<Button> _fixButtons = new List<Button>();
+
+        public static PeixeCode Open(RectTransform screen, CodePuzzle p, Func<int, int> payFor, Action<int> deliver, Action giveUp)
+        {
+            var go = UIKit.Stretch(UIKit.Node("PeixeCode", screen)).gameObject;
+            var v = go.AddComponent<PeixeCode>();
+            v._p = p; v._payFor = payFor; v._deliver = deliver; v._giveUp = giveUp;
+            v._root = (RectTransform)go.transform;
+            go.AddComponent<Image>().color = Bar;
+            v.Build();
+            return v;
+        }
+
+        static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
+        static string HexOf(Color c) => "#" + ColorUtility.ToHtmlStringRGB(c);
+
+        // Sizes in canvas units, never smaller than ~15 px (code) / ~13 px (text) on the real screen.
+        void ComputeSizes()
+        {
+            var canvas = GetComponentInParent<Canvas>();
+            float s = canvas != null ? Mathf.Max(0.1f, canvas.rootCanvas.scaleFactor) : 1f;
+            _builtScale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
+            _body = Mathf.Max(27f, 13.5f / s);
+            _code = Mathf.Max(30f, 15.5f / s) * Zoom;
+        }
+
+        void Build()
+        {
+            ComputeSizes();
+            for (int i = _root.childCount - 1; i >= 0; i--) Destroy(_root.GetChild(i).gameObject);
+            _rows.Clear();
+            _fixButtons.Clear();
+
+            float barH = _body * 2f;
+            // Top bar: app, day/money/energy/level/reputation, zoom and give up.
+            var bar = UIKit.Panel(_root, "TopBar", PanelBg, 0).rectTransform;
+            UIKit.TopStretch(bar, barH, 0);
+            var app = UIKit.Label(bar, "<color=#56E2EA></></color> PeixeCode", _body * 1.1f, Text, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.Stretch(app.rectTransform, 20, 0, 0, 0);
+            _status = UIKit.Label(bar, "", _body * 0.85f, Comment, TextAlignmentOptions.Center);
+            UIKit.Stretch(_status.rectTransform, _body * 8f, 450, 0, 0);
+            _status.enableAutoSizing = true;
+            _status.fontSizeMin = 12;
+            _status.fontSizeMax = _body * 0.85f;
+            RefreshStatus();
+            var giveUp = SmallButton(bar, "Desistir", Hex("#7F1D1D"), Text, () => AskGiveUp());
+            PlaceRight(giveUp, 12, 170, barH - 14);
+            var plus = SmallButton(bar, "A+", Line, Text, () => SetZoom(Zoom + 0.1f));
+            PlaceRight(plus, 196, 64, barH - 14);
+            _zoomLabel = UIKit.Label(bar, $"{Mathf.RoundToInt(Zoom * 100)}%", _body * 0.85f, Text, TextAlignmentOptions.Center, FontStyles.Bold);
+            UIKit.Place(_zoomLabel.rectTransform, new Vector2(1f, 0.5f), new Vector2(-268, 0), new Vector2(84, barH), new Vector2(1f, 0.5f));
+            var minus = SmallButton(bar, "A-", Line, Text, () => SetZoom(Zoom - 0.1f));
+            PlaceRight(minus, 360, 64, barH - 14);
+
+            // Mission header: client, language, objective.
+            var header = UIKit.Node("Header", _root);
+            var brief = $"<size={_body * 1.25f:0}><b>{_p.Client}</b></size>   <color=#56E2EA><b>[{_p.Language}]</b></color>\n" +
+                        $"<color=#A8B5C8>Objetivo:</color> {_p.Brief}";
+            var head = UIKit.Label(header, brief, _body, Text, TextAlignmentOptions.TopLeft);
+            UIKit.Stretch(head.rectTransform, 24, 24, 10, 0);
+            float headH = _body * 3.6f;
+            UIKit.TopStretch(header, headH, barH);
+
+            float termH = _body * 1.4f * 5f + 20f;
+            float top = barH + headH;
+
+            // Side panel (task, steps, fixes, hint, deliver). Collapsible so the code gets the room.
+            float sideW = _sideCollapsed ? 64f : Mathf.Clamp(_body * 15f, 420f, 640f);
+            _side = UIKit.Panel(_root, "Side", PanelBg, 14).rectTransform;
+            _side.anchorMin = new Vector2(1f, 0f);
+            _side.anchorMax = new Vector2(1f, 1f);
+            _side.pivot = new Vector2(1f, 1f);
+            _side.offsetMin = new Vector2(-sideW - 16f, termH + 16f);
+            _side.offsetMax = new Vector2(-16f, -top);
+            BuildSide(sideW);
+
+            // Editor: tab + scrollable code with line numbers.
+            var editor = UIKit.Panel(_root, "Editor", EditorBg, 14).rectTransform;
+            editor.anchorMin = Vector2.zero;
+            editor.anchorMax = Vector2.one;
+            editor.offsetMin = new Vector2(16f, termH + 16f);
+            editor.offsetMax = new Vector2(-sideW - 32f, -top);
+            float tabH = _body * 1.7f;
+            var tab = UIKit.Panel(editor, "Tab", PanelBg, 10).rectTransform;
+            UIKit.Place(tab, new Vector2(0f, 1f), new Vector2(10, -8), new Vector2(_body * 8f, tabH), new Vector2(0f, 1f));
+            var tabText = UIKit.Label(tab, "<color=#56E2EA>●</color> " + FileName(_p.Language), _body * 0.9f, Text, TextAlignmentOptions.Center);
+            tabText.font = Mono;
+            UIKit.Stretch(tabText.rectTransform);
+            BuildCode(editor, tabH + 16f);
+
+            // Terminal with explicit, labelled results.
+            var term = UIKit.Panel(_root, "Terminal", EditorBg, 14).rectTransform;
+            term.anchorMin = new Vector2(0f, 0f);
+            term.anchorMax = new Vector2(1f, 0f);
+            term.pivot = new Vector2(0.5f, 0f);
+            term.offsetMin = new Vector2(16f, 12f);
+            term.offsetMax = new Vector2(-16f, termH);
+            var termTitle = UIKit.Label(term, ">_ Terminal", _body * 0.8f, Comment, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            termTitle.font = Mono;
+            UIKit.TopStretch(termTitle.rectTransform, _body * 1.3f, 8, 18, 18);
+            _terminal = UIKit.Label(term, "", _body * 0.85f, Text, TextAlignmentOptions.BottomLeft);
+            _terminal.font = Mono;
+            _terminal.overflowMode = TextOverflowModes.Truncate;
+            UIKit.Stretch(_terminal.rectTransform, 18, 18, _body * 1.4f + 8f, 10);
+            if (_log.Count == 0)
+                Log($"<color=#A8B5C8>PeixeOS@DevMiau:~/freela$</color> abrir {FileName(_p.Language)}",
+                    "<color=#A8B5C8>Clique na linha com o bug (ou use ↑ ↓ e Enter).</color>");
+            else RefreshTerminal();
+            RefreshSteps();
+        }
+
+        void BuildSide(float w)
+        {
+            _collapseButton = SmallButton(_side, _sideCollapsed ? "◂" : "▸", Line, Text, () => { _sideCollapsed = !_sideCollapsed; Build(); });
+            var crt = (RectTransform)_collapseButton.transform;
+            crt.anchorMin = crt.anchorMax = new Vector2(1f, 1f);
+            crt.pivot = new Vector2(1f, 1f);
+            crt.sizeDelta = new Vector2(44, 44);
+            crt.anchoredPosition = new Vector2(-10, -10);
+            if (_sideCollapsed) { _sideBody = null; _options = null; return; }
+
+            _sideBody = UIKit.Node("Body", _side);
+            UIKit.Stretch(_sideBody, 20, 20, 16, 16);
+            var title = UIKit.Label(_sideBody, "TAREFA", _body * 0.85f, Cyan, TextAlignmentOptions.TopLeft, FontStyles.Bold);
+            UIKit.TopStretch(title.rectTransform, _body * 1.3f, 0, 0, 50);
+            _stepsText = UIKit.Label(_sideBody, "", _body * 0.9f, Text, TextAlignmentOptions.TopLeft);
+            UIKit.TopStretch(_stepsText.rectTransform, _body * 4.6f, _body * 1.5f);
+
+            // Fix choices scroll when the screen is small (text is never shrunk to fit).
+            var fixView = UIKit.Node("FixesView", _sideBody);
+            fixView.anchorMin = new Vector2(0f, 0f);
+            fixView.anchorMax = new Vector2(1f, 1f);
+            fixView.offsetMin = new Vector2(0f, _body * 2.6f + 16f);
+            fixView.offsetMax = new Vector2(0f, -_body * 6.4f);
+            fixView.gameObject.AddComponent<RectMask2D>();
+            fixView.gameObject.AddComponent<Image>().color = Palette.Clear;
+            _options = UIKit.Node("Fixes", fixView);
+            _options.anchorMin = new Vector2(0f, 1f);
+            _options.anchorMax = new Vector2(1f, 1f);
+            _options.pivot = new Vector2(0.5f, 1f);
+            _options.sizeDelta = new Vector2(0f, 10f);
+            var fixScroll = fixView.gameObject.AddComponent<ScrollRect>();
+            fixScroll.viewport = fixView;
+            fixScroll.content = _options;
+            fixScroll.horizontal = false;
+            fixScroll.movementType = ScrollRect.MovementType.Clamped;
+            fixScroll.scrollSensitivity = _body * 2f;
+
+            _hintText = UIKit.Label(_sideBody, "", _body * 0.8f, Comment, TextAlignmentOptions.BottomLeft, FontStyles.Italic);
+            _hintText.rectTransform.anchorMin = new Vector2(0f, 0f);
+            _hintText.rectTransform.anchorMax = new Vector2(1f, 0f);
+            _hintText.rectTransform.offsetMin = new Vector2(0f, _body * 2.6f + 20f);
+            _hintText.rectTransform.offsetMax = new Vector2(0f, _body * 5.2f);
+
+            _hintButton = SmallButton(_sideBody, "Dica", Line, Text, Hint);
+            var hrt = (RectTransform)_hintButton.transform;
+            hrt.anchorMin = new Vector2(0f, 0f); hrt.anchorMax = new Vector2(0.48f, 0f);
+            hrt.pivot = new Vector2(0f, 0f); hrt.offsetMin = Vector2.zero; hrt.offsetMax = new Vector2(0, _body * 2.4f);
+            _deliverButton = SmallButton(_sideBody, "Entregar", Green, Bar, Deliver);
+            var drt = (RectTransform)_deliverButton.transform;
+            drt.anchorMin = new Vector2(0.52f, 0f); drt.anchorMax = new Vector2(1f, 0f);
+            drt.pivot = new Vector2(1f, 0f); drt.offsetMin = Vector2.zero; drt.offsetMax = new Vector2(0, _body * 2.4f);
+            _deliverButton.interactable = _step >= 3;
+            if (_step >= 3) _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Entregar R$ {_payFor(_mistakes)}";
+            if (_step == 2) BuildFixes();
+        }
+
+        void BuildCode(RectTransform editor, float top)
+        {
+            _viewport = UIKit.Node("Viewport", editor);
+            UIKit.Stretch(_viewport, 8, 8, top, 8);
+            _viewport.gameObject.AddComponent<RectMask2D>();
+            _viewport.gameObject.AddComponent<Image>().color = Palette.Clear;
+            _rowsRoot = UIKit.Node("Rows", _viewport);
+            _rowsRoot.anchorMin = _rowsRoot.anchorMax = new Vector2(0f, 1f);
+            _rowsRoot.pivot = new Vector2(0f, 1f);
+
+            float rowH = _code * 1.55f, gutter = _code * 2.6f;
+            int longest = 0;
+            foreach (var l in _p.Lines) longest = Mathf.Max(longest, l.Length);
+            float width = gutter + longest * _code * 0.62f + 60f;
+            _rowsRoot.sizeDelta = new Vector2(width, _p.Lines.Length * rowH + 16f);
+
+            _scroll = editor.gameObject.AddComponent<ScrollRect>();
+            _scroll.viewport = _viewport;
+            _scroll.content = _rowsRoot;
+            _scroll.horizontal = true;
+            _scroll.vertical = true;
+            _scroll.movementType = ScrollRect.MovementType.Clamped;
+            _scroll.scrollSensitivity = rowH;
+
+            for (int i = 0; i < _p.Lines.Length; i++)
+            {
+                int index = i;
+                var row = UIKit.Node("Line" + (i + 1), _rowsRoot);
+                row.anchorMin = new Vector2(0f, 1f);
+                row.anchorMax = new Vector2(1f, 1f);
+                row.pivot = new Vector2(0f, 1f);
+                row.offsetMin = new Vector2(0f, -8f - (i + 1) * rowH);
+                row.offsetMax = new Vector2(0f, -8f - i * rowH);
+                var bg = row.gameObject.AddComponent<Image>();
+                bg.color = Palette.Clear;
+                // Selection border: four thin strips (an Outline effect would also thicken the fill).
+                var border = new Image[4];
+                for (int e = 0; e < 4; e++)
+                {
+                    var strip = UIKit.Node("Border", row).gameObject.AddComponent<Image>();
+                    strip.raycastTarget = false;
+                    var rt = strip.rectTransform;
+                    bool horiz = e < 2;
+                    rt.anchorMin = new Vector2(e == 3 ? 1f : 0f, e == 0 ? 1f : 0f);
+                    rt.anchorMax = new Vector2(e == 2 ? 0f : 1f, e == 1 ? 0f : 1f);
+                    rt.pivot = new Vector2(e == 3 ? 1f : 0f, e == 0 ? 1f : 0f);
+                    rt.sizeDelta = horiz ? new Vector2(0f, 3f) : new Vector2(3f, 0f);
+                    rt.anchoredPosition = Vector2.zero;
+                    strip.enabled = false;
+                    border[e] = strip;
+                }
+                var mark = UIKit.Label(row, "", _code * 0.8f, Cyan, TextAlignmentOptions.Left, FontStyles.Bold);
+                mark.font = Mono;
+                UIKit.Place(mark.rectTransform, new Vector2(0f, 0.5f), new Vector2(4, 0), new Vector2(_code, rowH), new Vector2(0f, 0.5f));
+                var num = UIKit.Label(row, (i + 1).ToString(), _code * 0.8f, Comment, TextAlignmentOptions.Right);
+                num.font = Mono;
+                UIKit.Place(num.rectTransform, new Vector2(0f, 0.5f), new Vector2(_code * 0.9f, 0), new Vector2(_code * 1.3f, rowH), new Vector2(0f, 0.5f));
+                var code = UIKit.Label(row, Highlight(_step >= 3 && i == _p.BugLine ? _p.Fixes[0] : _p.Lines[i], _p.Language), _code, Text, TextAlignmentOptions.Left);
+                code.font = Mono;
+                code.textWrappingMode = TextWrappingModes.NoWrap;
+                code.overflowMode = TextOverflowModes.Overflow;
+                UIKit.Stretch(code.rectTransform, gutter, 10, 0, 0);
+                _rows.Add((bg, border, code, mark));
+                if (string.IsNullOrEmpty(_p.Lines[i].Trim())) continue;
+                var btn = row.gameObject.AddComponent<Button>();
+                btn.targetGraphic = bg;
+                var colors = btn.colors;
+                colors.normalColor = Palette.White;
+                colors.highlightedColor = Palette.White;
+                btn.colors = colors;
+                btn.onClick.AddListener(() => PickLine(index));
+                var trigger = row.gameObject.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+                var enter = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerEnter };
+                enter.callback.AddListener(_ => { if (_step == 1) Focus(index, false); });
+                trigger.triggers.Add(enter);
+            }
+            RefreshRows();
+        }
+
+        // ---------------- Gameplay ----------------
+
+        void PickLine(int index)
+        {
+            if (_step != 1) return;
+            Focus(index, true);
+            if (index == _p.BugLine)
+            {
+                _step = 2;
+                Sfx.Play("chime", 0.35f);
+                Log($"<color=#A8B5C8>$</color> marcar linha {index + 1}", $"<color=#6EE7A3>✓ Linha {index + 1} encontrada:</color> é aqui que o resultado sai errado.");
+                RefreshRows();
+                RefreshSteps();
+                BuildFixes();
+            }
+            else
+            {
+                _mistakes++;
+                Sfx.Play("buzz", 0.3f);
+                Log($"<color=#A8B5C8>$</color> marcar linha {index + 1}", $"<color=#FF747C>× Linha {index + 1} está correta.</color> Procure de novo (cada erro reduz um pouco o pagamento).");
+                var row = _rows[index];
+                Tween.Run(0.6f, t => { if (row.bg != null) row.bg.color = Palette.WithAlpha(Error, 0.35f * (1f - t)); }, null, true);
+            }
+        }
+
+        void BuildFixes()
+        {
+            if (_options == null) return;
+            for (int i = _options.childCount - 1; i >= 0; i--) Destroy(_options.GetChild(i).gameObject);
+            _fixButtons.Clear();
+            if (_fixOrder == null)
+            {
+                _fixOrder = new List<int> { 0, 1, 2 };
+                for (int i = _fixOrder.Count - 1; i > 0; i--)
+                {
+                    int j = UnityEngine.Random.Range(0, i + 1);
+                    (_fixOrder[i], _fixOrder[j]) = (_fixOrder[j], _fixOrder[i]);
+                }
+            }
+            float h = Mathf.Max(_body * 2.4f, _code * 0.75f * 2.6f);
+            _options.sizeDelta = new Vector2(0f, _fixOrder.Count * (h + 10f));
+            for (int k = 0; k < _fixOrder.Count; k++)
+            {
+                int fix = _fixOrder[k], slot = k;
+                var b = UIKit.Button(_options, "", Text, Bar, _code * 0.75f, () => PickFix(fix, slot), 12);
+                var rt = (RectTransform)b.transform;
+                UIKit.TopStretch(rt, h, k * (h + 10f));
+                var label = b.GetComponentInChildren<TextMeshProUGUI>();
+                label.font = Mono;
+                label.fontStyle = FontStyles.Normal;
+                label.text = $"<b>{k + 1}.</b> <noparse>{_p.Fixes[fix].Trim()}</noparse>";
+                label.alignment = TextAlignmentOptions.Left;
+                label.textWrappingMode = TextWrappingModes.Normal;
+                label.enableAutoSizing = false;
+                UIKit.Stretch(label.rectTransform, 14, 10, 4, 4);
+                _fixButtons.Add(b);
+            }
+        }
+
+        void PickFix(int fix, int slot)
+        {
+            if (_step != 2) return;
+            if (fix == 0)
+            {
+                _step = 3;
+                var row = _rows[_p.BugLine];
+                row.code.text = Highlight(_p.Fixes[0], _p.Language);
+                Sfx.Play("fanfare", 0.4f);
+                Log($"<color=#A8B5C8>$</color> testar {FileName(_p.Language)}",
+                    "<color=#6EE7A3>✓ Teste do cliente: aprovado.</color>",
+                    "<color=#A8B5C8>Por quê:</color> " + _p.Explanation);
+                foreach (var b in _fixButtons) b.interactable = false;
+                if (_deliverButton != null)
+                {
+                    _deliverButton.interactable = true;
+                    _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Entregar R$ {_payFor(_mistakes)}";
+                    UIKit.Pop((RectTransform)_deliverButton.transform, 0.1f, 0.3f);
+                }
+                RefreshRows();
+                RefreshSteps();
+            }
+            else
+            {
+                _mistakes++;
+                if (slot < _fixButtons.Count)
+                {
+                    _fixButtons[slot].interactable = false;
+                    ((Image)_fixButtons[slot].targetGraphic).color = Palette.WithAlpha(Error, 0.5f);
+                }
+                Sfx.Play("buzz", 0.3f);
+                Log($"<color=#A8B5C8>$</color> testar {FileName(_p.Language)}", "<color=#FF747C>× Teste do cliente: falhou.</color> Essa correção não resolve. Tente outra.");
+            }
+        }
+
+        void Hint()
+        {
+            _hintsUsed++;
+            if (_step == 1)
+            {
+                int from = Mathf.Max(1, _p.BugLine), to = Mathf.Min(_p.Lines.Length, _p.BugLine + 2);
+                _hintText.text = $"Dica: o bug está entre as linhas {from} e {to}. Leia o que cada uma faz com os dados.";
+            }
+            else if (_step == 2)
+            {
+                // Remove one wrong fix.
+                for (int k = 0; k < _fixOrder.Count; k++)
+                    if (_fixOrder[k] != 0 && _fixButtons[k].interactable)
+                    {
+                        _fixButtons[k].interactable = false;
+                        ((Image)_fixButtons[k].targetGraphic).color = Palette.WithAlpha(Comment, 0.4f);
+                        break;
+                    }
+                _hintText.text = "Dica: uma alternativa errada foi riscada.";
+            }
+            else _hintText.text = "Tudo certo! Clique em Entregar.";
+            Sfx.Play("tap", 0.4f);
+        }
+
+        void Deliver()
+        {
+            if (_step < 3) return;
+            _deliver?.Invoke(_mistakes);
+        }
+
+        void AskGiveUp()
+        {
+            Confirm.Show(_root, "Desistir deste freela?", "A energia gasta não volta. O freela continua na lista para depois.",
+                "Desistir", "Continuar", () => _giveUp?.Invoke());
+        }
+
+        // ---------------- Keyboard ----------------
+
+        void Update()
+        {
+            // The screen changed size (window, rotation): rebuild with sizes for the new scale.
+            var canvas = GetComponentInParent<Canvas>();
+            float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
+            if (Mathf.Abs(scale - _builtScale) > 0.01f) { Build(); if (_focusRow >= 0) Focus(_focusRow, true); }
+            if (PauseMenu.IsPaused || transform.Find("Confirm") != null) return;
+            var k = Controls.Kb;
+            if (k == null) return;
+            if (_step == 1)
+            {
+                if (k.downArrowKey.wasPressedThisFrame) MoveFocus(1);
+                if (k.upArrowKey.wasPressedThisFrame) MoveFocus(-1);
+                if ((k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) && _focusRow >= 0) PickLine(_focusRow);
+            }
+            else if (_step == 2)
+            {
+                for (int i = 0; i < 3; i++)
+                    if (k[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame && i < _fixButtons.Count && _fixButtons[i].interactable)
+                        PickFix(_fixOrder[i], i);
+            }
+            else if (k.enterKey.wasPressedThisFrame) Deliver();
+            if (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame) SetZoom(Zoom + 0.1f);
+            if (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame) SetZoom(Zoom - 0.1f);
+        }
+
+        void MoveFocus(int dir)
+        {
+            int i = _focusRow;
+            for (int n = 0; n < _p.Lines.Length; n++)
+            {
+                i = i < 0 ? (dir > 0 ? 0 : _p.Lines.Length - 1) : (i + dir + _p.Lines.Length) % _p.Lines.Length;
+                if (!string.IsNullOrEmpty(_p.Lines[i].Trim())) break;
+            }
+            Focus(i, true);
+        }
+
+        void Focus(int index, bool scroll)
+        {
+            _focusRow = index;
+            RefreshRows();
+            if (!scroll || _scroll == null) return;
+            float rowH = _code * 1.55f, viewH = _viewport.rect.height, y = 8f + index * rowH;
+            var pos = _rowsRoot.anchoredPosition;
+            if (y < pos.y) pos.y = y;
+            else if (y + rowH > pos.y + viewH) pos.y = y + rowH - viewH;
+            _rowsRoot.anchoredPosition = pos;
+        }
+
+        void RefreshRows()
+        {
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                var r = _rows[i];
+                bool bug = _step >= 2 && i == _p.BugLine, fixedRow = _step >= 3 && i == _p.BugLine, focus = _step == 1 && i == _focusRow;
+                r.bg.color = fixedRow ? Palette.WithAlpha(Green, 0.14f) : bug ? Palette.WithAlpha(Number, 0.14f) : focus ? Palette.WithAlpha(Cyan, 0.1f) : Palette.Clear;
+                foreach (var strip in r.border)
+                {
+                    strip.enabled = bug || focus;
+                    strip.color = fixedRow ? Green : bug ? Number : Cyan;
+                }
+                r.mark.text = fixedRow ? "<color=#6EE7A3>✓</color>" : bug ? "<color=#FBBF6A>►</color>" : focus ? "►" : "";
+            }
+        }
+
+        void RefreshSteps()
+        {
+            if (_stepsText == null) return;
+            string S(int n, string text) => _step > n ? $"<color=#6EE7A3>✓ {text}</color>" : _step == n ? $"<b><color=#56E2EA>► {text}</color></b>" : $"<color=#A8B5C8>• {text}</color>";
+            _stepsText.text = S(1, "Encontre a linha com o bug") + "\n" + S(2, "Escolha a correção certa") + "\n" + S(3, "Entregue ao cliente") +
+                              (_step == 2 ? "\n<size=80%><color=#A8B5C8>Teclas 1, 2, 3 escolhem.</color></size>" : "");
+        }
+
+        void RefreshStatus()
+        {
+            if (_status == null) return;
+            var d = Progress.D;
+            _status.text = $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}  ·  {GameData.TierNames[Progress.Tier]}  ·  Rep. {d.reputation:0.#}";
+        }
+
+        void OnEnable() => Progress.Changed += RefreshStatus;
+        void OnDisable() => Progress.Changed -= RefreshStatus;
+
+        void SetZoom(float z)
+        {
+            Zoom = z;
+            Build();
+            if (_focusRow >= 0) Focus(_focusRow, true);
+        }
+
+        void Log(params string[] lines)
+        {
+            _log.AddRange(lines);
+            while (_log.Count > 12) _log.RemoveAt(0);
+            RefreshTerminal();
+        }
+
+        void RefreshTerminal()
+        {
+            if (_terminal != null) _terminal.text = string.Join("\n", _log);
+        }
+
+        // ---------------- Helpers ----------------
+
+        Button SmallButton(Transform parent, string label, Color bg, Color fg, UnityEngine.Events.UnityAction onClick)
+        {
+            var b = UIKit.Button(parent, label, bg, fg, _body * 0.85f, onClick, 12);
+            var t = b.GetComponentInChildren<TextMeshProUGUI>();
+            t.enableAutoSizing = true;
+            t.fontSizeMin = 14;
+            t.fontSizeMax = _body * 0.85f;
+            return b;
+        }
+
+        static void PlaceRight(Button b, float right, float w, float h)
+        {
+            UIKit.Place((RectTransform)b.transform, new Vector2(1f, 0.5f), new Vector2(-right, 0), new Vector2(w, h), new Vector2(1f, 0.5f));
+        }
+
+        public static string FileName(string language)
+        {
+            var l = (language ?? "").ToLowerInvariant();
+            if (l.StartsWith("c#")) l = "c#";
+            switch (l)
+            {
+                case "python": return "main.py";
+                case "javascript": return "app.js";
+                case "java": return "Main.java";
+                case "sql": return "consulta.sql";
+                case "c#": return "Program.cs";
+                case "html": return "index.html";
+                case "css": return "estilo.css";
+                default: return "codigo.txt";
+            }
+        }
+
+        static readonly HashSet<string> PyKw = new HashSet<string> { "def", "return", "if", "elif", "else", "for", "in", "while", "and", "or", "not", "None", "True", "False", "import", "from", "class", "try", "except", "len", "range", "print", "is", "with", "as", "lambda", "break", "continue", "pass" };
+        static readonly HashSet<string> JsKw = new HashSet<string> { "function", "return", "if", "else", "for", "while", "const", "let", "var", "new", "null", "true", "false", "undefined", "of", "in", "await", "async", "class", "this", "typeof", "break", "continue" };
+        static readonly HashSet<string> JavaKw = new HashSet<string> { "public", "private", "static", "void", "int", "double", "boolean", "String", "class", "return", "if", "else", "for", "while", "new", "null", "true", "false", "this", "List", "final", "string", "var", "bool", "foreach", "in", "using", "namespace" };
+        static readonly HashSet<string> SqlKw = new HashSet<string> { "SELECT", "FROM", "WHERE", "AND", "OR", "NOT", "NULL", "IS", "JOIN", "LEFT", "INNER", "ON", "GROUP", "BY", "ORDER", "UPDATE", "SET", "INSERT", "INTO", "VALUES", "COUNT", "AS", "DELETE", "LIMIT", "DESC", "ASC", "IN", "LIKE", "SUM", "AVG", "HAVING", "DISTINCT" };
+
+        // Token colors, with bold keywords and italic comments so color is never the only cue.
+        public static string Highlight(string line, string language)
+        {
+            var lang = (language ?? "").ToLowerInvariant();
+            if (lang.StartsWith("c#")) lang = "c#";
+            var kw = lang == "python" ? PyKw : lang == "javascript" ? JsKw : lang == "java" || lang == "c#" ? JavaKw : lang == "sql" ? SqlKw : null;
+            string comment = lang == "python" ? "#" : lang == "sql" ? "--" : "//";
+            var sb = new StringBuilder();
+            int i = 0;
+            void Emit(string text, string color, string style = null)
+            {
+                if (style != null) sb.Append('<').Append(style).Append('>');
+                if (color != null) sb.Append("<color=").Append(color).Append('>');
+                sb.Append("<noparse>").Append(text).Append("</noparse>");
+                if (color != null) sb.Append("</color>");
+                if (style != null) sb.Append("</").Append(style).Append('>');
+            }
+            while (i < line.Length)
+            {
+                char c = line[i];
+                if (line.Substring(i).StartsWith(comment)) { Emit(line.Substring(i), "#A8B5C8", "i"); break; }
+                if (c == '"' || c == '\'' || c == '`')
+                {
+                    int j = line.IndexOf(c, i + 1);
+                    j = j < 0 ? line.Length - 1 : j;
+                    Emit(line.Substring(i, j - i + 1), "#6EE7A3");
+                    i = j + 1;
+                    continue;
+                }
+                if (char.IsDigit(c))
+                {
+                    int j = i;
+                    while (j < line.Length && (char.IsDigit(line[j]) || line[j] == '.')) j++;
+                    Emit(line.Substring(i, j - i), "#FBBF6A");
+                    i = j;
+                    continue;
+                }
+                if (char.IsLetter(c) || c == '_')
+                {
+                    int j = i;
+                    while (j < line.Length && (char.IsLetterOrDigit(line[j]) || line[j] == '_')) j++;
+                    var word = line.Substring(i, j - i);
+                    bool isKw = kw != null && (kw.Contains(word) || (lang == "sql" && kw.Contains(word.ToUpperInvariant())));
+                    bool isCall = !isKw && j < line.Length && line[j] == '(';
+                    if (isKw) Emit(word, "#C4B5FD", "b");
+                    else if (isCall) Emit(word, "#56E2EA");
+                    else Emit(word, null);
+                    i = j;
+                    continue;
+                }
+                int k = i;
+                while (k < line.Length && !char.IsLetterOrDigit(line[k]) && line[k] != '_' && line[k] != '"' && line[k] != '\'' && line[k] != '`'
+                       && !line.Substring(k).StartsWith(comment)) k++;
+                if (k == i) k = i + 1;
+                Emit(line.Substring(i, k - i), null);
+                i = k;
+            }
+            return sb.ToString();
+        }
+    }
+}
