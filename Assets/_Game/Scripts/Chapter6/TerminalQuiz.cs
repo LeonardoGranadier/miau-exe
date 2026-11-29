@@ -193,7 +193,7 @@ namespace ElGato
         void Update()
         {
             if (_done) return;
-            var k = UnityEngine.InputSystem.Keyboard.current;
+            var k = Controls.Kb;
             if (k == null) return;
             int pressed = k.digit1Key.wasPressedThisFrame ? 0 : k.digit2Key.wasPressedThisFrame ? 1 : k.digit3Key.wasPressedThisFrame ? 2 : -1;
             if (pressed < 0) return;

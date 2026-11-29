@@ -107,7 +107,7 @@ namespace ElGato
 
         protected override void Tick(float dt)
         {
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             if (k == null) return;
             if (k.aKey.wasPressedThisFrame || k.leftArrowKey.wasPressedThisFrame) Decide(true);
             if (k.dKey.wasPressedThisFrame || k.rightArrowKey.wasPressedThisFrame) Decide(false);

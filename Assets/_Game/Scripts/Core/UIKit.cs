@@ -104,6 +104,14 @@ namespace ElGato
             return rt;
         }
 
+        // Keep a world-following label (prompt, bubble) below the top HUD strip and inside the screen.
+        public static Vector2 KeepBelowHud(RectTransform canvas, RectTransform label, Vector2 pos, float hudHeight = 190f)
+        {
+            float top = canvas.rect.height / 2f - hudHeight - label.sizeDelta.y;
+            float half = canvas.rect.width / 2f - label.sizeDelta.x / 2f - 16f;
+            return new Vector2(Mathf.Clamp(pos.x, -half, half), Mathf.Min(pos.y, top));
+        }
+
         public static void Pop(RectTransform rt, float amount = 0.18f, float duration = 0.25f)
         {
             Tween.Run(duration, t =>

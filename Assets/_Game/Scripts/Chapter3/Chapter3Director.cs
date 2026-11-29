@@ -47,7 +47,7 @@ namespace ElGato
         ShopUI _shop;
         Canvas _hud, _overlay, _gameCanvas;
         RectTransform _hudRect, _prompt, _touchRoot, _toast, _goals;
-        TextMeshProUGUI _promptText, _statusText, _goalText, _toastText, _objectiveText;
+        TextMeshProUGUI _promptText, _statusText, _goalText, _toastText, _objectiveText, _pcLine;
         Image _energyFill;
         CanvasGroup _fader;
         Button _interactButton;
@@ -356,7 +356,7 @@ namespace ElGato
             _clerkTarget = clerk;
 
             Vector2 exitPos = painted ? (store ? Img(1610, 600) : Img(110, 600)) : new Vector2(-7f, Floor + 1.2f);
-            Vector2 counterPos = painted ? (store ? Img(980, 600) : Img(1240, 600)) : new Vector2(2.2f, Floor + 1.2f);
+            Vector2 counterPos = painted ? (store ? Img(860, 600) : Img(1240, 600)) : new Vector2(2.2f, Floor + 1.2f);
             Add(loc, "Exit", exitPos, "Voltar pra rua", 0.7f, 2.2f, 3f,
                 () => StartCoroutine(Go(Loc.Street, loc == Loc.Store ? StreetStoreX : StreetMarketX)));
             Add(loc, "Counter", counterPos, store ? "Falar com o vendedor" : "Falar com a Dona Tartaruga", 1.0f, 2.4f, 3.6f,
@@ -415,6 +415,8 @@ namespace ElGato
             _cat.maxX = _roomW / 2f - 0.8f;
             float y = FloorOf(loc);
             _cat.transform.position = new Vector3(_cat.transform.position.x, y, 0f);
+            // Full checklist only at home; elsewhere it would cover shop signs (the status panel has the summary).
+            if (_goals != null) _goals.gameObject.SetActive(loc == Loc.Home);
             _clerkTalk.target = loc == Loc.Store || loc == Loc.Market ? _roots[loc].Find(loc == Loc.Store ? "Papagaio" : "Tartaruga") : null;
             UpdateObjective();
         }
@@ -427,7 +429,7 @@ namespace ElGato
             _hudRect = (RectTransform)_hud.transform;
 
             var panel = UIKit.Panel(_hudRect, "Status", Palette.WithAlpha(Palette.Ink, 0.85f), 24).rectTransform;
-            UIKit.Place(panel, new Vector2(0f, 1f), new Vector2(32, -28), new Vector2(620, 124));
+            UIKit.Place(panel, new Vector2(0f, 1f), new Vector2(32, -28), new Vector2(620, 160));
             _statusText = UIKit.Label(panel, "", 26, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
             UIKit.TopStretch(_statusText.rectTransform, 40, 12, 22, 22);
             var eLabel = UIKit.Label(panel, "ENERGIA", 20, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
@@ -437,6 +439,8 @@ namespace ElGato
             _energyFill = UIKit.Panel(barBg, "EnergyFill", Palette.Glow, 12);
             _energyFill.rectTransform.anchorMin = Vector2.zero;
             _energyFill.rectTransform.pivot = new Vector2(0f, 0.5f);
+            _pcLine = UIKit.Label(panel, "", 22, Palette.Warn, TextAlignmentOptions.Left, FontStyles.Bold);
+            UIKit.TopStretch(_pcLine.rectTransform, 32, 112, 22, 22);
 
             var goals = UIKit.Panel(_hudRect, "Goals", Palette.WithAlpha(Palette.Ink, 0.85f), 24);
             _goals = UIKit.Place(goals.rectTransform, new Vector2(1f, 1f), new Vector2(-32, -28), new Vector2(440, 250));
@@ -510,6 +514,9 @@ namespace ElGato
             }
             sb.Append(missing > 0 ? $"<size=22>Falta juntar: R$ {Mathf.Max(0, missing - d.money)}</size>" : "<size=22><color=#F2B134>Tudo comprado! Monte em casa.</color></size>");
             _goalText.text = sb.ToString();
+            _pcLine.text = missing > 0
+                ? $"PC novo: {d.parts.Count}/{GameData.Parts.Length} peças  ·  falta juntar R$ {Mathf.Max(0, missing - d.money)}"
+                : "PC novo: todas as peças! Monte em casa.";
             UpdateObjective();
         }
 
@@ -600,6 +607,7 @@ namespace ElGato
                 }
                 _sleepingCat.gameObject.SetActive(true);
                 _cat.Visual.gameObject.SetActive(false);
+                _cat.ShowShadow(false);
                 _cat.transform.position = new Vector3(Img(520, 0).x, HomeFloor - 1.2f, 0f);
                 _catTalk.Say("Zzz... compila... compila...", 2f);
                 yield return new WaitForSeconds(1.8f);
@@ -609,6 +617,7 @@ namespace ElGato
             {
                 _sleepingCat.gameObject.SetActive(false);
                 _cat.Visual.gameObject.SetActive(true);
+                _cat.ShowShadow(true);
                 _cat.transform.position = new Vector3(Img(700, 0).x, HomeFloor, 0f);
             }
             Progress.NextDay();
@@ -786,15 +795,7 @@ namespace ElGato
             yield return new WaitForSeconds(0.12f);
         }
 
-        static bool SkipPressed()
-        {
-            var k = Keyboard.current;
-            if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) return true;
-            var m = Mouse.current;
-            if (m != null && m.leftButton.wasPressedThisFrame) return true;
-            var ts = Touchscreen.current;
-            return ts != null && ts.primaryTouch.press.wasPressedThisFrame;
-        }
+        static bool SkipPressed() => Controls.SkipPressed();
 
         IEnumerator TitleCard(string small, string big, string tagline, float hold)
         {
@@ -877,11 +878,11 @@ namespace ElGato
                 _promptText.text = _isTouch ? _focused.prompt : "[E] " + _focused.prompt;
                 var screen = _cam.WorldToScreenPoint(_focused.transform.position + _focused.promptOffset);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(_hudRect, screen, null, out var local);
-                _prompt.anchoredPosition = local;
+                _prompt.anchoredPosition = UIKit.KeepBelowHud(_hudRect, _prompt, local);
             }
             _interactButton.interactable = _focused != null;
 
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
                 TryInteract();
         }

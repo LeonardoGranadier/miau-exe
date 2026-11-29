@@ -1190,6 +1190,7 @@ MonoBehaviour:
   forceTouchControls: 0
   cityArt: {fileID: 21300000, guid: 8af206956561d935ebc60fcdf9352712, type: 3}
   roofArt: {fileID: 21300000, guid: b8261d74747238a589ccdcbd4d5ca3a9, type: 3}
+  moonArt: {fileID: 21300000, guid: cb31b2236a409da2c9e473a2837aa8c3, type: 3}
   runFrames:
   - {fileID: 21300000, guid: 485577fa2d50973a5a0766bf8131def8, type: 3}
   - {fileID: 21300000, guid: a4f8832c59ea089deabae0049c67d231, type: 3}
@@ -1211,6 +1212,7 @@ MonoBehaviour:
   boxArt: {fileID: 21300000, guid: 6ac86975fffbdf1eeb6d4fef213176c4, type: 3}
   bipNormal: {fileID: 21300000, guid: b2dd0ea5bd1f7e557aac7aa483e6f82b, type: 3}
   bipEvil: {fileID: 21300000, guid: 9bbfafba38734beaeae1caf767dcbb62, type: 3}
+  autoPilot: 0
 --- !u!4 &2110732461
 Transform:
   m_ObjectHideFlags: 0

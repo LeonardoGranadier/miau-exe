@@ -62,7 +62,7 @@ namespace ElGato
 
         protected override void Tick(float dt)
         {
-            bool holding = _hold.Held || (Keyboard.current != null && Keyboard.current.spaceKey.isPressed);
+            bool holding = _hold.Held || (Controls.Kb != null && Controls.Kb.spaceKey.isPressed);
             _v += (holding ? 1.7f : -1.7f) * dt;
             _gustTimer -= dt;
             if (_gustTimer <= 0f)

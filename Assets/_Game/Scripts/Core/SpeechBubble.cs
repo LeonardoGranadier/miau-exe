@@ -8,6 +8,7 @@ namespace ElGato
     {
         public Transform target;
         public float headHeight = 3.9f;
+        public float sideOffset = 0.1f; // world units to the right of the target
         public Camera cam;
 
         RectTransform _rt, _canvasRect;
@@ -64,7 +65,7 @@ namespace ElGato
             _group.alpha = Mathf.MoveTowards(_group.alpha, show ? 1f : 0f, Time.deltaTime * 6f);
             if (_group.alpha <= 0f || target == null || cam == null) return;
 
-            var screen = cam.WorldToScreenPoint(target.position + new Vector3(0.1f, headHeight, 0f));
+            var screen = cam.WorldToScreenPoint(target.position + new Vector3(sideOffset, headHeight, 0f));
             RectTransformUtility.ScreenPointToLocalPointInRectangle(_canvasRect, screen, null, out var pos);
             float half = _canvasRect.rect.width / 2f - _rt.sizeDelta.x / 2f - 20f;
             pos.x = Mathf.Clamp(pos.x, -half, half);

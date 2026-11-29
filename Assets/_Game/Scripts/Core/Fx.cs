@@ -57,6 +57,17 @@ namespace ElGato
         }
     }
 
+    public static class Shadow
+    {
+        // Soft contact shadow at the feet. Parent it to the character root (not the animated visual).
+        public static SpriteRenderer Add(Transform parent, float width, int order, Vector2? local = null)
+        {
+            var sr = SpriteFactory.GlowAt("Shadow", parent, local ?? new Vector2(0f, 0.03f), 1f, Palette.WithAlpha(Palette.Ink, 0.55f), order);
+            sr.transform.localScale = new Vector3(width, width * 0.22f, 1f);
+            return sr;
+        }
+    }
+
     // Idle life for sprites that would otherwise stand perfectly still: breathe and bob gently.
     public class Breathe : MonoBehaviour
     {

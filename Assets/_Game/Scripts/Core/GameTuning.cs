@@ -1,0 +1,33 @@
+namespace ElGato
+{
+    // Every gameplay number in one place. Values that depend on difficulty use GameSave.Pick(easy, normal, hard).
+    // Content (jobs, lessons, prices, dialogue) lives in the data classes: JobBoard, GameData, TerminalQuiz.
+    public static class GameTuning
+    {
+        // ---- Chapter 1: job hunt ----
+        public const int RejectionsBeforeOffer = 6;
+
+        // ---- Chapter 2: office minigames ----
+        public static float MinigameTimeScale => GameSave.Pick(1.3f, 1f, 0.85f);
+
+        // ---- Chapter 4: livestream ----
+        public const float BipEvilThreshold = 4f;   // anger at which BIP turns
+        public const float AngerPerYell = 2f, AngerPerRepeat = 0.5f, AngerPerExplain = -1f;
+
+        // ---- Chapter 5: rooftop escape ----
+        public static readonly float[] RunPhaseLength = { 320f, 360f, 420f };
+        public static readonly float[] RunPhaseSpeed = { 9f, 11f, 13f };
+        public static int RunHearts => GameSave.Pick(5, 3, 2);
+        public static float RunSpeedScale => GameSave.Pick(0.85f, 1f, 1.12f);
+        public static float RunGapScale => GameSave.Pick(1.25f, 1f, 0.9f);
+        public const float RunGravity = -46f, RunJumpSpeed = 17f, RunSlideTime = 0.7f;
+        public const float RunInvulnAfterHit = 1.4f;
+
+        // ---- Chapter 6: tower and boss ----
+        public static int BossHearts => GameSave.Pick(5, 3, 2);
+        public static float BossWarnScale => GameSave.Pick(1.35f, 1f, 0.8f);
+        public static float GuardVision => GameSave.Pick(2.4f, 3.0f, 3.4f);
+        public static float GuardSpeedScale => GameSave.Pick(0.85f, 1f, 1.15f);
+        public const float BossJumpSpeed = 13f, BossGravity = -38f;
+    }
+}

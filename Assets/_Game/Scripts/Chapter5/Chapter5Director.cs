@@ -18,7 +18,7 @@ namespace ElGato
         [SerializeField] Material spriteMaterial;
         [SerializeField] bool forceTouchControls;
         [Header("Backgrounds")]
-        [SerializeField] Sprite cityArt, roofArt;
+        [SerializeField] Sprite cityArt, roofArt, moonArt;
         [Header("El Gato")]
         [SerializeField] Sprite[] runFrames;
         [SerializeField] Sprite jumpArt, slideArt, scaredArt;
@@ -42,9 +42,9 @@ namespace ElGato
         }
 
         const float CamY = 0.6f, ViewH = 9.2f, CatX = -5f;
-        const float Gravity = -46f, JumpSpeed = 17f, SlideTime = 0.7f;
-        static readonly float[] PhaseLength = { 320f, 360f, 420f };
-        static readonly float[] PhaseSpeed = { 9f, 11f, 13f };
+        const float Gravity = GameTuning.RunGravity, JumpSpeed = GameTuning.RunJumpSpeed, SlideTime = GameTuning.RunSlideTime;
+        static float[] PhaseLength => GameTuning.RunPhaseLength;
+        static float[] PhaseSpeed => GameTuning.RunPhaseSpeed;
         static readonly string[] PhaseTitle = { "FASE 1: Os telhados", "FASE 2: Os drones acordaram", "FASE 3: Todas as máquinas" };
 
         Camera _cam;
@@ -60,6 +60,7 @@ namespace ElGato
         int _frame;
         bool _grounded = true, _shield;
         Sprite _lastCatSprite;
+        SpriteRenderer _shadow;
         float _lastCatHeight;
 
         // Run state
@@ -72,8 +73,8 @@ namespace ElGato
         RectTransform _hudRect, _progressFill, _touchRoot, _toast;
         TextMeshProUGUI _distText, _fishText, _toastText;
         Image[] _heartImgs = new Image[5];
-        static int MaxHearts => GameSave.Pick(5, 3, 2);
-        static float SpeedScale => GameSave.Pick(0.85f, 1f, 1.12f);
+        static int MaxHearts => GameTuning.RunHearts;
+        static float SpeedScale => GameTuning.RunSpeedScale;
         Image _shieldIcon;
         CanvasGroup _fader;
         SpeechBubble _catTalk, _bipTalk;
@@ -126,6 +127,13 @@ namespace ElGato
         void BuildLayers()
         {
             if (cityArt != null) Tiles(_cityTiles, cityArt, 0, "City");
+            if (moonArt != null)
+            {
+                // One moon, fixed in the sky (the repeating city tiles no longer carry their own)
+                var moon = SpriteFactory.Make("Moon", null, moonArt, new Vector3(3.4f, CamY + 3.0f, 0f), 1);
+                float mk = 1.5f / moonArt.bounds.size.y;
+                moon.transform.localScale = new Vector3(mk, mk, 1f);
+            }
             if (roofArt != null) Tiles(_roofTiles, roofArt, 5, "Roof");
             else SpriteFactory.Rect("RoofPlaceholder", null, new Vector2(0, _ground - 3f), new Vector2(60, 6), Palette.Wall, 5);
         }
@@ -145,6 +153,7 @@ namespace ElGato
             _catT = go.transform;
             _catT.position = new Vector3(CatX, _ground, 0f);
             _catSr = SpriteFactory.Make("Art", _catT, runFrames != null && runFrames.Length > 0 ? runFrames[0] : SpriteFactory.Solid, Vector3.zero, 30);
+            _shadow = Shadow.Add(null, 1.4f, 29, new Vector2(CatX, _ground + 0.03f));
             SetCatSprite(runFrames != null && runFrames.Length > 0 ? runFrames[0] : null, 3.0f);
             if (boxArt != null)
             {
@@ -233,7 +242,7 @@ namespace ElGato
         {
             float x = _cam.orthographicSize * _cam.aspect + 3f;
             float roll = UnityEngine.Random.value;
-            float gapScale = Mathf.Lerp(1.15f, 0.9f, _phase / 2f) * GameSave.Pick(1.25f, 1f, 0.9f);
+            float gapScale = Mathf.Lerp(1.15f, 0.9f, _phase / 2f) * GameTuning.RunGapScale;
 
             if (_phase == 0)
             {
@@ -310,14 +319,14 @@ namespace ElGato
 
         bool JumpPressed()
         {
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             bool key = k != null && (k.spaceKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame || k.upArrowKey.wasPressedThisFrame);
             return key || (_jumpBtn != null && _jumpBtn.Held && !_jumpWasHeld);
         }
 
         bool JumpHeld()
         {
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             return (k != null && (k.spaceKey.isPressed || k.wKey.isPressed || k.upArrowKey.isPressed)) || (_jumpBtn != null && _jumpBtn.Held);
         }
 
@@ -345,7 +354,7 @@ namespace ElGato
 #if UNITY_EDITOR
             if (autoPilot && _autoSlide) return true;
 #endif
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             return (k != null && (k.sKey.isPressed || k.downArrowKey.isPressed)) || (_slideBtn != null && _slideBtn.Held);
         }
 
@@ -393,6 +402,9 @@ namespace ElGato
                 }
             }
             _catT.position = new Vector3(CatX, _ground + _catY, 0f);
+            float sh = Mathf.Clamp01(1f - _catY / 4f);
+            _shadow.transform.localScale = new Vector3(1.4f * (0.5f + 0.5f * sh), 1.4f * 0.22f * (0.5f + 0.5f * sh), 1f);
+            _shadow.color = Palette.WithAlpha(Palette.Ink, 0.55f * sh);
             _jumpWasHeld = _jumpBtn != null && _jumpBtn.Held;
 
             // Sprite
@@ -498,7 +510,7 @@ namespace ElGato
         void Hit(Thing th)
         {
             _hits++;
-            _invuln = 1.4f;
+            _invuln = GameTuning.RunInvulnAfterHit;
             Fx.Sparks((Vector2)_catT.position + Vector2.up * 1.3f, 10);
             StartCoroutine(Shake(0.25f, 0.18f));
             if (_shield)
@@ -642,7 +654,7 @@ namespace ElGato
             UIKit.Pop(a.rectTransform, 0.1f, 0.4f);
             while (!again)
             {
-                var k = Keyboard.current;
+                var k = Controls.Kb;
                 if (k != null && (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) again = true;
                 yield return null;
             }
@@ -838,9 +850,7 @@ namespace ElGato
             while (t < seconds)
             {
                 t += Time.deltaTime;
-                var k = Keyboard.current;
-                if (t > 0.35f && ((k != null && (k.eKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) ||
-                                  (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame))) break;
+                if (t > 0.35f && Controls.SkipPressed()) break;
                 yield return null;
             }
             who.Hide();

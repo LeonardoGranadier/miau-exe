@@ -40,6 +40,7 @@ namespace ElGato
             {
                 Build();
                 StartCoroutine(BlinkLoop());
+                Shadow = ElGato.Shadow.Add(transform, 1.5f, O - 1);
                 return;
             }
             _visual = new GameObject("Visual").transform;
@@ -48,7 +49,12 @@ namespace ElGato
             _artHeight = height;
             _art = SpriteFactory.Make("Art", _visual, art, Vector3.zero, artOrder);
             ShowSprite(art, false, true);
+            Shadow = ElGato.Shadow.Add(transform, height * 0.42f, artOrder - 1);
         }
+
+        // Contact shadow under the feet. Hide it when the character is not standing on the floor (sitting, asleep).
+        public SpriteRenderer Shadow { get; private set; }
+        public void ShowShadow(bool on) { if (Shadow != null) Shadow.enabled = on; }
 
         // Optional drawn poses and walk cycle (any can be null).
         public void SetPoseArt(Sprite[] walk, Sprite phone, Sprite angry, Sprite happy, Sprite typing)
@@ -218,7 +224,7 @@ namespace ElGato
             float x = 0f;
             if (inputEnabled)
             {
-                var k = Keyboard.current;
+                var k = Controls.Kb;
                 if (k != null)
                 {
                     if (k.aKey.isPressed || k.leftArrowKey.isPressed) x -= 1f;

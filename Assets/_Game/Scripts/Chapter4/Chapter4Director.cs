@@ -32,7 +32,7 @@ namespace ElGato
 
         const float CamY = 0.6f, RoomH = 9.2f;
         static readonly Vector2 SeatPos = new Vector2(2.4f, -0.445f);
-        const int EvilThreshold = 4;
+        const float EvilThreshold = GameTuning.BipEvilThreshold;
 
         class Request
         {
@@ -202,7 +202,7 @@ namespace ElGato
             _cat.inputEnabled = false;
 
             _bip = SpriteFactory.Make("BIP", null, bipNormal != null ? bipNormal : SpriteFactory.Glow, Vector3.zero, 30);
-            _bipHome = Img(700, 330);
+            _bipHome = Img(905, 285); // over the desk, clear of the posters
             _bip.transform.position = _bipHome;
             SetBipSprite(bipNormal, 2.2f);
             _bip.gameObject.SetActive(false);
@@ -238,15 +238,15 @@ namespace ElGato
 
             // Shared screen: the game being made
             _stream = UIKit.Panel(_hudRect, "SharedScreen", Palette.WithAlpha(Palette.Ink, 0.92f), 20).rectTransform;
-            UIKit.Place(_stream, new Vector2(0f, 1f), new Vector2(24, -104), new Vector2(620, 440));
+            UIKit.Place(_stream, new Vector2(0f, 1f), new Vector2(24, -104), new Vector2(540, 392));
             _previewCaption = UIKit.Label(_stream, "Tela compartilhada", 22, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);
             UIKit.TopStretch(_previewCaption.rectTransform, 34, 6, 16, 16);
             _preview = UIKit.Node("Game", _stream).gameObject.AddComponent<Image>();
             _preview.preserveAspect = true;
             _preview.raycastTarget = false;
-            UIKit.TopStretch(_preview.rectTransform, 330, 42, 10, 10);
+            UIKit.TopStretch(_preview.rectTransform, 286, 42, 10, 10);
             _patchText = UIKit.Label(_stream, "", 21, Palette.Warn, TextAlignmentOptions.TopLeft);
-            UIKit.TopStretch(_patchText.rectTransform, 62, 374, 16, 16);
+            UIKit.TopStretch(_patchText.rectTransform, 62, 330, 16, 16);
             _stream.gameObject.SetActive(false);
 
             // Yell counter (the number that matters)
@@ -259,7 +259,7 @@ namespace ElGato
             _chat = ChatFeed.Create(_hudRect, avatars);
 
             _choices = UIKit.Node("Choices", _hudRect);
-            UIKit.Place(_choices, new Vector2(0.5f, 0f), new Vector2(-230, 30), new Vector2(1300, 120), new Vector2(0.5f, 0f));
+            UIKit.Place(_choices, new Vector2(0.5f, 0f), new Vector2(-210, 30), new Vector2(1300, 120), new Vector2(0.5f, 0f));
 
             _toast = UIKit.Panel(_hudRect, "Toast", Palette.Warn, 22).rectTransform;
             UIKit.Place(_toast, new Vector2(0.5f, 1f), new Vector2(-120, 200), new Vector2(760, 90), new Vector2(0.5f, 0f));
@@ -427,7 +427,7 @@ namespace ElGato
             if (choice == 0)
             {
                 _yells++;
-                _anger += 2f;
+                _anger += GameTuning.AngerPerYell;
                 UpdateYells();
                 UIKit.Pop((RectTransform)_yellText.transform.parent, 0.2f, 0.3f);
                 _viewers += 30 * _live;
@@ -449,7 +449,7 @@ namespace ElGato
             }
             else if (choice == 1)
             {
-                _anger += 0.5f;
+                _anger += GameTuning.AngerPerRepeat;
                 _viewers += 5 * _live;
                 yield return Stand(CatController.Pose.Facepalm);
                 yield return Cat("BIP... faz de novo. Igual.");
@@ -461,7 +461,7 @@ namespace ElGato
             }
             else
             {
-                _anger = Mathf.Max(0f, _anger - 1f);
+                _anger = Mathf.Max(0f, _anger + GameTuning.AngerPerExplain);
                 _quality++;
                 _viewers += 10 * _live;
                 yield return Stand(CatController.Pose.Stream);
@@ -634,12 +634,14 @@ namespace ElGato
             _cat.transform.position = new Vector3(SeatPos.x, FloorY - SeatPos.y, 0f);
             _cat.FaceRight();
             _cat.SetPose(CatController.Pose.Typing);
+            _cat.ShowShadow(false);
             if (_chairArm != null) _chairArm.enabled = true;
         }
 
         IEnumerator Stand(CatController.Pose pose)
         {
             if (_chairArm != null) _chairArm.enabled = false;
+            _cat.ShowShadow(true);
             _cat.transform.position = new Vector3(Img(1185, 0).x, FloorY, 0f);
             _cat.FaceRight(false);
             _cat.SetPose(pose);
@@ -677,7 +679,7 @@ namespace ElGato
             Sfx.Play("chime", 0.35f);
             while (result < 0)
             {
-                var k = Keyboard.current;
+                var k = Controls.Kb;
                 if (k != null)
                 {
                     if (k.digit1Key.wasPressedThisFrame) result = 0;
@@ -718,15 +720,7 @@ namespace ElGato
             yield return new WaitForSeconds(0.12f);
         }
 
-        static bool SkipPressed()
-        {
-            var k = Keyboard.current;
-            if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) return true;
-            var m = Mouse.current;
-            if (m != null && m.leftButton.wasPressedThisFrame) return true;
-            var ts = Touchscreen.current;
-            return ts != null && ts.primaryTouch.press.wasPressedThisFrame;
-        }
+        static bool SkipPressed() => Controls.SkipPressed();
 
         IEnumerator Toast(string text, float hold)
         {

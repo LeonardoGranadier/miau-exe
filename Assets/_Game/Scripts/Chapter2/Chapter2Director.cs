@@ -633,15 +633,7 @@ namespace ElGato
             yield return Wait(0.12f);
         }
 
-        static bool SkipPressed()
-        {
-            var k = Keyboard.current;
-            if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) return true;
-            var m = Mouse.current;
-            if (m != null && m.leftButton.wasPressedThisFrame) return true;
-            var ts = Touchscreen.current;
-            return ts != null && ts.primaryTouch.press.wasPressedThisFrame;
-        }
+        static bool SkipPressed() => Controls.SkipPressed();
 
         // ---------------- Cards ----------------
 
@@ -743,11 +735,11 @@ namespace ElGato
                 _prompt.GetComponent<Image>().color = isTask ? Palette.Warn : Palette.Paper;
                 var screen = _cam.WorldToScreenPoint(_focused.transform.position + _focused.promptOffset);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(_hudRect, screen, null, out var local);
-                _prompt.anchoredPosition = local;
+                _prompt.anchoredPosition = UIKit.KeepBelowHud(_hudRect, _prompt, local);
             }
             _interactButton.interactable = _focused != null;
 
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
                 TryInteract();
         }

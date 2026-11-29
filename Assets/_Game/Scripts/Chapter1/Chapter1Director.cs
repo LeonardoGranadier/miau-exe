@@ -412,7 +412,7 @@ namespace ElGato
         {
             var canvas = UIKit.CreateCanvas("PhoneCanvas", 20);
             _phone = PhoneApp.Create(canvas.transform);
-            _phone.rejectionsToApproval = 6;
+            _phone.rejectionsToApproval = GameTuning.RejectionsBeforeOffer;
             _phone.SetPortraits(catPhone, catAngry, catHappy);
             _phone.Rejected += OnRejected;
             _phone.Approved += OnApproved;
@@ -492,6 +492,7 @@ namespace ElGato
             _cat.transform.position = new Vector3(seatPos.x, _floorY - seatPos.y, 0f);
             _cat.FaceRight();
             _cat.SetPose(CatController.Pose.Typing);
+            _cat.ShowShadow(false);
             if (_chairArm != null) _chairArm.enabled = true;
             Say(line, 3.2f);
             for (int i = 0; i < 12; i++)
@@ -500,6 +501,7 @@ namespace ElGato
                 yield return Wait(0.27f);
             }
             _cat.ClearPose();
+            _cat.ShowShadow(true);
             if (_chairArm != null) _chairArm.enabled = false;
             _cat.transform.position = new Vector3(seatPos.x + 0.6f, back.y, 0f);
             _cat.inputEnabled = true;
@@ -591,7 +593,7 @@ namespace ElGato
             if (_state == State.Explore) UpdateInteraction();
             else if (_state == State.Phone)
             {
-                var k = Keyboard.current;
+                var k = Controls.Kb;
                 if (k != null && k.escapeKey.wasPressedThisFrame) _phone.Close();
             }
             if (!_hintDismissed && _cat.IsMoving && _hint.gameObject.activeSelf && Time.time > 9f) DismissHint();
@@ -646,11 +648,11 @@ namespace ElGato
             if (_focused != null)
             {
                 _promptText.text = _isTouch ? _focused.prompt : "[E] " + _focused.prompt;
-                _prompt.anchoredPosition = WorldToHud(_focused.transform.position + _focused.promptOffset);
+                _prompt.anchoredPosition = UIKit.KeepBelowHud(_hudRect, _prompt, WorldToHud(_focused.transform.position + _focused.promptOffset));
             }
             _interactButton.interactable = _focused != null;
 
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame))
                 TryInteract();
         }

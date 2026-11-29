@@ -28,7 +28,7 @@ namespace ElGato
         {
             var panel = UIKit.Panel(parent, "Chat", Palette.WithAlpha(Palette.Ink, 0.88f), 24);
             var rt = panel.rectTransform;
-            UIKit.Place(rt, new Vector2(1f, 0.5f), new Vector2(-24, -20), new Vector2(470, 880), new Vector2(1f, 0.5f));
+            UIKit.Place(rt, new Vector2(1f, 0f), new Vector2(-20, 20), new Vector2(400, 620), new Vector2(1f, 0f));
             var feed = rt.gameObject.AddComponent<ChatFeed>();
             feed._avatars = avatars;
             var title = UIKit.Label(rt, "CHAT AO VIVO", 26, Palette.Paper, TextAlignmentOptions.Left, FontStyles.Bold);

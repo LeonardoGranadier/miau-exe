@@ -25,8 +25,8 @@ namespace ElGato
             g.minX = minX;
             g.maxX = maxX;
             g._dir = startRight ? 1f : -1f;
-            g.vision = GameSave.Pick(2.4f, 3.0f, 3.4f);
-            g.speed *= GameSave.Pick(0.85f, 1f, 1.15f);
+            g.vision = GameTuning.GuardVision;
+            g.speed *= GameTuning.GuardSpeedScale;
             g._startX = x;
             g._startDir = g._dir;
             g._visual = new GameObject("Visual").transform;
@@ -35,6 +35,7 @@ namespace ElGato
             g._sr = SpriteFactory.Make("Art", g._visual, first, Vector3.zero, 26);
             float k = height / first.bounds.size.y;
             g._sr.transform.localScale = new Vector3(k, k, 1f);
+            Shadow.Add(go.transform, height * 0.5f, 25);
             // Flashlight cone: a stretched red glow in front, at eye height
             g._cone = SpriteFactory.GlowAt("Cone", g._visual, new Vector2(g.vision * 0.55f, height * 0.62f), 1f, Palette.WithAlpha(Palette.Live, 0.32f), 25);
             g._cone.transform.localScale = new Vector3(g.vision * 1.3f, height * 0.75f, 1f);

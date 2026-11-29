@@ -78,7 +78,7 @@ namespace ElGato
 
         protected override void Tick(float dt)
         {
-            if (Keyboard.current != null && Keyboard.current.spaceKey.wasPressedThisFrame) Poke();
+            if (Controls.Kb != null && Controls.Kb.spaceKey.wasPressedThisFrame) Poke();
             float elapsed = Duration - TimeLeft;
             _sleep += (0.18f + 0.04f * elapsed) * dt;
 

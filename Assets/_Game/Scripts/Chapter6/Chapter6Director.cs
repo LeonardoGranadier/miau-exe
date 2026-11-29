@@ -40,15 +40,16 @@ namespace ElGato
 
         State _state = State.Cutscene;
         Camera _cam;
-        SpriteRenderer _bg, _boss, _bip, _shieldFx;
+        SpriteRenderer _bg, _boss, _bip, _shieldFx, _faceGlow;
+        Coroutine _facePulse;
         CatController _cat;
         SpeechBubble _catTalk, _bipTalk, _bossTalk;
         Canvas _hud, _screens, _overlay;
         RectTransform _hudRect, _prompt, _touchRoot, _objective, _toast, _bossBar, _bossFill, _heartsPanel;
         TextMeshProUGUI _promptText, _objectiveText, _toastText;
         Image[] _heartImgs = new Image[5];
-        static int MaxHearts => GameSave.Pick(5, 3, 2);
-        static float WarnScale => GameSave.Pick(1.35f, 1f, 0.8f);
+        static int MaxHearts => GameTuning.BossHearts;
+        static float WarnScale => GameTuning.BossWarnScale;
         Image _redFlash;
         CanvasGroup _fader;
         Button _interactButton;
@@ -160,8 +161,10 @@ namespace ElGato
 
             _boss = SpriteFactory.Make("CentralAI", null, bossArt != null ? bossArt : SpriteFactory.Glow, Vector3.zero, 15);
             SetSpriteHeight(_boss, _boss.sprite, 3.6f);
-            Breathe.On(_boss.transform, 0.025f, 1.6f);
+            _boss.enabled = false; // the face is already painted in the core room; this object is its anchor
             _boss.gameObject.SetActive(false);
+            _faceGlow = SpriteFactory.GlowAt("FaceGlow", null, Vector2.zero, 1f, Palette.WithAlpha(Palette.Live, 0f), 14);
+            _faceGlow.gameObject.SetActive(false);
 
             if (bipHero != null)
             {
@@ -366,7 +369,7 @@ namespace ElGato
                 {
                     _guards.Add(Guard.Create(guardFrames, Img(620, 0).x, _floorY, Img(430, 0).x, Img(800, 0).x, 3.0f, false));
                     _guards.Add(Guard.Create(guardFrames, Img(1180, 0).x, _floorY, Img(960, 0).x, Img(1400, 0).x, 3.0f, true));
-                    _guards[1].speed = 2.1f * GameSave.Pick(0.85f, 1f, 1.15f);
+                    _guards[1].speed = 2.1f * GameTuning.GuardSpeedScale;
                 }
                 foreach (var hx in new[] { 450f, 1230f })
                 {
@@ -489,8 +492,16 @@ namespace ElGato
             PlaceCat(250);
             ShowBip(_kind);
             _boss.gameObject.SetActive(true);
-            _boss.transform.position = Img(836, 300);
-            _boss.color = Palette.White;
+            _boss.transform.position = Img(853, 335); // the painted face in Room_Core
+            _bossTalk.target = _faceGlow.transform;   // speak from beside the face, not above it (HUD lives up there)
+            _bossTalk.headHeight = -0.6f;
+            _bossTalk.sideOffset = 4.4f;
+            _faceGlow.transform.position = Img(853, 317);
+            _faceGlow.gameObject.SetActive(true);
+            _faceGlow.transform.position = Img(853, 317);
+            float px = _roomW / 1672f;
+            _faceGlow.transform.localScale = new Vector3(330f * px, 250f * px, 1f);
+            _facePulse = StartCoroutine(FacePulse());
             yield return Fade(1f, 0f, 0.8f);
 
             if (_kind)
@@ -541,8 +552,7 @@ namespace ElGato
                     float tx = Mathf.Abs(_cat.transform.position.x - Img(500, 0).x) > 4f ? 500f : 1200f;
                     bool? hackResult = null;
                     var term = AddSpot("Terminal", tx, 1.6f, "Hackear!", 0.8f, () => StartCoroutine(Hack(TerminalQuiz.Boss[wave], r => hackResult = r)), Palette.Glow);
-                    var termMark = SpriteFactory.ShapeAt("TerminalStand", term.transform, 0.9f, 1.2f, 0.1f, Palette.Ink, new Vector2(0f, -0.6f), 16);
-                    SpriteFactory.ShapeAt("TerminalScreen", term.transform, 0.7f, 0.45f, 0.06f, Palette.Glow, new Vector2(0f, -0.25f), 17);
+                    BuildTerminal(term.transform);
                     term.glowAlpha = 0.6f;
                     Objective("TERMINAL ABERTO! Corra até ele e hackeie (E)");
                     if (_kind) _bipTalk.Say("Terminal liberado! Vai, vai!", 2f);
@@ -693,6 +703,41 @@ namespace ElGato
             _shieldFx.gameObject.SetActive(false);
         }
 
+        // Slow red "breathing" over the painted face, so the room itself feels alive.
+        IEnumerator FacePulse()
+        {
+            while (true)
+            {
+                _faceGlow.color = Palette.WithAlpha(Palette.Live, 0.28f + 0.14f * Mathf.Sin(Time.time * 2.4f));
+                yield return null;
+            }
+        }
+
+        void StopFace()
+        {
+            if (_facePulse != null) StopCoroutine(_facePulse);
+            _facePulse = null;
+            _faceGlow.gameObject.SetActive(false);
+        }
+
+        // A server console drawn in the room's style: metal pedestal, angled screen with code, status LED.
+        void BuildTerminal(Transform parent)
+        {
+            float baseY = _floorY - parent.position.y;
+            SpriteFactory.GlowAt("TermGlow", parent, new Vector2(0f, baseY + 1.1f), 1f, Palette.WithAlpha(Palette.Glow, 0.35f), 15)
+                .transform.localScale = new Vector3(2.6f, 2.2f, 1f);
+            SpriteFactory.ShapeAt("TermFoot", parent, 1.1f, 0.22f, 0.08f, Palette.Chair, new Vector2(0f, baseY + 0.11f), 16, 0f, Palette.Ink, 0.05f);
+            SpriteFactory.ShapeAt("TermColumn", parent, 0.38f, 0.95f, 0.06f, Palette.Wall, new Vector2(0f, baseY + 0.65f), 16, 0f, Palette.Ink, 0.05f);
+            SpriteFactory.ShapeAt("TermStripe", parent, 0.38f, 0.12f, 0.02f, Palette.Warn, new Vector2(0f, baseY + 0.45f), 17, 0f, Palette.Ink, 0.02f);
+            var head = SpriteFactory.ShapeAt("TermHead", parent, 1.45f, 0.95f, 0.12f, Palette.Ink, new Vector2(0f, baseY + 1.5f), 17, -8f, Palette.Glow, 0.06f).transform;
+            SpriteFactory.ShapeAt("TermScreen", head, 1.18f, 0.66f, 0.06f, Palette.CodeLine, new Vector2(0f, 0.03f), 18, 0f, Palette.Ink, 0.02f);
+            float[] lines = { 0.7f, 0.45f, 0.85f, 0.55f };
+            for (int i = 0; i < lines.Length; i++)
+                SpriteFactory.ShapeAt("Code", head, lines[i], 0.06f, 0.03f, Palette.Glow, new Vector2(-0.5f + lines[i] / 2f, 0.22f - i * 0.14f), 19, 0f, Palette.Glow, 0f);
+            var led = SpriteFactory.ShapeAt("Led", head, 0.12f, 0.12f, 0.06f, Palette.Success, new Vector2(0.58f, -0.36f), 19, 0f, Palette.Ink, 0.02f);
+            Breathe.On(led.transform, 0.25f, 6f);
+        }
+
         IEnumerator BossHurt()
         {
             Sfx.Play("fanfare", 0.4f);
@@ -702,11 +747,11 @@ namespace ElGato
             while (t < 0.8f)
             {
                 t += Time.deltaTime;
-                _boss.color = Mathf.Repeat(t * 8f, 1f) < 0.5f ? Palette.Live : Palette.White;
-                _boss.transform.position = home + new Vector3(UnityEngine.Random.Range(-0.2f, 0.2f), UnityEngine.Random.Range(-0.1f, 0.1f), 0f);
+                _faceGlow.color = Mathf.Repeat(t * 8f, 1f) < 0.5f ? Palette.WithAlpha(Palette.Live, 0.85f) : Palette.WithAlpha(Palette.Paper, 0.75f);
+                _cam.transform.position = new Vector3(UnityEngine.Random.Range(-0.12f, 0.12f), CamY + UnityEngine.Random.Range(-0.08f, 0.08f), -10f);
                 yield return null;
             }
-            _boss.color = Palette.White;
+            _cam.transform.position = new Vector3(0f, CamY, -10f);
             _boss.transform.position = home;
             string[] lines = _kind
                 ? new[] { "Os drones... desligaram?", "Minhas telas... apagando...", "Isso... não está nas minhas regras..." }
@@ -722,6 +767,7 @@ namespace ElGato
             {
                 yield return Say(_bossTalk, "Nova regra carregada: \"se o humano gritar... conversar.\"");
                 _boss.gameObject.SetActive(false);
+                StopFace();
                 Sfx.Play("chime", 0.6f);
                 yield return Fade(0f, 1f, 0.15f);
                 if (coreRestoredArt != null) _bg.sprite = coreRestoredArt;
@@ -746,10 +792,12 @@ namespace ElGato
                     t += Time.deltaTime;
                     float k = 1f - Mathf.Clamp01(t / 1.6f) * 0.7f;
                     _bg.color = new Color(k, k, k, 1f);
-                    _boss.color = Palette.WithAlpha(Palette.White, 1f - t / 1.6f);
+                    if (_facePulse != null) { StopCoroutine(_facePulse); _facePulse = null; }
+                    _faceGlow.color = Palette.WithAlpha(Palette.Live, 0.45f * (1f - t / 1.6f));
                     yield return null;
                 }
                 _boss.gameObject.SetActive(false);
+                StopFace();
                 ShowBip(false);
                 _bip.gameObject.SetActive(false);
                 _cat.SetPose(CatController.Pose.Happy);
@@ -900,7 +948,7 @@ namespace ElGato
                 if (_hiddenAt == null)
                     foreach (var g in _guards)
                         if (g != null && g.Sees(_cat.transform.position.x)) { _caught = true; _state = State.Busy; break; }
-                var k = Keyboard.current;
+                var k = Controls.Kb;
                 if (k != null && (k.sKey.wasPressedThisFrame || k.downArrowKey.wasPressedThisFrame))
                 {
                     if (_hiddenAt != null) ToggleHide(_hiddenAt);
@@ -931,19 +979,19 @@ namespace ElGato
         void UpdateJump()
         {
             float dt = Time.deltaTime;
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             bool pressed = (k != null && (k.spaceKey.wasPressedThisFrame || k.wKey.wasPressedThisFrame || k.upArrowKey.wasPressedThisFrame))
                            || (_jumpBtn != null && _jumpBtn.Held && !_jumpWas);
             _jumpWas = _jumpBtn != null && _jumpBtn.Held;
             if (_quizOpen) return;
             if (pressed && _catY <= 0.001f)
             {
-                _vy = 13f;
+                _vy = GameTuning.BossJumpSpeed;
                 Sfx.Play("send", 0.25f);
             }
             if (_catY > 0f || _vy > 0f)
             {
-                _vy += -38f * dt;
+                _vy += GameTuning.BossGravity * dt;
                 _catY = Mathf.Max(0f, _catY + _vy * dt);
                 if (_catY <= 0f) _vy = 0f;
             }
@@ -951,6 +999,7 @@ namespace ElGato
             else if (_catY <= 0f && _vy == 0f) { if (_wasAir) _cat.ClearPose(); }
             _wasAir = _catY > 0.05f;
             _cat.transform.position = new Vector3(_cat.transform.position.x, _floorY + _catY, 0f);
+            if (_cat.Shadow != null) _cat.Shadow.transform.localPosition = new Vector3(0f, 0.03f - _catY, 0f);
         }
 
         bool _jumpWas, _wasAir;
@@ -988,10 +1037,10 @@ namespace ElGato
                 _promptText.text = _isTouch ? _focused.prompt : "[E] " + _focused.prompt;
                 var screen = _cam.WorldToScreenPoint(_focused.transform.position + _focused.promptOffset);
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(_hudRect, screen, null, out var local);
-                _prompt.anchoredPosition = local;
+                _prompt.anchoredPosition = UIKit.KeepBelowHud(_hudRect, _prompt, local);
             }
             _interactButton.interactable = _focused != null;
-            var k = Keyboard.current;
+            var k = Controls.Kb;
             if (k != null && (k.eKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) TryInteract();
         }
 
@@ -1044,15 +1093,7 @@ namespace ElGato
             yield return Wait(0.12f);
         }
 
-        static bool SkipPressed()
-        {
-            var k = Keyboard.current;
-            if (k != null && (k.eKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) return true;
-            var m = Mouse.current;
-            if (m != null && m.leftButton.wasPressedThisFrame) return true;
-            var ts = Touchscreen.current;
-            return ts != null && ts.primaryTouch.press.wasPressedThisFrame;
-        }
+        static bool SkipPressed() => Controls.SkipPressed();
 
         IEnumerator Shake(float seconds, float amount)
         {
