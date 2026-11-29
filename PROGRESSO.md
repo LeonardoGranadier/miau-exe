@@ -43,6 +43,8 @@ e o robô da direita, mais rápido, patrulhava em cima do terminal.
 - Robô da direita: ronda 1230–1440 (fica à direita do terminal), velocidade 1,9.
 - Hackear o terminal desliga os robôs por 5 segundos (nos dois andares) para dar tempo de chegar à porta.
 - Uma simulação com as regras dos robôs confirma uma rota segura nas três dificuldades (~14 s para quem já sabe o caminho).
+- Bug relatado depois: ser pego DEPOIS de hackear fazia o terminal sumir (a porta ficava aberta, mas sem os 5 s de robôs desligados).
+  Agora o terminal sempre volta; já hackeado, ele vira "Desligar os robôs (5 s)" e funciona na hora, sem pergunta. Conferido no Play.
 
 ---
 

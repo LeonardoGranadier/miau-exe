@@ -407,18 +407,32 @@ namespace ElGato
                     Interactable spot = null;
                     spot = AddSpot("Hide", hx, 1.3f, "Esconder atrás da caixa", 0.7f, () => ToggleHide(spot), Palette.Props);
                 }
-                if (!hacked) AddSpot("Terminal", 1071, 2.2f, "Hackear o terminal", 0.7f, () => StartCoroutine(Hack(floor == 1 ? TerminalQuiz.Floor1 : TerminalQuiz.Floor2, ok =>
+                // The terminal always comes back after being caught. Once hacked, it shuts the robots down again
+                // right away (no question), so a capture after the hack never leaves the player without help.
+                Interactable terminal = null;
+                terminal = AddSpot("Terminal", 1071, 2.2f, hacked ? "Desligar os robôs (5 s)" : "Hackear o terminal", 0.7f, () =>
                 {
-                    if (!ok) return;
-                    hacked = true;
-                    Sfx.Play("chime", 0.5f);
-                    foreach (var g in _guards) g.Stun(5f);
-                    Toast("Porta destrancada e robôs desligados por 5 segundos. CORRE pra porta!", Palette.Success, 3f);
-                    AddSpot("Door", 1489, 2.2f, "Passar pela porta", 0.6f, () => done = true, Palette.Success);
-                    Objective("Chegue na porta sem ser visto");
-                })), Palette.Live);
+                    if (hacked)
+                    {
+                        foreach (var g in _guards) g.Stun(5f);
+                        Sfx.Play("chime", 0.5f);
+                        Toast("Robôs desligados por 5 segundos. CORRE pra porta!", Palette.Success, 2.5f);
+                        return;
+                    }
+                    StartCoroutine(Hack(floor == 1 ? TerminalQuiz.Floor1 : TerminalQuiz.Floor2, ok =>
+                    {
+                        if (!ok) return;
+                        hacked = true;
+                        Sfx.Play("chime", 0.5f);
+                        foreach (var g in _guards) g.Stun(5f);
+                        Toast("Porta destrancada e robôs desligados por 5 segundos. CORRE pra porta!", Palette.Success, 3f);
+                        if (terminal != null) terminal.prompt = "Desligar os robôs (5 s)";
+                        AddSpot("Door", 1489, 2.2f, "Passar pela porta", 0.6f, () => done = true, Palette.Success);
+                        Objective("Chegue na porta sem ser visto");
+                    }));
+                }, Palette.Live);
                 if (hacked) AddSpot("Door", 1489, 2.2f, "Passar pela porta", 0.6f, () => done = true, Palette.Success);
-                Objective(hacked ? "Chegue na porta sem ser visto" : "Chegue no terminal sem ser visto (E/Esconder nas caixas)");
+                Objective(hacked ? "Chegue na porta (o terminal desliga os robôs de novo)" : "Chegue no terminal sem ser visto (E/Esconder nas caixas)");
             }
 
             Setup();
