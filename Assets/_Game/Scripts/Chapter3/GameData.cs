@@ -16,6 +16,7 @@ namespace ElGato
         public string[] Lines;
         public int BugLine;
         public string[] Fixes; // Fixes[0] is always the correct one (shuffled on screen)
+        public string[] Accept; // other correct ways to write the line when the player types it (see CodeAnswer)
         public string Explanation;
     }
 
@@ -82,6 +83,7 @@ namespace ElGato
                 },
                 BugLine = 3,
                 Fixes = new[] { "    total = total + Number(precos[i]);", "    total = total + precos[i] + 0;", "    total = precos[i];" },
+                Accept = new[] { "total = total + parseFloat(precos[i]);", "total = total + +precos[i];", "total += Number(precos[i]);" },
                 Explanation = "Os preços chegavam como TEXTO. Em JavaScript, texto + texto junta as letras (\"2.50\" + \"3.00\" = \"2.503.00\"). Number() converte o texto em número antes de somar.",
             },
             new CodePuzzle
@@ -98,6 +100,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "    return soma / len(pesos) if pesos else 0", "    return soma / (len(pesos) - 1)", "    return soma // len(pesos)" },
+                Accept = new[] { "return soma / len(pesos) if len(pesos) > 0 else 0", "return soma / len(pesos) if len(pesos) else 0", "return 0 if not pesos else soma / len(pesos)", "return soma / len(pesos) if pesos else 0.0", "return soma / len(pesos) if len(pesos) != 0 else 0", "return 0 if len(pesos) == 0 else soma / len(pesos)" },
                 Explanation = "Lista vazia tem tamanho 0, e dividir por zero dá erro. Antes de dividir, confira se a lista tem itens.",
             },
             new CodePuzzle
@@ -116,6 +119,7 @@ namespace ElGato
                 },
                 BugLine = 4,
                 Fixes = new[] { "    vidas--;", "    vidas = 3;", "    vidas *= 2;" },
+                Accept = new[] { "vidas = vidas - 1;" },
                 Explanation = "O loop só termina quando vidas chega a 0, mas o código AUMENTAVA as vidas. Loop infinito! vidas-- diminui uma vida por volta.",
             },
             new CodePuzzle
@@ -131,6 +135,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "for (let i = 0; i < produtos.length; i++) {", "for (let i = 1; i <= produtos.length; i++) {", "for (let i = 0; i <= produtos.length + 1; i++) {" },
+                Accept = new[] { "for (let i = 0; i <= produtos.length - 1; i++) {" },
                 Explanation = "Um array de 3 itens tem índices 0, 1 e 2. Com <= o loop tenta ler o índice 3, que não existe (undefined). Use < length.",
             },
             new CodePuzzle
@@ -146,6 +151,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "if (status === \"pago\") {", "if (status = \"pago\" && true) {", "if (\"pago\") {" },
+                Accept = new[] { "if (\"pago\" === status) {", "if (status == \"pago\") {" },
                 Explanation = "Um = só ATRIBUI (troca o status para \"pago\"), e o if sempre passa. Para COMPARAR use === .",
             },
 
@@ -164,6 +170,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "    return preco - preco * desconto / 100", "    return preco * desconto", "    return preco - desconto / 100" },
+                Accept = new[] { "return preco * (1 - desconto / 100)", "return preco * (100 - desconto) / 100", "return preco - (preco * desconto / 100)", "return preco - desconto * preco / 100", "return preco - preco * (desconto / 100)", "return preco * (1 - desconto / 100.0)", "return preco - preco * desconto / 100.0", "return preco - preco * desconto * 0.01", "return preco * (1 - desconto * 0.01)" },
                 Explanation = "10% de 200 é 200 * 10 / 100 = 20. O código tirava só 10 reais. Porcentagem é sempre parte de 100.",
             },
             new CodePuzzle
@@ -178,6 +185,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "string nome = cliente?.Nome?.ToUpper() ?? \"VISITANTE\";", "string nome = cliente.Nome.ToLower();", "string nome = (string)cliente;" },
+                Accept = new[] { "string nome = cliente?.Nome?.ToUpper() ?? \"*\";", "var nome = cliente?.Nome?.ToUpper() ?? \"*\";", "string nome = cliente == null ? \"*\" : cliente.Nome.ToUpper();", "string nome = cliente != null ? cliente.Nome.ToUpper() : \"*\";", "string nome = (cliente?.Nome ?? \"*\").ToUpper();" },
                 Explanation = "Se não acha o cliente, BuscarCliente devolve null, e ler .Nome de null quebra (NullReferenceException). ?. para quando é null e ?? dá um valor padrão.",
             },
             new CodePuzzle
@@ -193,6 +201,7 @@ namespace ElGato
                 },
                 BugLine = 0,
                 Fixes = new[] { "ano_nascimento = int(input(\"Ano em que nasceu: \"))", "ano_nascimento = str(input(\"Ano em que nasceu: \"))", "ano_nascimento = input(\"Ano em que nasceu: \") * 1" },
+                Accept = new[] { "ano_nascimento = int(input(\"*\"))", "ano_nascimento = int(input())" },
                 Explanation = "input() sempre devolve TEXTO. Não dá pra subtrair texto de número. int() converte o texto digitado em número inteiro.",
             },
             new CodePuzzle
@@ -209,6 +218,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "  const resposta = await fetch(\"/api/sorteio\");", "  const resposta = fetch(\"/api/sorteio\").then();", "  const resposta = fetch(\"/api/sorteio\") + 1;" },
+                Accept = new[] { "const resposta = await fetch(\"*\");" },
                 Explanation = "fetch() devolve uma Promise (uma promessa de resposta), não a resposta. Sem await, resposta.json() não existe. await espera a resposta chegar.",
             },
             new CodePuzzle
@@ -225,6 +235,7 @@ namespace ElGato
                 },
                 BugLine = 3,
                 Fixes = new[] { "    transform.position += Vector3.right * velocidade * Time.deltaTime;", "    transform.position += Vector3.right * velocidade * 60;", "    transform.position = Vector3.right * velocidade;" },
+                Accept = new[] { "transform.position += Vector3.right * Time.deltaTime * velocidade;", "transform.position += velocidade * Time.deltaTime * Vector3.right;", "transform.position += Vector3.right * (velocidade * Time.deltaTime);", "transform.Translate(Vector3.right * velocidade * Time.deltaTime);", "transform.position += velocidade * Vector3.right * Time.deltaTime;" },
                 Explanation = "Update roda uma vez por quadro. PC rápido = mais quadros = anda mais. Multiplicar por Time.deltaTime (tempo do quadro) deixa a velocidade igual em qualquer PC.",
             },
 
@@ -246,6 +257,7 @@ namespace ElGato
                     "        \"SELECT * FROM usuarios WHERE nome = '\" + nome.upper() + \"'\")",
                     "        \"SELECT * FROM usuarios WHERE nome = \\\"\" + nome + \"\\\"\")",
                 },
+                Accept = new[] { "\"SELECT * FROM usuarios WHERE nome = ?\", [nome])", "\"SELECT * FROM usuarios WHERE nome = %s\", (nome,))", "\"SELECT * FROM usuarios WHERE nome = %s\", [nome])" },
                 Explanation = "Colar o texto do usuário direto no SQL deixa ele escrever comandos (SQL injection). Com ? o banco recebe o nome separado, como dado, nunca como comando.",
             },
             new CodePuzzle
@@ -267,6 +279,7 @@ namespace ElGato
                     "  await cobrarCartao(cliente); await cobrarCartao(cliente);",
                     "  setTimeout(() => cobrarCartao(cliente), 1000);",
                 },
+                Accept = new[] { "if (pagando) return; pagando = true; await cobrarCartao(cliente); pagando = false;", "if (!pagando) { pagando = true; await cobrarCartao(cliente); }", "if (pagando) { return; } pagando = true; await cobrarCartao(cliente);", "if (pagando === true) return; pagando = true; await cobrarCartao(cliente);" },
                 Explanation = "Cada clique começava uma nova cobrança. A variável pagando trava o botão: se já está pagando, o segundo clique é ignorado.",
             },
             new CodePuzzle
@@ -283,6 +296,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "if (Math.Abs(saldo - 0.3) < 0.0001)", "if (saldo = 0.3)", "if ((int)saldo == 0)" },
+                Accept = new[] { "if (Math.Abs(saldo - 0.3) < §)", "if (Math.Abs(0.3 - saldo) < §)", "if (Math.Round(saldo, 2) == 0.3)", "if (Math.Abs(saldo - 0.3) <= §)" },
                 Explanation = "double guarda números quebrados de forma aproximada: 0.1 + 0.2 vira 0.30000000000000004. Compare com uma margem de erro (e para dinheiro de verdade, prefira decimal).",
             },
             new CodePuzzle
@@ -298,6 +312,7 @@ namespace ElGato
                 },
                 BugLine = 3,
                 Fixes = new[] { "    banco.salvar(usuario, bcrypt.hashpw(senha.encode(), bcrypt.gensalt()))", "    banco.salvar(usuario, senha[::-1])", "    banco.salvar(usuario, senha.upper())" },
+                Accept = new[] { "banco.salvar(usuario, bcrypt.hashpw(senha.encode(\"*\"), bcrypt.gensalt()))" },
                 Explanation = "Senha nunca deve ser salva como texto. bcrypt gera um hash com sal: dá pra conferir a senha no login, mas não dá pra voltar à senha original.",
             },
             new CodePuzzle
@@ -311,6 +326,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "caixa.textContent = comentario;", "caixa.innerHTML = comentario + \"\";", "caixa.innerHTML = \"<p>\" + comentario + \"</p>\";" },
+                Accept = new[] { "caixa.innerText = comentario;" },
                 Explanation = "innerHTML executa o HTML que o usuário escreveu, inclusive scripts (XSS). textContent mostra o comentário só como texto.",
             },
 
@@ -329,6 +345,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "if (digitada.equals(salva)) {", "if (digitada = salva) {", "if (digitada.length() == 0) {" },
+                Accept = new[] { "if (salva.equals(digitada)) {", "if (Objects.equals(digitada, salva)) {" },
                 Explanation = "Em Java, == compara se é o MESMO objeto na memória, não o texto. Para comparar o conteúdo de Strings, use .equals().",
             },
             new CodePuzzle
@@ -344,6 +361,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "double media = (nota1 + nota2) / 2.0;", "double media = nota1 + nota2 / 2;", "int media = (nota1 + nota2) / 2;" },
+                Accept = new[] { "double media = (nota1 + nota2) / 2d;", "double media = (double)(nota1 + nota2) / 2;", "double media = (nota1 + nota2) / 2.0d;", "double media = (nota1 + nota2) / 2f;", "double media = (double) (nota1 + nota2) / 2;", "double media = (nota1 + nota2) * 0.5;" },
                 Explanation = "int dividido por int dá int: 15 / 2 = 7 (a parte quebrada é jogada fora). Dividindo por 2.0, a conta vira decimal: 7.5.",
             },
             new CodePuzzle
@@ -358,6 +376,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "SET telefone = '99999-0000' WHERE id = 42;", "SET telefone = '99999-0000' LIMIT ALL;", "SET telefone = NULL;" },
+                Accept = new[] { "SET telefone = \"99999-0000\" WHERE id = 42;" },
                 Explanation = "UPDATE sem WHERE muda TODAS as linhas da tabela. O WHERE diz exatamente qual linha alterar.",
             },
             new CodePuzzle
@@ -388,6 +407,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "        tarefas.removeIf(Tarefa::isConcluida); break;", "        tarefas.remove(0);", "        t = null;" },
+                Accept = new[] { "tarefas.removeIf(x -> x.isConcluida()); break;", "tarefas.removeIf(tarefa -> tarefa.isConcluida()); break;", "tarefas.removeIf(item -> item.isConcluida()); break;" },
                 Explanation = "Não dá para remover itens da lista enquanto o for-each passa por ela. removeIf remove todos os concluídos de uma vez, com segurança.",
             },
             new CodePuzzle
@@ -402,6 +422,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "JOIN pedidos p ON p.cliente_id = c.id;", "JOIN pedidos p WHERE 1 = 1;", "JOIN pedidos p ORDER BY p.total;" },
+                Accept = new[] { "JOIN pedidos p ON c.id = p.cliente_id;", "INNER JOIN pedidos p ON p.cliente_id = c.id;", "INNER JOIN pedidos p ON c.id = p.cliente_id;" },
                 Explanation = "JOIN sem condição junta cada cliente com cada pedido (3 x 3 = 9). O ON diz qual pedido é de qual cliente.",
             },
             new CodePuzzle
@@ -422,6 +443,7 @@ namespace ElGato
                     "    BufferedReader leitor = null;",
                     "    BufferedReader leitor = new BufferedReader(new FileReader(caminho + \".bak\"));",
                 },
+                Accept = new[] { "try (var leitor = new BufferedReader(new FileReader(caminho))) { processar(leitor.readLine()); }" },
                 Explanation = "O arquivo era aberto e nunca fechado. O try-with-resources fecha o arquivo sozinho no fim, mesmo se der erro no meio.",
             },
             new CodePuzzle
@@ -442,6 +464,7 @@ namespace ElGato
                     "SELECT nome FROM usuarios WHERE id = ? LIMIT 1000;",
                     "SELECT * FROM usuarios, posts;",
                 },
+                Accept = new[] { "SELECT u.nome, p.texto FROM posts p JOIN usuarios u ON u.id = p.autor_id;", "SELECT p.texto, u.nome FROM posts p JOIN usuarios u ON p.autor_id = u.id;", "SELECT u.nome, p.texto FROM posts p JOIN usuarios u ON p.autor_id = u.id;", "SELECT p.texto, u.nome FROM posts p INNER JOIN usuarios u ON u.id = p.autor_id;" },
                 Explanation = "Esse é o famoso problema N+1: uma consulta por post. Um JOIN busca posts e autores numa consulta só.",
             },
 
@@ -475,6 +498,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "  return preco - desconto;", "  return desconto;", "  return preco + desconto;" },
+                Accept = new[] { "return preco - preco * porcento / 100;" },
                 Explanation = "O desconto de 10% de 200 é 20. O cliente paga o preço MENOS o desconto: 200 - 20 = 180. Devolver só o desconto daria 20, e somar daria 220.",
             },
             new CodePuzzle
@@ -491,6 +515,7 @@ namespace ElGato
                 BugLine = 1,
                 Fixes = new[] { "    if total >= 100:", "    if total < 100:", "    if total > 99:" },
                 Tests = new[] { "frete(100)   → 0", "frete(99.90) → 15", "frete(250)   → 0" },
+                Accept = new[] { "if 100 <= total:", "if not total < 100:" },
                 Explanation = "\"100 ou mais\" inclui o 100: o sinal certo é >=. Com > 99, uma compra de R$ 99,90 também ganharia frete grátis; com <, tudo fica invertido.",
             },
             new CodePuzzle
@@ -547,6 +572,7 @@ namespace ElGato
                 },
                 BugLine = 3,
                 Fixes = new[] { "        if (p > maior) maior = p;", "        maior = p;", "        if (p < maior) maior = p;" },
+                Accept = new[] { "if (p > maior) { maior = p; }", "maior = Math.max(maior, p);", "if (maior < p) maior = p;", "maior = Math.max(p, maior);", "if (maior < p) { maior = p; }", "if (p >= maior) maior = p;" },
                 Explanation = "O laço passa por cada pontuação e só troca 'maior' quando encontra uma ainda maior. Sem o if, 'maior' vira só o ÚLTIMO número; com <, vira o menor.",
             },
             new CodePuzzle
@@ -568,6 +594,7 @@ namespace ElGato
                     "    return \"\" + partes[1][0] + partes[0][0];",
                 },
                 Tests = new[] { "Iniciais(\"El Gato\")  → \"EG\"", "Iniciais(\"Miau\")     → \"M\"", "Iniciais(\"Dona Marta Silva\") → \"DMS\"" },
+                Accept = new[] { "return string.Concat(partes.Select(x => x[0]));", "return string.Concat(partes.Select(s => s[0]));", "return string.Concat(partes.Select(parte => parte[0]));", "return string.Join(\"\", partes.Select(p => p[0]));", "return new string(partes.Select(p => p[0]).ToArray());" },
                 Explanation = "O código supunha sempre 2 palavras: com uma só, partes[1] não existe e o programa quebra. Pegando a primeira letra de CADA parte (Select), funciona com 1, 2 ou 3 nomes.",
             },
             new CodePuzzle
@@ -583,6 +610,7 @@ namespace ElGato
                 BugLine = 1,
                 Fixes = new[] { "    limpo = texto.replace(\" \", \"\").lower()", "    limpo = texto.lower()", "    limpo = texto.strip()" },
                 Tests = new[] { "eh_palindromo(\"Roma me tem amor\") → True", "eh_palindromo(\"ovo\")  → True", "eh_palindromo(\"gato\") → False" },
+                Accept = new[] { "limpo = texto.lower().replace(\" \", \"\")", "limpo = texto.replace(\" \", \"\").casefold()", "limpo = \"\".join(texto.lower().split())", "limpo = texto.casefold().replace(\" \", \"\")" },
                 Explanation = "\"R\" maiúsculo e \"r\" minúsculo são letras diferentes para o computador, e os espaços também contam. Tirando os espaços E passando tudo para minúsculas, \"romametemamor\" lido de trás para frente é igual.",
             },
             new CodePuzzle
@@ -774,6 +802,7 @@ namespace ElGato
                     },
                     BugLine = 2,
                     Fixes = new[] { "    for i in range(len(itens)):", "    for i in range(1, len(itens) + 1):", "    for i in range(0, len(itens), 2):" },
+                    Accept = new[] { "for i in range(0, len(itens)):" },
                     Explanation = "range(1, n) começa no índice 1 e pula o item 0. range(len(itens)) passa por todos, do 0 até o último.",
                 },
             },
@@ -795,6 +824,7 @@ namespace ElGato
                     },
                     BugLine = 2,
                     Fixes = new[] { "  AND (estoque > 0 OR preco < 500);", "  OR estoque > 0 AND preco < 500;", "  AND estoque > 0, preco < 500;" },
+                    Accept = new[] { "AND (preco < 500 OR estoque > 0);" },
                     Explanation = "AND é resolvido antes de OR. Sem parênteses, 'preco < 500' vale sozinho e traz qualquer peça barata. Os parênteses agrupam a condição.",
                 },
             },

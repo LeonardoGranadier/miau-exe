@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using TMPro;
@@ -25,12 +26,28 @@ namespace ElGato
             set { PlayerPrefs.SetFloat(ZoomKey, Mathf.Clamp(Mathf.Round(value * 10f) / 10f, 0.8f, 1.6f)); PlayerPrefs.Save(); }
         }
 
+        // Type the fix yourself (true) or pick from three options. Typing pays a craft bonus.
+        const string TypeKey = "ElGato.TypeFixes";
+        public static bool TypeMode
+        {
+            get => PlayerPrefs.GetInt(TypeKey, 1) == 1;
+            set { PlayerPrefs.SetInt(TypeKey, value ? 1 : 0); PlayerPrefs.Save(); }
+        }
+        public const float TypedBonus = 1.25f;
+        // What "Copiar" in the Cardume browser copied; the editor's "Colar" pastes it (works on phones too).
+        public static string Clipboard = "";
+
         static TMP_FontAsset _mono;
         public static TMP_FontAsset Mono => _mono != null ? _mono : (_mono = Resources.Load<TMP_FontAsset>("Fonts/CodeMono SDF"));
 
         CodePuzzle _p;
         Func<int, int> _payFor;
-        Action<int> _deliver;
+        Action<int, float> _deliver;
+        TMP_InputField _input;
+        string _draft;
+        int _caret, _solvedFrame = -10, _typedHints;
+        bool _typedSolve;
+        CardumeBrowser _browser;
         Action _giveUp;
         RectTransform _root, _side, _sideBody, _options, _rowsRoot, _viewport;
         ScrollRect _scroll;
@@ -49,7 +66,7 @@ namespace ElGato
         int _placed;              // OrderLines: how many lines are already in place
         PuzzleKind Kind => _p.Kind;
 
-        public static PeixeCode Open(RectTransform screen, CodePuzzle p, Func<int, int> payFor, Action<int> deliver, Action giveUp)
+        public static PeixeCode Open(RectTransform screen, CodePuzzle p, Func<int, int> payFor, Action<int, float> deliver, Action giveUp)
         {
             var go = UIKit.Stretch(UIKit.Node("PeixeCode", screen)).gameObject;
             var v = go.AddComponent<PeixeCode>();
@@ -79,13 +96,21 @@ namespace ElGato
                 }
                 for (int i = 0; i < _order.Count; i++) _lines[i] = _p.Lines[_order[i]];
             }
+            _draft = Kind == PuzzleKind.CompleteLine ? _p.Lines[_p.BugLine].Replace("____", "") : _p.Lines[_p.BugLine];
             // CompleteLine and Refactor start straight at "choose".
             if (Kind == PuzzleKind.CompleteLine || Kind == PuzzleKind.Refactor) _step = 2;
         }
 
+        bool Typing => _step == 2 && TypeMode && CodeAnswer.Typeable(_p);
+        int EditingRow => Typing ? _p.BugLine : -1;
+        float Bonus => _typedSolve ? TypedBonus : 1f;
+        int PayNow => Mathf.RoundToInt(_payFor(_mistakes) * Bonus / 5f) * 5;
+
         // Shared by the task panel and the terminal.
         string StepText(int n)
         {
+            if (n == 2 && TypeMode && CodeAnswer.Typeable(_p))
+                return Kind == PuzzleKind.CompleteLine ? "Escreva a linha que falta" : "Reescreva a linha e teste";
             switch (Kind)
             {
                 case PuzzleKind.OrderLines: return n == 1 ? "Clique nas linhas na ordem certa" : n == 2 ? "Confira o resultado" : "Entregue ao cliente";
@@ -114,6 +139,7 @@ namespace ElGato
             for (int i = _root.childCount - 1; i >= 0; i--) Destroy(_root.GetChild(i).gameObject);
             _rows.Clear();
             _fixButtons.Clear();
+            _input = null;
 
             float barH = _body * 2f;
             // Top bar: app, day/money/energy/level/reputation, zoom and give up.
@@ -122,7 +148,7 @@ namespace ElGato
             var app = UIKit.Label(bar, "<color=#56E2EA></></color> PeixeCode", _body * 1.1f, Text, TextAlignmentOptions.Left, FontStyles.Bold);
             UIKit.Stretch(app.rectTransform, 20, 0, 0, 0);
             _status = UIKit.Label(bar, "", _body * 0.85f, Comment, TextAlignmentOptions.Center);
-            UIKit.Stretch(_status.rectTransform, _body * 8f, 450, 0, 0);
+            UIKit.Stretch(_status.rectTransform, _body * 8f, 650, 0, 0);
             _status.enableAutoSizing = true;
             _status.fontSizeMin = 12;
             _status.fontSizeMax = _body * 0.85f;
@@ -135,6 +161,8 @@ namespace ElGato
             UIKit.Place(_zoomLabel.rectTransform, new Vector2(1f, 0.5f), new Vector2(-268, 0), new Vector2(84, barH), new Vector2(1f, 0.5f));
             var minus = SmallButton(bar, "A-", Line, Text, () => SetZoom(Zoom - 0.1f));
             PlaceRight(minus, 360, 64, barH - 14);
+            var search = SmallButton(bar, "<color=#56E2EA>?</color> Cardume", Line, Text, () => OpenBrowser());
+            PlaceRight(search, 436, 200, barH - 14);
 
             // Mission header: client, language, objective.
             var header = UIKit.Node("Header", _root);
@@ -182,10 +210,14 @@ namespace ElGato
             var termTitle = UIKit.Label(term, ">_ Terminal", _body * 0.8f, Comment, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             termTitle.font = Mono;
             UIKit.TopStretch(termTitle.rectTransform, _body * 1.3f, 8, 18, 18);
-            _terminal = UIKit.Label(term, "", _body * 0.85f, Text, TextAlignmentOptions.BottomLeft);
+            // Newest lines at the bottom; older ones scroll off the top (clipped below the title).
+            var clip = UIKit.Node("Output", term);
+            UIKit.Stretch(clip, 18, 18, _body * 1.4f + 8f, 10);
+            clip.gameObject.AddComponent<RectMask2D>();
+            _terminal = UIKit.Label(clip, "", _body * 0.85f, Text, TextAlignmentOptions.BottomLeft);
             _terminal.font = Mono;
-            _terminal.overflowMode = TextOverflowModes.Truncate;
-            UIKit.Stretch(_terminal.rectTransform, 18, 18, _body * 1.4f + 8f, 10);
+            _terminal.overflowMode = TextOverflowModes.Overflow;
+            UIKit.Stretch(_terminal.rectTransform);
             if (_log.Count == 0)
             {
                 Log($"<color=#A8B5C8>PeixeOS@DevMiau:~/freela$</color> abrir {FileName(_p.Language)}");
@@ -252,8 +284,9 @@ namespace ElGato
             var drt = (RectTransform)_deliverButton.transform;
             drt.anchorMin = new Vector2(0.52f, 0f); drt.anchorMax = new Vector2(1f, 0f);
             drt.pivot = new Vector2(1f, 0f); drt.offsetMin = Vector2.zero; drt.offsetMax = new Vector2(0, _body * 2.4f);
-            _deliverButton.interactable = _step >= 3;
-            if (_step >= 3) _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Entregar R$ {_payFor(_mistakes)}";
+            _deliverButton.interactable = _step >= 3 || Typing;
+            if (Typing) _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = "Testar ▶";
+            if (_step >= 3) _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Entregar R$ {PayNow}";
             if (_step == 2) BuildFixes();
         }
 
@@ -270,6 +303,7 @@ namespace ElGato
             float rowH = _code * 1.55f, gutter = _code * 2.6f;
             int longest = 0;
             foreach (var l in _lines) longest = Mathf.Max(longest, l.Length);
+            if (EditingRow >= 0) longest = Mathf.Max(longest + 24, 64);
             float width = gutter + longest * _code * 0.62f + 60f;
             _rowsRoot.sizeDelta = new Vector2(width, _lines.Length * rowH + 16f);
 
@@ -320,6 +354,7 @@ namespace ElGato
                 code.overflowMode = TextOverflowModes.Overflow;
                 UIKit.Stretch(code.rectTransform, gutter, 10, 0, 0);
                 _rows.Add((bg, border, code, mark));
+                if (i == EditingRow) { BuildLineInput(row, gutter, rowH); continue; }
                 if (string.IsNullOrEmpty(_lines[i].Trim())) continue;
                 var btn = row.gameObject.AddComponent<Button>();
                 btn.targetGraphic = bg;
@@ -348,6 +383,7 @@ namespace ElGato
                 _step = 2;
                 Sfx.Play("chime", 0.35f);
                 Log($"<color=#A8B5C8>$</color> marcar linha {index + 1}", $"<color=#6EE7A3>✓ Linha {index + 1} encontrada:</color> é aqui que o resultado sai errado.");
+                if (Typing) { Log("<color=#A8B5C8>Reescreva a linha no editor e toque em Testar (ou Enter).</color>"); Build(); FocusInput(true); return; }
                 RefreshRows();
                 RefreshSteps();
                 BuildFixes();
@@ -398,6 +434,17 @@ namespace ElGato
             if (_options == null) return;
             for (int i = _options.childCount - 1; i >= 0; i--) Destroy(_options.GetChild(i).gameObject);
             _fixButtons.Clear();
+            float toggleH = 0f;
+            if (CodeAnswer.Typeable(_p))
+            {
+                toggleH = _body * 2.2f + 12f;
+                var pick = SmallButton(_options, "Escolher", TypeMode ? Line : Cyan, TypeMode ? Text : Bar, () => SetTypeMode(false));
+                var type = SmallButton(_options, "Digitar <size=75%>+25%</size>", TypeMode ? Cyan : Line, TypeMode ? Bar : Text, () => SetTypeMode(true));
+                var prt = (RectTransform)pick.transform; var trt = (RectTransform)type.transform;
+                UIKit.TopStretch(prt, _body * 2.2f, 0); prt.anchorMax = new Vector2(0.42f, 1f);
+                UIKit.TopStretch(trt, _body * 2.2f, 0); trt.anchorMin = new Vector2(0.45f, 1f);
+                if (TypeMode) { BuildTypedPanel(toggleH); return; }
+            }
             if (_fixOrder == null)
             {
                 _fixOrder = new List<int> { 0, 1, 2 };
@@ -410,13 +457,13 @@ namespace ElGato
             int maxLines = 1;
             foreach (var f in _p.Fixes) maxLines = Mathf.Max(maxLines, f.Split('\n').Length);
             float h = Kind == PuzzleKind.Refactor ? _code * 0.7f * 1.35f * maxLines + 24f : Mathf.Max(_body * 2.4f, _code * 0.75f * 2.6f);
-            _options.sizeDelta = new Vector2(0f, _fixOrder.Count * (h + 10f));
+            _options.sizeDelta = new Vector2(0f, toggleH + _fixOrder.Count * (h + 10f));
             for (int k = 0; k < _fixOrder.Count; k++)
             {
                 int fix = _fixOrder[k], slot = k;
                 var b = UIKit.Button(_options, "", Text, Bar, Kind == PuzzleKind.Refactor ? _code * 0.7f : _code * 0.75f, () => PickFix(fix, slot), 12);
                 var rt = (RectTransform)b.transform;
-                UIKit.TopStretch(rt, h, k * (h + 10f));
+                UIKit.TopStretch(rt, h, toggleH + k * (h + 10f));
                 var label = b.GetComponentInChildren<TextMeshProUGUI>();
                 label.font = Mono;
                 label.fontStyle = FontStyles.Normal;
@@ -455,7 +502,7 @@ namespace ElGato
                 if (_deliverButton != null)
                 {
                     _deliverButton.interactable = true;
-                    _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Entregar R$ {_payFor(_mistakes)}";
+                    _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Entregar R$ {PayNow}";
                     UIKit.Pop((RectTransform)_deliverButton.transform, 0.1f, 0.3f);
                 }
                 RefreshRows();
@@ -474,6 +521,171 @@ namespace ElGato
                     ? "<color=#FF747C>× O resultado mudou.</color> Refatorar é deixar mais limpo SEM mudar o que o código faz."
                     : "<color=#FF747C>× Teste do cliente: falhou.</color> Essa correção não resolve. Tente outra.");
             }
+        }
+
+        // ---------------- Typing the fix ----------------
+
+        void SetTypeMode(bool on)
+        {
+            if (TypeMode == on) return;
+            TypeMode = on;
+            Sfx.Play("tap", 0.4f);
+            Build();
+            if (on) FocusInput(true);
+        }
+
+        void BuildLineInput(RectTransform row, float gutter, float rowH)
+        {
+            var r = _rows[_rows.Count - 1];
+            r.code.text = "";
+            _input = CodeField.Create(row, "Edit", _code, PeixeCode.WithAlpha(Bar, 0.9f), Text,
+                Kind == PuzzleKind.CompleteLine ? "escreva aqui a linha que falta..." : "reescreva a linha aqui...", true);
+            UIKit.Stretch((RectTransform)_input.transform, gutter - 8f, 10, 3, 3);
+            _input.text = _draft;
+            _input.onValueChanged.AddListener(t => _draft = t);
+            _input.onSubmit.AddListener(_ => TestTyped());
+            _caret = Mathf.Clamp(_caret == 0 ? _draft.Length : _caret, 0, _draft.Length);
+        }
+
+        void BuildTypedPanel(float top)
+        {
+            float pad = 10f, btnH = _body * 1.9f, gap = 8f;
+            var info = UIKit.Label(_options, Kind == PuzzleKind.CompleteLine
+                    ? $"Escreva na linha {_p.BugLine + 1} o código que falta. Do seu jeito: qualquer forma certa vale."
+                    : $"Edite a linha {_p.BugLine + 1} direto no editor. Do seu jeito: qualquer forma certa vale.",
+                _body * 0.78f, Comment, TextAlignmentOptions.TopLeft);
+            float infoH = _body * 2.6f;
+            UIKit.TopStretch(info.rectTransform, infoH, top);
+            float y = top + infoH + pad;
+
+            Button Wide(string label, Color bg, Color fg, float x0, float x1, UnityEngine.Events.UnityAction onClick)
+            {
+                var b = SmallButton(_options, label, bg, fg, onClick);
+                var rt = (RectTransform)b.transform;
+                UIKit.TopStretch(rt, btnH, y);
+                rt.anchorMin = new Vector2(x0, 1f); rt.anchorMax = new Vector2(x1, 1f);
+                rt.offsetMin = new Vector2(gap / 2f, rt.offsetMin.y); rt.offsetMax = new Vector2(-gap / 2f, rt.offsetMax.y);
+                return b;
+            }
+            Wide("Colar", Line, Text, 0f, 0.5f, () =>
+            {
+                if (string.IsNullOrEmpty(Clipboard)) { Log("<color=#A8B5C8>Nada copiado ainda. No Cardume, toque em Copiar num código.</color>"); return; }
+                InsertToken(Clipboard.Trim().Replace("\n", " "));
+            });
+            Wide("Restaurar linha", Line, Text, 0.5f, 1f, () =>
+            {
+                _draft = Kind == PuzzleKind.CompleteLine ? _p.Lines[_p.BugLine].Replace("____", "") : _p.Lines[_p.BugLine];
+                if (_input != null) _input.text = _draft;
+                _caret = _draft.Length;
+            });
+            y += btnH + pad;
+            // Symbol bar: what is painful to type on a phone keyboard.
+            var tokens = Tokens(_p.Language);
+            const int cols = 5;
+            for (int i = 0; i < tokens.Length; i++)
+            {
+                string tok = tokens[i];
+                int c = i % cols, r = i / cols;
+                var b = SmallButton(_options, "<noparse>" + tok.Trim() + "</noparse>", Line, Text, () => InsertToken(tok));
+                var label = b.GetComponentInChildren<TextMeshProUGUI>();
+                label.font = Mono;
+                var rt = (RectTransform)b.transform;
+                rt.anchorMin = new Vector2((float)c / cols, 1f);
+                rt.anchorMax = new Vector2((float)(c + 1) / cols, 1f);
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.offsetMin = new Vector2(gap / 2f, -(y + r * (btnH + gap) + btnH));
+                rt.offsetMax = new Vector2(-gap / 2f, -(y + r * (btnH + gap)));
+            }
+            y += ((tokens.Length + cols - 1) / cols) * (btnH + gap) + pad;
+            _options.sizeDelta = new Vector2(0f, y);
+        }
+
+        static string[] Tokens(string language)
+        {
+            var l = (language ?? "").ToLowerInvariant();
+            if (l == "python") return new[] { "(", ")", "[", "]", ":", "\"", "'", "=", "==", "!=", "<", ">", "<=", ">=", "+", "-", "*", "/", ".", ",", "_", "if ", "else ", "not ", "len(" };
+            if (l == "sql") return new[] { "(", ")", "'", "=", "<>", "<", ">", ";", ",", ".", "*", "_", "WHERE ", "AND ", "OR ", "IS ", "NULL", "ON ", "JOIN ", "NOT " };
+            if (l == "javascript") return new[] { "(", ")", "[", "]", "{", "}", "\"", ";", "=", "===", "!==", "<", ">", "<=", "+", "-", "*", "/", ".", ",", "=>", "&&", "||", "!", "await " };
+            return new[] { "(", ")", "[", "]", "{", "}", "\"", ";", "=", "==", "!=", "<", ">", "<=", "+", "-", "*", "/", ".", ",", "=>", "&&", "||", "!", "?" };
+        }
+
+        void InsertToken(string tok)
+        {
+            if (_input == null) return;
+            var t = _input.text ?? "";
+            int c = Mathf.Clamp(_caret, 0, t.Length);
+            _input.text = t.Insert(c, tok);
+            _caret = c + tok.Length;
+            Sfx.Play("tap", 0.25f);
+            // On a phone, reopening the keyboard after every symbol would flicker: just keep the caret.
+            FocusInput(!Application.isMobilePlatform);
+        }
+
+        void FocusInput(bool activate)
+        {
+            if (_input == null) return;
+            if (activate && isActiveAndEnabled) StartCoroutine(FocusNextFrame());
+        }
+
+        IEnumerator FocusNextFrame()
+        {
+            if (_input == null) yield break;
+            _input.ActivateInputField();
+            yield return null;
+            if (_input == null) yield break;
+            _input.stringPosition = Mathf.Clamp(_caret, 0, _input.text.Length);
+        }
+
+        void TestTyped()
+        {
+            if (!Typing || _input == null) return;
+            string typed = _input.text ?? "";
+            var res = CodeAnswer.Check(_p, typed, _p.Lines[_p.BugLine]);
+            string file = FileName(_p.Language);
+            if (res.Verdict == CodeAnswer.Verdict.Pass)
+            {
+                _typedSolve = true;
+                _solvedFrame = Time.frameCount;
+                _step = 3;
+                // Keep the player's indentation when they typed none.
+                string indent = _p.Lines[_p.BugLine].Substring(0, _p.Lines[_p.BugLine].Length - _p.Lines[_p.BugLine].TrimStart().Length);
+                _lines[_p.BugLine] = typed.Length > 0 && !char.IsWhiteSpace(typed[0]) ? indent + typed : typed;
+                Sfx.Play("fanfare", 0.4f);
+                bool same = CodeAnswer.Normalize(typed, _p.Language) == CodeAnswer.Normalize(_p.Fixes[0], _p.Language);
+                Log($"<color=#A8B5C8>$</color> testar {file}", "<color=#6EE7A3>✓ Compilou.</color> " +
+                    (Kind == PuzzleKind.PassTests && _p.Tests != null ? $"<color=#6EE7A3>✓ {_p.Tests.Length} de {_p.Tests.Length} testes passaram.</color>" : "<color=#6EE7A3>✓ Teste do cliente: aprovado.</color>"),
+                    "<color=#FBBF6A>★ Código escrito por você: +25% no pagamento.</color>" +
+                    (same ? "" : $" <color=#A8B5C8>Outra forma: <noparse>{_p.Fixes[0].Trim()}</noparse></color>"),
+                    "<color=#A8B5C8>Por quê:</color> " + _p.Explanation);
+                _input = null;
+                Build();
+                if (_deliverButton != null) UIKit.Pop((RectTransform)_deliverButton.transform, 0.1f, 0.3f);
+                return;
+            }
+            Log($"<color=#A8B5C8>$</color> testar {file}");
+            if (res.Verdict == CodeAnswer.Verdict.Fail)
+            {
+                _mistakes++;
+                Sfx.Play("buzz", 0.3f);
+                Log((Kind == PuzzleKind.PassTests ? "<color=#FF747C>× Pelo menos um teste ainda falha.</color> " : "<color=#FF747C>× Teste do cliente: falhou.</color> ") +
+                    res.Message + " <color=#A8B5C8>(cada falha reduz um pouco o pagamento)</color>");
+                var row = _rows[_p.BugLine];
+                Tween.Run(0.6f, t => { if (row.bg != null) row.bg.color = Palette.WithAlpha(Error, 0.35f * (1f - t)); }, () => RefreshRows(), true);
+            }
+            else
+            {
+                Sfx.Play("tap", 0.3f);
+                Log((res.Verdict == CodeAnswer.Verdict.Syntax ? "<color=#FF747C>× " : "<color=#FBBF6A>! ") + res.Message + "</color> <color=#A8B5C8>(não conta como erro)</color>");
+            }
+            FocusInput(!Application.isMobilePlatform);
+        }
+
+        void OpenBrowser()
+        {
+            if (_browser != null) return;
+            if (_input != null) _input.DeactivateInputField();
+            Sfx.Play("open", 0.35f);
+            _browser = CardumeBrowser.Open(_root, _p.Language, () => _browser = null);
         }
 
         void Hint()
@@ -496,6 +708,15 @@ namespace ElGato
                 int from = Mathf.Max(1, _p.BugLine), to = Mathf.Min(_p.Lines.Length, _p.BugLine + 2);
                 _hintText.text = $"Dica: o bug está entre as linhas {from} e {to}. Leia o que cada uma faz com os dados.";
             }
+            else if (Typing)
+            {
+                _typedHints++;
+                var thread = ForumData.ForPuzzle(_p.Id);
+                string fix = _p.Fixes[0].Trim();
+                _hintText.text = _typedHints == 1 && thread != null
+                    ? $"Dica: pesquise no Cardume (botão no topo). Tente: \"{thread.Hint}\""
+                    : $"Dica: a linha certa começa com <noparse>{fix.Substring(0, Mathf.Max(1, fix.Length / 3))}</noparse>...";
+            }
             else if (_step == 2)
             {
                 // Remove one wrong fix.
@@ -514,8 +735,9 @@ namespace ElGato
 
         void Deliver()
         {
+            if (Typing) { TestTyped(); return; }
             if (_step < 3) return;
-            _deliver?.Invoke(_mistakes);
+            _deliver?.Invoke(_mistakes, Bonus);
         }
 
         void AskGiveUp()
@@ -532,7 +754,8 @@ namespace ElGato
             var canvas = GetComponentInParent<Canvas>();
             float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
             if (Mathf.Abs(scale - _builtScale) > 0.01f) { Build(); if (_focusRow >= 0) Focus(_focusRow, true); }
-            if (PauseMenu.IsPaused || transform.Find("Confirm") != null) return;
+            if (_input != null && _input.isFocused) { _caret = _input.stringPosition; return; }
+            if (PauseMenu.IsPaused || transform.Find("Confirm") != null || _browser != null) return;
             var k = Controls.Kb;
             if (k == null) return;
             if (_step == 1)
@@ -541,13 +764,13 @@ namespace ElGato
                 if (k.upArrowKey.wasPressedThisFrame) MoveFocus(-1);
                 if ((k.enterKey.wasPressedThisFrame || k.spaceKey.wasPressedThisFrame) && _focusRow >= 0) PickLine(_focusRow);
             }
-            else if (_step == 2)
+            else if (_step == 2 && !Typing)
             {
                 for (int i = 0; i < 3; i++)
                     if (k[UnityEngine.InputSystem.Key.Digit1 + i].wasPressedThisFrame && i < _fixButtons.Count && _fixButtons[i].interactable)
                         PickFix(_fixOrder[i], i);
             }
-            else if (k.enterKey.wasPressedThisFrame) Deliver();
+            else if (_step >= 3 && k.enterKey.wasPressedThisFrame && Time.frameCount > _solvedFrame + 2) Deliver();
             if (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame) SetZoom(Zoom + 0.1f);
             if (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame) SetZoom(Zoom - 0.1f);
         }
@@ -604,7 +827,7 @@ namespace ElGato
             if (_stepsText == null) return;
             string S(int n, string text) => _step > n ? $"<color=#6EE7A3>✓ {text}</color>" : _step == n ? $"<b><color=#56E2EA>► {text}</color></b>" : $"<color=#A8B5C8>• {text}</color>";
             _stepsText.text = S(1, StepText(1)) + "\n" + S(2, StepText(2)) + "\n" + S(3, StepText(3)) +
-                              (_step == 2 ? "\n<size=80%><color=#A8B5C8>Teclas 1, 2, 3 escolhem.</color></size>" : "") +
+                              (_step == 2 && !Typing ? "\n<size=80%><color=#A8B5C8>Teclas 1, 2, 3 escolhem.</color></size>" : "") +
                               (Kind == PuzzleKind.OrderLines && _step == 1 ? $"\n<size=80%><color=#A8B5C8>{_placed}/{_lines.Length} no lugar.</color></size>" : "");
             if (Kind == PuzzleKind.PassTests && _p.Tests != null)
             {

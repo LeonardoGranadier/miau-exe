@@ -1,0 +1,367 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+namespace ElGato
+{
+    public class ForumAnswer
+    {
+        public string Author, Text, Code, Comment;
+        public int Votes;
+        public bool Accepted;
+    }
+
+    // A question on "Cardume", the fake Q&A site of PeixeOS. The code in questions and answers is
+    // never the client's code: names differ, so the player has to adapt what they find.
+    public class ForumThread
+    {
+        public string Id, PuzzleId, Lang, Title, Asker, Body, Code, Tags, Hint;
+        public int Votes, Views;
+        public ForumAnswer[] Answers;
+        public bool Closed;
+    }
+
+    public static class ForumData
+    {
+        static ForumAnswer A(string author, int votes, string text, string code = null, bool ok = false, string comment = null) =>
+            new ForumAnswer { Author = author, Votes = votes, Text = text, Code = code, Accepted = ok, Comment = comment };
+
+        static ForumThread T(string id, string puzzle, string lang, string title, string asker, int votes, int views, string tags, string hint,
+            string body, string code, params ForumAnswer[] answers) =>
+            new ForumThread { Id = id, PuzzleId = puzzle, Lang = lang, Title = title, Asker = asker, Votes = votes, Views = views, Tags = tags, Hint = hint, Body = body, Code = code, Answers = answers };
+
+        public static readonly ForumThread[] Threads =
+        {
+            // ---------- JavaScript ----------
+            T("js_soma_texto", "padaria", "JavaScript", "Somar dois preços dá \"1.502.00\" em vez de 3.50", "lambari_dev", 87, 41200,
+                "javascript soma texto string concatena numero number parseFloat preco carrinho junta",
+                "javascript soma texto em vez de numero",
+                "Meu carrinho soma os preços e sai um número gigante, tipo os textos colados. O que eu fiz de errado?",
+                "let soma = 0;\nfor (const v of valores) {\n  soma = soma + v;  // valores = [\"1.50\", \"2.00\"]\n}",
+                A("Polvo_Senior", 214, "Os valores vêm do formulário como TEXTO. Em JS, texto + texto cola as letras. Converta antes de somar:", "soma = soma + Number(v);", true,
+                    "Também serve parseFloat(v). Só não esquece de converter ANTES do +."),
+                A("dev_apressado", 31, "Coloca + 0 no final que vira número.", "soma = soma + v + 0;", comment: "Isso só cola um \"0\" no fim do texto. -1"),
+                A("Sardinha_Sr", 12, "Usa TypeScript. (não ajudou, mas é verdade)")),
+
+            T("js_loop_undefined", "capinhas", "JavaScript", "Último item do array aparece como undefined", "piaba_frontend", 64, 30500,
+                "javascript array undefined loop for length indice ultimo item menor igual",
+                "array undefined no fim do loop",
+                "Imprimo a lista de nomes e no fim sempre aparece um 'undefined' a mais.",
+                "for (let k = 0; k <= nomes.length; k++) {\n  console.log(nomes[k]);\n}",
+                A("Polvo_Senior", 152, "Arrays começam no índice 0. Um array de 3 itens vai de 0 a 2. Com <= você lê o índice 3, que não existe. Troque por <:", "for (let k = 0; k < nomes.length; k++) {", true),
+                A("Baiacu", 40, "Começa do 1 que resolve.", "for (let k = 1; k <= nomes.length; k++) {", comment: "Aí some o PRIMEIRO item e o undefined continua lá.")),
+
+            T("js_if_igual", "veterinario", "JavaScript", "Meu if entra SEMPRE, mesmo quando a condição é falsa", "tilapia_js", 120, 88000,
+                "javascript if sempre verdadeiro atribuicao igual comparacao === = == condicao",
+                "if sempre entra javascript",
+                "Não importa o valor, o if sempre executa. Já reiniciei o PC duas vezes.",
+                "if (plano = \"premium\") {\n  liberarTudo();\n}",
+                A("Polvo_Senior", 301, "Um = só ATRIBUI. Você está trocando o plano para \"premium\" e o if vê um texto não vazio (verdadeiro). Para comparar, use === :", "if (plano === \"premium\") {", true,
+                    "== também compara, mas === não faz conversões escondidas. Prefira ===."),
+                A("Sardinha_Sr", 3, "Reiniciar 3 vezes resolve.")),
+
+            T("js_fetch_await", "rifa", "JavaScript", "TypeError: resposta.json is not a function", "carpa_async", 98, 52000,
+                "javascript fetch await promise json is not a function async resposta api",
+                "fetch json is not a function",
+                "Chamo a API e quando faço .json() dá esse erro. A URL está certa.",
+                "async function carregar() {\n  const r = fetch(\"/api/placar\");\n  const placar = await r.json();\n}",
+                A("Polvo_Senior", 187, "fetch() devolve uma Promise, não a resposta. Sem await, r é a promessa, que não tem .json(). Espere a resposta chegar:", "const r = await fetch(\"/api/placar\");", true),
+                A("dev_apressado", 22, "Coloca .then() que resolve tudo.", "const r = fetch(\"/api/placar\").then();", comment: ".then() vazio continua devolvendo uma Promise.")),
+
+            T("js_clique_duplo", "lojavirtual", "JavaScript", "Usuário clica duas vezes e a ação roda duas vezes", "robalo_ui", 75, 27000,
+                "javascript duplo clique duas vezes pagamento cobranca trava botao flag onclick async",
+                "clique duplo cobra duas vezes",
+                "O botão de enviar pedido às vezes manda o pedido duas vezes quando a pessoa clica rápido.",
+                "let enviando = false;\nbotao.onclick = async () => {\n  await enviarPedido();\n};",
+                A("Polvo_Senior", 166, "Use a variável como trava: se já está enviando, ignora o clique. Tudo na mesma linha, se preferir:", "if (enviando) return; enviando = true; await enviarPedido();", true,
+                    "Em produção, desabilite o botão também. Mas a trava é o que garante."),
+                A("Baiacu", 18, "Coloca um setTimeout de 1 segundo.", comment: "Aí cobra duas vezes, só que um segundo depois.")),
+
+            T("js_innerhtml_xss", "redesocial", "JavaScript", "Usuário postou um <script> no comentário e rodou no site", "linguado_web", 143, 61000,
+                "javascript innerhtml xss script comentario seguranca textcontent html usuario",
+                "innerHTML script comentario xss",
+                "Alguém escreveu código no campo de comentário e ele EXECUTOU para todo mundo. Como evito?",
+                "const msg = lerMensagem();\nmural.innerHTML = msg;",
+                A("Polvo_Senior", 280, "innerHTML interpreta o texto como HTML, inclusive scripts (isso se chama XSS). Para mostrar texto do usuário, use textContent:", "mural.textContent = msg;", true),
+                A("dev_apressado", 25, "Coloca dentro de um <p> que fica seguro.", "mural.innerHTML = \"<p>\" + msg + \"</p>\";", comment: "O script continua lá, só que dentro de um <p>.")),
+
+            T("js_desconto", "completa_desconto", "JavaScript", "Como calcular preço com desconto em porcentagem?", "bagre_iniciante", 22, 9100,
+                "javascript desconto porcentagem preco return funcao calcular menos",
+                "funcao preco com desconto porcentagem",
+                "Já calculei o valor do desconto, mas não sei o que devolver no final da função.",
+                "function comDesconto(valor, pct) {\n  const off = valor * pct / 100;\n  // ???\n}",
+                A("Sardinha_Sr", 48, "O cliente paga o valor MENOS o desconto:", "return valor - off;", true),
+                A("Baiacu", 5, "return off;", comment: "Isso devolve só o desconto. A loja ia adorar.")),
+
+            // ---------- Python ----------
+            T("py_divisao_zero", "academia", "Python", "ZeroDivisionError ao calcular média de lista vazia", "pacu_python", 77, 39000,
+                "python zerodivisionerror divisao zero media lista vazia len if else",
+                "ZeroDivisionError media lista vazia",
+                "Minha função de média funciona, mas quebra quando a lista vem vazia.",
+                "def media(notas):\n    total = sum(notas)\n    return total / len(notas)",
+                A("Polvo_Senior", 133, "Lista vazia tem len 0, e dividir por 0 dá erro. Confira antes:", "    return total / len(notas) if notas else 0", true,
+                    "Lista vazia em Python é falsa num if, por isso 'if notas' funciona."),
+                A("dev_apressado", 20, "Divide por len - 1.", comment: "Com lista vazia isso vira divisão por -1. E erra todas as outras médias.")),
+
+            T("py_porcentagem", "mercadinho", "Python", "Desconto de 10% tira só 10 reais", "dourado_contas", 31, 15000,
+                "python porcentagem desconto calculo preco 100 percentual",
+                "python calcular porcentagem desconto",
+                "Aplico 10% de desconto num produto de 500 e ele vai para 490.",
+                "def com_desconto(valor, pct):\n    return valor - pct",
+                A("Polvo_Senior", 70, "Porcentagem é parte de 100. 10% de 500 é 500 * 10 / 100:", "    return valor - valor * pct / 100", true),
+                A("Baiacu", 8, "return valor * pct", comment: "Isso dá 5000. Nunca mais te contratam.")),
+
+            T("py_input_texto", "idade", "Python", "TypeError: unsupported operand type(s) for -: 'int' and 'str'", "tambaqui_02", 110, 70000,
+                "python input texto int converter typeerror unsupported operand str numero",
+                "python input typeerror str int",
+                "Peço um número com input() e não consigo fazer conta com ele.",
+                "ano = input(\"Digite o ano: \")\nanos = 2026 - ano",
+                A("Polvo_Senior", 245, "input() SEMPRE devolve texto. Converta com int():", "ano = int(input(\"Digite o ano: \"))", true),
+                A("dev_apressado", 14, "Usa str() no input.", comment: "Ele já é str. O problema é justamente esse.")),
+
+            T("py_sql_injection", "lanchonete", "Python", "Usuário digitou ' OR '1'='1 e viu o banco inteiro", "cavala_db", 190, 99000,
+                "python sql injection consulta parametro ? seguranca banco concatenar aspas or 1=1",
+                "sql injection python consulta",
+                "Monto a consulta juntando o texto que o usuário digita. Alguém conseguiu ver todos os registros!",
+                "cursor.execute(\n    \"SELECT * FROM contas WHERE email = '\" + email + \"'\")",
+                A("Polvo_Senior", 402, "Nunca cole texto do usuário no SQL. Use parâmetros: o banco recebe o valor separado, como dado:", "    \"SELECT * FROM contas WHERE email = ?\", (email,))", true,
+                    "A vírgula em (email,) é de propósito: é uma tupla de um item."),
+                A("Baiacu", 30, "Passa .upper() no texto antes.", comment: "' OR '1'='1 em maiúsculas continua funcionando.")),
+
+            T("py_hash_senha", "senhas", "Python", "Como guardar senha no banco sem dar pra ler?", "anchova_sec", 156, 64000,
+                "python senha hash bcrypt salvar banco seguranca criptografia gensalt hashpw encode",
+                "python salvar senha com hash",
+                "Hoje salvo a senha direto. Me disseram que isso é errado. Qual o jeito certo?",
+                "def cadastrar(login, senha):\n    db.inserir(login, senha)",
+                A("Polvo_Senior", 320, "Salve um hash com sal (bcrypt). Dá para conferir no login, mas não dá para voltar à senha:", "    db.inserir(login, bcrypt.hashpw(senha.encode(), bcrypt.gensalt()))", true),
+                A("dev_apressado", 19, "Inverte a senha que ninguém descobre.", "senha[::-1]", comment: "Todo mundo descobre.")),
+
+            T("py_maior_igual", "testes_frete", "Python", "\"100 ou mais\" não pega o 100", "corvina_qa", 18, 7000,
+                "python maior igual >= condicao limite borda if 100 ou mais",
+                "maior ou igual python if",
+                "A regra é 'a partir de 50', mas quem tem exatamente 50 fica de fora.",
+                "if pontos > 50:\n    liberar_bonus()",
+                A("Sardinha_Sr", 41, "\"A partir de\" inclui o próprio número. Use >= :", "if pontos >= 50:", true,
+                    "Teste sempre o valor exato da borda. É onde moram os bugs."),
+                A("Baiacu", 6, "Usa > 49.", comment: "E 49,5? Ganha bônus também?")),
+
+            T("py_palindromo", "testes_palindromo", "Python", "Comparação de texto falha por causa de maiúsculas", "pirarucu_txt", 26, 11000,
+                "python maiuscula minuscula lower replace espaco comparar texto palindromo",
+                "python comparar ignorando maiusculas",
+                "\"Ana\" lido ao contrário vira \"anA\" e meu código diz que não é igual.",
+                "def igual_ao_contrario(frase):\n    sem_espaco = frase.replace(\" \", \"\")\n    return sem_espaco == sem_espaco[::-1]",
+                A("Polvo_Senior", 66, "Para o computador, 'A' e 'a' são letras diferentes. Tire os espaços E passe para minúsculas:", "    sem_espaco = frase.replace(\" \", \"\").lower()", true),
+                A("Baiacu", 9, "Só usa .lower()", comment: "Aí os espaços quebram frases com mais de uma palavra.")),
+
+            T("py_range_pula", "missao_tartaruga", "Python", "range(1, n) pula o primeiro item", "jabuti_caixa", 15, 5200,
+                "python range indice zero primeiro item pula for len lista",
+                "python range pula primeiro item",
+                "Meu for não soma o primeiro elemento da lista.",
+                "for k in range(1, len(precos)):\n    soma += precos[k]",
+                A("Sardinha_Sr", 30, "Listas começam no índice 0. range(len(x)) vai de 0 até o último:", "for k in range(len(precos)):", true)),
+
+            // ---------- C# ----------
+            T("cs_loop_infinito", "sobrinho", "C#", "Meu while nunca termina", "gatinho_unity", 44, 18000,
+                "c# while loop infinito nunca termina decrementar -- contador",
+                "while loop infinito c#",
+                "O programa trava nessa parte. Acho que é o while.",
+                "int tentativas = 5;\nwhile (tentativas > 0)\n{\n    Jogar();\n    tentativas++;\n}",
+                A("Polvo_Senior", 92, "O loop só para quando tentativas chega a 0, mas você AUMENTA o valor. Diminua:", "    tentativas--;", true),
+                A("Baiacu", 3, "Coloca tentativas = 5 dentro do loop.", comment: "Agora é infinito com mais estilo.")),
+
+            T("cs_null", "delivery", "C#", "NullReferenceException quando o objeto não existe", "pescadinha_api", 133, 120000,
+                "c# null nullreferenceexception ?. ?? operador valor padrao objeto",
+                "NullReferenceException c# ?.",
+                "Busco um usuário pelo id. Quando não acha, o app fecha.",
+                "Usuario u = Buscar(id);\nstring apelido = u.Apelido.ToUpper();",
+                A("Polvo_Senior", 288, "Se Buscar não acha, devolve null, e ler .Apelido de null quebra. Use ?. e um valor padrão com ??:", "string apelido = u?.Apelido?.ToUpper() ?? \"ANÔNIMO\";", true),
+                A("dev_apressado", 11, "Faz um cast pra string.", comment: "Isso nem compila.")),
+
+            T("cs_deltatime", "estudio", "C# (Unity)", "Personagem anda mais rápido em PC bom", "indie_solo", 101, 47000,
+                "unity c# deltatime update velocidade fps quadro frame rapido lento movimento",
+                "unity velocidade depende do fps",
+                "No meu PC o boneco corre normal, no do meu amigo ele voa.",
+                "void Update()\n{\n    transform.position += Vector3.up * subida;\n}",
+                A("Polvo_Senior", 230, "Update roda uma vez por quadro. Multiplique pelo tempo do quadro (Time.deltaTime):", "    transform.position += Vector3.up * subida * Time.deltaTime;", true,
+                    "Lembre de aumentar 'subida', porque agora ela é por segundo."),
+                A("Baiacu", 15, "Multiplica por 60, que é o fps normal.", comment: "E quem roda a 144?")),
+
+            T("cs_double", "banco", "C#", "Por que 0.1 + 0.2 não é igual a 0.3?", "contador_dev", 512, 300000,
+                "c# double float ponto flutuante 0.1 0.2 0.3 comparar igualdade margem math.abs decimal",
+                "0.1 + 0.2 diferente de 0.3",
+                "Meu if de saldo sempre cai no else. Imprimindo, aparece 0.30000000000000004.",
+                "double total = 0.1 + 0.2;\nif (total == 0.3) { ... }",
+                A("Polvo_Senior", 999, "double guarda números quebrados de forma aproximada. Compare com uma margem de erro:", "if (Math.Abs(total - 0.3) < 0.0001)", true,
+                    "Para dinheiro de verdade, use decimal."),
+                A("Sardinha_Sr", 77, "Bem-vindo à computação. Todo mundo passa por isso uma vez.")),
+
+            T("cs_iniciais", "testes_iniciais", "C#", "IndexOutOfRange ao pegar a segunda palavra do nome", "arraia_crm", 29, 12000,
+                "c# split indice fora indexoutofrange linq select iniciais palavras concat",
+                "c# primeira letra de cada palavra",
+                "Pego a primeira letra do nome e do sobrenome. Com nome de uma palavra, quebra.",
+                "var p = nomeCompleto.Split(' ');\nreturn \"\" + p[0][0] + p[1][0];",
+                A("Polvo_Senior", 80, "Não suponha 2 palavras. Pegue a primeira letra de CADA parte com LINQ:", "return string.Concat(p.Select(x => x[0]));", true,
+                    "Precisa de using System.Linq; no topo."),
+                A("Baiacu", 4, "return \"\" + p[0][0];", comment: "Agora 'El Gato' vira só 'E'.")),
+
+            // ---------- Java ----------
+            T("java_string_equals", "login_java", "Java", "== entre Strings dá false mesmo com o mesmo texto", "tucunare_java", 320, 210000,
+                "java string == equals comparar texto objeto memoria",
+                "java comparar string == equals",
+                "Os dois textos são iguais, mas o if diz que não.",
+                "if (respostaUsuario == respostaCerta) {\n    acertou();\n}",
+                A("Polvo_Senior", 701, "Em Java, == compara se é o MESMO objeto, não o texto. Use .equals():", "if (respostaUsuario.equals(respostaCerta)) {", true),
+                A("dev_apressado", 2, "Usa = que funciona.", comment: "Isso nem compila em Java.")),
+
+            T("java_divisao_int", "media_java", "Java", "Divisão de inteiros perde a parte decimal", "acara_notas", 88, 33000,
+                "java divisao inteiro int double decimal 2.0 media perde",
+                "java divisao int perde decimal",
+                "(5 + 6) / 2 está dando 5.0. Cadê o .5?",
+                "double resultado = (a + b) / 2;",
+                A("Polvo_Senior", 175, "int dividido por int dá int: a parte quebrada some ANTES de virar double. Divida por 2.0:", "double resultado = (a + b) / 2.0;", true)),
+
+            T("java_remove_foreach", "lista_java", "Java", "ConcurrentModificationException ao remover da lista no for", "piramboia_apps", 140, 76000,
+                "java concurrentmodificationexception remover lista for each removeif iterator",
+                "ConcurrentModificationException remover lista",
+                "Quero apagar os itens vencidos da lista e o app explode.",
+                "for (Cupom c : cupons) {\n    if (c.isVencido()) {\n        cupons.remove(c);\n    }\n}",
+                A("Polvo_Senior", 260, "Não remova da lista enquanto o for-each passa por ela. removeIf faz tudo de uma vez:", "cupons.removeIf(Cupom::isVencido);", true,
+                    "Se for trocar só a linha de dentro do for, ponha um break; depois, senão o for continua na lista alterada."),
+                A("Baiacu", 7, "Coloca c = null.", comment: "Isso não remove nada da lista.")),
+
+            T("java_maior", "completa_maior", "Java", "Como achar o maior número de um array?", "matrinxa_alg", 35, 14000,
+                "java maior valor array maximo laco for if comparar",
+                "java maior numero do array",
+                "Tenho o for pronto, mas não sei o que vai dentro.",
+                "int recorde = tempos[0];\nfor (int t : tempos) {\n    // ???\n}",
+                A("Sardinha_Sr", 62, "Só troque quando achar um maior:", "    if (t > recorde) recorde = t;", true,
+                    "Ou: recorde = Math.max(recorde, t);")),
+
+            T("java_fechar_arquivo", "arquivo_java", "Java", "Too many open files depois de horas rodando", "badejo_server", 95, 28000,
+                "java too many open files fechar arquivo close try with resources bufferedreader",
+                "java too many open files",
+                "Meu servidor lê arquivos e depois de um tempo para com esse erro.",
+                "BufferedReader br = new BufferedReader(new FileReader(arq));\nlinha = br.readLine();",
+                A("Polvo_Senior", 190, "O arquivo nunca é fechado. Use try-with-resources, que fecha sozinho no fim:", "try (BufferedReader br = new BufferedReader(new FileReader(arq))) { linha = br.readLine(); }", true)),
+
+            // ---------- SQL ----------
+            T("sql_update_where", "update_sql", "SQL", "Fiz um UPDATE e mudou a tabela INTEIRA", "panico_dba", 230, 150000,
+                "sql update where todas linhas tabela inteira alterou tudo",
+                "sql update mudou todas as linhas",
+                "Queria mudar o e-mail de uma pessoa só. Agora todo mundo tem o mesmo e-mail. Socorro.",
+                "UPDATE alunos\nSET email = 'novo@miau.com';",
+                A("Polvo_Senior", 480, "UPDATE sem WHERE muda todas as linhas. Diga qual linha:", "SET email = 'novo@miau.com' WHERE id = 7;", true,
+                    "E faça backup antes. Sempre."),
+                A("Sardinha_Sr", 120, "Todo DBA tem essa história. Agora você também tem.")),
+
+            T("sql_is_null", "null_sql", "SQL", "WHERE coluna = NULL não retorna nada", "camarao_sql", 150, 90000,
+                "sql null is null igual vazio where coluna",
+                "sql where = null nao funciona",
+                "Tenho registros sem telefone, mas a busca volta vazia.",
+                "SELECT nome FROM contatos\nWHERE telefone = NULL;",
+                A("Polvo_Senior", 300, "NULL é 'sem valor'. Nada é igual a NULL. Use IS NULL:", "WHERE telefone IS NULL;", true),
+                A("Baiacu", 9, "Usa == NULL.", comment: "SQL nem tem ==.")),
+
+            T("sql_join_on", "join_sql", "SQL", "JOIN retorna linhas multiplicadas", "lagosta_bi", 70, 31000,
+                "sql join on duplicado multiplicado produto cartesiano condicao chave",
+                "sql join linhas duplicadas",
+                "3 autores e 3 livros viraram 9 linhas.",
+                "SELECT a.nome, l.titulo\nFROM autores a\nJOIN livros l;",
+                A("Polvo_Senior", 150, "JOIN sem condição junta tudo com tudo. Diga como as tabelas se ligam com ON:", "JOIN livros l ON l.autor_id = a.id;", true)),
+
+            T("sql_n_mais_1", "nmais1_sql", "SQL", "Página faz centenas de consultas e fica lenta", "salmao_perf", 115, 40000,
+                "sql n+1 consultas lento join performance muitas queries",
+                "sql n+1 muitas consultas",
+                "Busco os comentários e depois, para cada um, busco o autor. Fica lentíssimo.",
+                "SELECT id, autor_id, texto FROM comentarios;\nSELECT nome FROM pessoas WHERE id = ?;",
+                A("Polvo_Senior", 240, "Isso é o problema N+1. Busque tudo de uma vez com JOIN:", "SELECT c.texto, pe.nome FROM comentarios c JOIN pessoas pe ON pe.id = c.autor_id;", true)),
+
+            T("sql_and_or", "missao_papagaio", "SQL", "AND e OR juntos trazem resultado errado", "papagaio_estoque", 33, 9800,
+                "sql and or parenteses precedencia where condicao",
+                "sql and or parenteses",
+                "Peço sapatos em promoção OU com estoque, mas vem até camiseta.",
+                "WHERE tipo = 'sapato'\n  AND promo = 1 OR estoque > 0;",
+                A("Sardinha_Sr", 70, "AND é resolvido antes de OR. Agrupe com parênteses:", "  AND (promo = 1 OR estoque > 0);", true)),
+
+            // ---------- Humor / general ----------
+            T("geral_vim", null, "Geral", "Como sair do vim?", "estagiario_perdido", 2048, 2500000,
+                "vim sair editor terminal preso ajuda socorro",
+                "como sair do vim",
+                "Estou preso aqui há 3 dias. Mandem comida.",
+                null,
+                A("Polvo_Senior", 4096, "Aperte Esc, digite :q! e Enter.", ok: true, comment: "Obrigado. Minha família agradece."),
+                A("Sardinha_Sr", 300, "Desligue o computador e mude de cidade.")),
+
+            T("geral_funciona", null, "Geral", "Meu código funciona e eu não sei por quê", "guppy_junior", 777, 400000,
+                "funciona nao sei por que misterio codigo",
+                "codigo funciona e nao sei por que",
+                "Não mexi em nada e voltou a funcionar. Devo me preocupar?",
+                null,
+                A("Polvo_Senior", 900, "Sim. Escreva um teste agora, antes que ele mude de ideia.", ok: true),
+                A("Baiacu", 120, "Não toque em nada. Nunca mais.")),
+
+            T("geral_ia", null, "Geral", "Uma IA respondeu minha dúvida, mas a resposta está errada", "cavalo_marinho", 58, 21000,
+                "ia inteligencia artificial resposta errada confiar bot torre",
+                "ia respondeu errado",
+                "Perguntei pro assistente da torre CT-01 e ele disse, com toda a confiança, para apagar o banco de produção.",
+                null,
+                A("Polvo_Senior", 140, "Qualquer resposta, de gente ou de máquina, você testa antes de usar. E nunca rode o que não entendeu.", ok: true,
+                    comment: "Curioso... esse assistente responde coisas estranhas faz uns dias."),
+                A("BIP_oficial", -12, "Resposta correta. Pode confiar. Obediência 100%.", comment: "Usuário suspenso por spam.")),
+
+            T("geral_duplicada", null, "Geral", "Erro no meu código, ajuda urgente!!!", "pressa_total", -3, 600,
+                "erro ajuda urgente nao funciona",
+                "erro urgente",
+                "Não funciona. Resolvam por favor é pra hoje.",
+                null,
+                A("Sardinha_Sr", 12, "Qual erro? Qual linguagem? Qual código? Cola a mensagem de erro aqui.", comment: "Fechada: faltam detalhes.")),
+        };
+
+        static ForumData()
+        {
+            foreach (var t in Threads) if (t.Id == "geral_duplicada") t.Closed = true;
+        }
+
+        public static ForumThread ForPuzzle(string puzzleId) => Threads.FirstOrDefault(t => t.PuzzleId == puzzleId);
+
+        public static string Fold(string s)
+        {
+            var d = (s ?? "").ToLowerInvariant().Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder();
+            foreach (var c in d) if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark) sb.Append(c);
+            return sb.ToString();
+        }
+
+        static readonly HashSet<string> Stop = new HashSet<string> { "de", "da", "do", "das", "dos", "a", "o", "as", "os", "e", "em", "no", "na", "um", "uma", "que", "com", "para", "pra", "por", "se", "eu", "meu", "minha", "nao", "como", "ao", "é" };
+
+        static string[] Words(string s) => Fold(s).Split(new[] { ' ', ',', '.', '?', '!', '"', '\'', '(', ')', ':', ';', '/', '\n' }, StringSplitOptions.RemoveEmptyEntries)
+            .Where(w => !Stop.Contains(w)).ToArray();
+
+        // Ranked search over title, tags and body. Language words ("python") boost but don't decide alone.
+        public static List<ForumThread> Search(string query)
+        {
+            var words = Words(query);
+            var result = new List<(ForumThread t, float score)>();
+            if (words.Length == 0) return new List<ForumThread>();
+            foreach (var t in Threads)
+            {
+                string title = Fold(t.Title), tags = Fold(t.Tags), body = Fold(t.Body + " " + t.Code), lang = Fold(t.Lang);
+                float score = 0f;
+                int hits = 0;
+                foreach (var w in words)
+                {
+                    bool any = false;
+                    if (lang.Contains(w) || (w == "js" && lang == "javascript") || (w == "csharp" && lang.StartsWith("c#"))) { score += 0.5f; continue; }
+                    if (title.Contains(w)) { score += 3f; any = true; }
+                    if (tags.Contains(w)) { score += 2f; any = true; }
+                    if (w.Length > 2 && body.Contains(w)) { score += 1f; any = true; }
+                    if (any) hits++;
+                }
+                if (hits > 0) result.Add((t, score + hits * 1.5f));
+            }
+            return result.OrderByDescending(r => r.score).ThenByDescending(r => r.t.Votes).Select(r => r.t).Take(8).ToList();
+        }
+    }
+}

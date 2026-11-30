@@ -147,9 +147,13 @@ namespace ElGato
                     _toastTween = Tween.Run(0.25f, t => _toast.anchoredPosition = new Vector2(0, Mathf.Lerp(20, -120, t)))));
         }
 
+        CardumeBrowser _browserView;
+
         void Clear()
         {
             CloseCode();
+            if (_browserView != null) Destroy(_browserView.gameObject);
+            _browserView = null;
             if (_jobsView != null) Destroy(_jobsView.gameObject);
             _jobsView = null;
             for (int i = _desk.childCount - 1; i >= 0; i--) Destroy(_desk.GetChild(i).gameObject);
@@ -222,6 +226,12 @@ namespace ElGato
                 });
                 build.interactable = partsLeft == 0;
             }
+            Icon("?", "Cardume", "perguntas de dev", new Color(0.98f, 0.6f, 0.25f), () =>
+            {
+                Clear();
+                _browserView = CardumeBrowser.Open(_screen, null, () => { _browserView = null; ShowDesktop(); });
+                _toast.SetAsLastSibling();
+            });
             Icon("Zz", "Dormir", "encerra o dia", Palette.PropsLight, Close);
 
             // Goal widget on the right.
@@ -275,7 +285,7 @@ namespace ElGato
             bool urgent = _mission == null && IsUrgent(p);
             _codeView = PeixeCode.Open(_screen, p,
                 m => _mission != null ? Pay(p, m) : FinalPay(p, m, urgent),
-                m => { CloseCode(); Deliver(p, m, urgent); },
+                (m, bonus) => { CloseCode(); Deliver(p, m, urgent, bonus); },
                 () =>
                 {
                     CloseCode();
@@ -291,9 +301,10 @@ namespace ElGato
             _codeView = null;
         }
 
-        void Deliver(CodePuzzle p, int mistakes, bool urgent)
+        void Deliver(CodePuzzle p, int mistakes, bool urgent, float bonus)
         {
             int pay = _mission != null ? Pay(p, mistakes) : FinalPay(p, mistakes, urgent);
+            pay = Mathf.RoundToInt(pay * bonus / 5f) * 5;
             float repDelta = mistakes == 0 ? GameTuning.RepPerFlawlessJob : mistakes >= 3 ? -GameTuning.RepLossSloppyJob : 0f;
             Progress.AddMoney(pay);
             Sfx.Play("chime", 0.5f);
@@ -310,7 +321,7 @@ namespace ElGato
             JobDone?.Invoke(p, pay);
             ShowFreelas();
             string rep = repDelta > 0 ? "  Reputação subiu!" : repDelta < 0 ? "  Reputação caiu (muitos erros)." : "";
-            Toast($"+R$ {pay}{(urgent ? " (urgente!)" : "")}.{rep}", repDelta < 0 ? Palette.Warn : Palette.Success);
+            Toast($"+R$ {pay}{(urgent ? " (urgente!)" : "")}{(bonus > 1f ? " (código seu: +25%)" : "")}.{rep}", repDelta < 0 ? Palette.Warn : Palette.Success);
         }
 
         // Pay for a finished job, rounded to R$ 5.

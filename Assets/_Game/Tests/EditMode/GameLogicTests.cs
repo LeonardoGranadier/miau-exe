@@ -14,7 +14,7 @@ namespace ElGato.Tests
             "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
             "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions", "ElGato.TextSize", "ElGato.ReduceFx", "ElGato.CodeZoom", "ElGato.EndlessBest", "ElGato.EndlessBestScore", "ElGato.DevMode",
             "ElGato.Freelance", "ElGato.FreelanceBestRank", "ElGato.FreelanceBestEarned", "ElGato.FreelanceBestDay",
-            "ElGato.OutfitOwned", "ElGato.OutfitWorn",
+            "ElGato.OutfitOwned", "ElGato.OutfitWorn", "ElGato.TypeFixes",
             "ElGato.TowerBest", "ElGato.ArenaBestTime", "ElGato.ArenaWins",
             "ElGato.LiveBestSubs", "ElGato.LiveBestLives", "ElGato.SeniorFinished",
             "ElGato.Found", "ElGato.DailyDone", "ElGato.DailyStreak", "ElGato.DailyBest", "ElGato.DailyCount",
@@ -688,6 +688,67 @@ namespace ElGato.Tests
                 if (c.Kind == Daily.Kind.Live) { sawLive = true; Assert.Greater(c.Target, 0); }
             }
             Assert.IsTrue(sawLive, "o desafio diário também sorteia a live");
+        }
+
+        static IEnumerable<CodePuzzle> TypeablePuzzles() =>
+            GameData.Puzzles.Concat(GameData.Missions.Select(m => m.Puzzle)).Where(CodeAnswer.Typeable);
+
+        [Test]
+        public void TypedFix_AcceptsRightAnswersAndRejectsWrongOnes()
+        {
+            foreach (var p in TypeablePuzzles())
+            {
+                Assert.IsTrue(CodeAnswer.Accepts(p, p.Fixes[0]), $"{p.Id}: a correção certa digitada é aceita");
+                Assert.IsTrue(CodeAnswer.Accepts(p, "   " + p.Fixes[0].Trim() + "   "), $"{p.Id}: espaços e indentação não importam");
+                for (int i = 1; i < p.Fixes.Length; i++)
+                    Assert.IsFalse(CodeAnswer.Accepts(p, p.Fixes[i]), $"{p.Id}: a opção errada {i} não pode ser aceita");
+                Assert.IsFalse(CodeAnswer.Accepts(p, p.Lines[p.BugLine]), $"{p.Id}: a linha com bug não pode ser aceita");
+                if (p.Accept != null)
+                    foreach (var a in p.Accept)
+                        if (!a.Contains("\"*\"") && !a.Contains("§"))
+                            Assert.IsTrue(CodeAnswer.Accepts(p, a), $"{p.Id}: alternativa aceita: {a}");
+                Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(p, p.Fixes[0], p.Lines[p.BugLine]).Verdict, p.Id);
+                if (p.Kind != PuzzleKind.CompleteLine)
+                    Assert.AreEqual(CodeAnswer.Verdict.Unchanged, CodeAnswer.Check(p, p.Lines[p.BugLine], p.Lines[p.BugLine]).Verdict, $"{p.Id}: linha sem mudança é avisada, não punida");
+            }
+        }
+
+        [Test]
+        public void TypedFix_ForgivesStyleButNotMeaning()
+        {
+            var sobrinho = GameData.Puzzles.First(p => p.Id == "sobrinho");
+            foreach (var v in new[] { "vidas--;", "vidas -= 1;", "vidas = vidas - 1;", "vidas--", "--vidas;" })
+                Assert.IsTrue(CodeAnswer.Accepts(sobrinho, v), v);
+            Assert.IsFalse(CodeAnswer.Accepts(sobrinho, "vidas -= 2;"));
+            var vet = GameData.Puzzles.First(p => p.Id == "veterinario");
+            Assert.IsTrue(CodeAnswer.Accepts(vet, "if (status === 'pago') {"), "aspas simples valem em JS");
+            Assert.IsTrue(CodeAnswer.Accepts(vet, "if(status==\"pago\"){"), "== e sem espaços valem em JS");
+            var idade = GameData.Puzzles.First(p => p.Id == "idade");
+            Assert.IsTrue(CodeAnswer.Accepts(idade, "ano_nascimento = int(input(\"Seu ano: \"))"), "qualquer texto no input()");
+            var banco = GameData.Puzzles.First(p => p.Id == "banco");
+            Assert.IsTrue(CodeAnswer.Accepts(banco, "if (Math.Abs(saldo - 0.3) < 0.000001)"), "qualquer margem pequena");
+            var nulo = GameData.Puzzles.First(p => p.Id == "null_sql");
+            Assert.IsTrue(CodeAnswer.Accepts(nulo, "where email is null"), "SQL não liga para maiúsculas nem ;");
+            Assert.AreEqual(CodeAnswer.Verdict.Syntax, CodeAnswer.Check(vet, "if (status === \"pago\" {", vet.Lines[1]).Verdict, "parêntese sem fechar é erro de sintaxe");
+            Assert.AreEqual(CodeAnswer.Verdict.Empty, CodeAnswer.Check(vet, "   ", vet.Lines[1]).Verdict);
+        }
+
+        [Test]
+        public void Cardume_EveryTypedJobHasAThreadFoundByItsHint()
+        {
+            foreach (var p in TypeablePuzzles())
+            {
+                var t = ForumData.ForPuzzle(p.Id);
+                Assert.IsNotNull(t, $"{p.Id}: tem pergunta no Cardume");
+                Assert.IsTrue(t.Answers.Any(a => a.Accepted), $"{t.Id}: tem resposta aceita");
+                var found = ForumData.Search(t.Hint);
+                Assert.IsTrue(found.Take(3).Contains(t), $"{t.Id}: a busca '{t.Hint}' encontra a pergunta no topo");
+                var accepted = t.Answers.First(a => a.Accepted);
+                if (accepted.Code != null)
+                    Assert.IsFalse(CodeAnswer.Accepts(p, accepted.Code), $"{t.Id}: o código do fórum precisa ser adaptado, não copiado igual");
+            }
+            Assert.AreEqual(ForumData.Threads.Length, ForumData.Threads.Select(t => t.Id).Distinct().Count(), "ids únicos");
+            Assert.IsEmpty(ForumData.Search("xyzzy qwerty"), "busca sem sentido não acha nada");
         }
     }
 }
