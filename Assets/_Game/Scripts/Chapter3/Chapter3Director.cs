@@ -932,6 +932,8 @@ namespace ElGato
                 yield return null;
             }
             _fader.alpha = to;
+            // An invisible fader must never swallow taps meant for the touch buttons underneath.
+            _fader.blocksRaycasts = to > 0.01f;
         }
 
         // ---------------- Per frame ----------------
