@@ -573,3 +573,22 @@ Builds: o APK foi gerado de novo depois da queda do PC (263 MB, 11:25), com a Ca
 Testes: painel do desafio no menu, recordes, peixinhos e bug no quarto (Carreira), pegar o peixe (aviso 1/18), contrato secreto aberto, peixe da corrida; 0 erros; 32 testes automáticos (novo: coleção bem posicionada e lembrada; mesmo desafio no mesmo dia, sequência de dias seguidos que zera ao pular). Dados de teste apagados e save conferido igual.
 
 Esperando o GPT (`PROMPT_GPT_TORRE.md`): caixas, terminal, robôs e andares próprios da torre, tela do elevador e telas de fim.
+
+---
+
+## Artes próprias da Torre e da Arena
+
+As 14 imagens de `PROMPT_GPT_TORRE.md` chegaram completas e estão em `Resources/Modes`.
+
+| Parte | Antes | Agora |
+|---|---|---|
+| Andares | 5 artes | **8 artes**: servidores, segurança máxima, arquivo, refrigeração, laboratório, **fábrica de robôs**, **cofre de senhas** e **jardim suspenso** (linha do chão conferida) |
+| Caixas para se esconder | Caixa de papelão da corrida | Caixote de servidor, caixote congelado ou contêiner de laboratório, conforme o andar. O caixote de servidor também entrou no Andar 2 da campanha |
+| Terminal | Desenhado por código | O terminal pintado, que fica **verde com cadeado aberto** depois de hackeado. Vale na torre e nas janelas de código do chefão (campanha e arena) |
+| Robôs | Iguais em todo andar | Clássico nos servidores e no arquivo; **gelo** na refrigeração; **laboratório** no laboratório e no jardim; **elite dourado** na segurança máxima, na fábrica e no cofre. Como o GPT desenhou uma pose só, os robôs novos andam gingando em vez de trocar de quadro |
+| Entre andares | Texto "ANDAR N" | Tela do **elevador** subindo ("SUBINDO... ANDAR N", nome do andar) |
+| Fim da Torre e da Arena | Texto no escuro | Telas pintadas: o gato cercado pelos robôs, e a vitória na frente da IA calma. O texto fica num painel escuro à esquerda |
+
+Ajuste feito depois das capturas: os robôs novos estavam afundados no chão (ponto de apoio no meio); agora usam o mesmo apoio nos pés do robô antigo.
+
+Testes: tela do elevador, andares de gelo, laboratório, fábrica, cofre e jardim (com espelhamento), terminal hackeado, as duas telas de fim; 0 erros; 32 testes automáticos. Save conferido igual.

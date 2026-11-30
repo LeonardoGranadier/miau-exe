@@ -13,6 +13,15 @@ foreach (var guid in UnityEditor.AssetDatabase.FindAssets("t:Texture2D", new[] {
     ti.alphaIsTransparency = true;
     bool big = p.Contains("/Room_") || p.Contains("/Open_");
     ti.maxTextureSize = big ? 2048 : p.Contains("/Icons/") ? 256 : 512;
+    if (p.Contains("/Prop_Robot_"))
+    {
+        // Same canvas and pivot as Guard_0..5 (bottom), so the painted robots stand on the floor like the classic guard.
+        var g = (UnityEditor.TextureImporter)UnityEditor.AssetImporter.GetAtPath("Assets/_Game/Art/Guard_0.png");
+        var gs = new UnityEditor.TextureImporterSettings(); g.ReadTextureSettings(gs);
+        var ts = new UnityEditor.TextureImporterSettings(); ti.ReadTextureSettings(ts);
+        ts.spriteAlignment = gs.spriteAlignment; ts.spritePivot = gs.spritePivot; ts.spritePixelsPerUnit = gs.spritePixelsPerUnit;
+        ti.SetTextureSettings(ts);
+    }
     ti.SaveAndReimport();
     n++;
 }

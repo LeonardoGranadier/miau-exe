@@ -34,12 +34,25 @@ namespace ElGato
         float _arenaTime;
         bool _arenaClock;
         TextMeshProUGUI _modeText;
+        Transform _termArt;
 
         // Painting x, mirrored when the floor is flipped.
         float Mx(float px) => _mirror ? 1672f - px : px;
 
-        static readonly string[] TowerArts = { null, "Regions/Room_ServerHall2", "Modes/Room_Tower_A", "Modes/Room_Tower_B", "Modes/Room_Tower_C" };
-        static readonly string[] TowerNames = { "Sala dos servidores", "Segurança máxima", "Arquivo de dados", "Refrigeração", "Laboratório da IA" };
+        static readonly string[] TowerArts = { null, "Regions/Room_ServerHall2", "Modes/Room_Tower_A", "Modes/Room_Tower_B", "Modes/Room_Tower_C",
+            "Modes/Room_Tower_D", "Modes/Room_Tower_E", "Modes/Room_Tower_F" };
+        static readonly string[] TowerNames = { "Sala dos servidores", "Segurança máxima", "Arquivo de dados", "Refrigeração", "Laboratório da IA",
+            "Fábrica de robôs", "Cofre de senhas", "Jardim suspenso da IA" };
+        // Per room: hiding crate and robot look (null robot = the classic guard with its walk cycle).
+        static readonly string[] TowerCrates = { "Server", "Server", "Server", "Ice", "Lab", "Server", "Server", "Lab" };
+        static readonly string[] TowerRobots = { null, "Gold", null, "Ice", "Lab", "Gold", "Gold", "Lab" };
+
+        Sprite[] RobotFor(int art)
+        {
+            var name = TowerRobots[art];
+            var s = name != null ? Resources.Load<Sprite>("Modes/Prop_Robot_" + name) : null;
+            return s != null ? new[] { s } : guardFrames;
+        }
 
         TextMeshProUGUI ModeLabel()
         {
@@ -79,7 +92,9 @@ namespace ElGato
         IEnumerator TowerFloor(int floor, int art, int layout, System.Action<bool> result)
         {
             _floor = layout;
-            yield return FloorCard($"ANDAR {floor}", TowerNames[art]);
+            var lift = Resources.Load<Sprite>("Modes/Card_Elevator");
+            if (lift != null) yield return ChapterCard.Opening(_fader.transform, lift, "SUBINDO...", $"ANDAR {floor}", TowerNames[art], 1.8f);
+            else yield return FloorCard($"ANDAR {floor}", TowerNames[art]);
             bool hacked = false, done = false;
             var quiz = TerminalQuiz.Tower[(floor - 1) % TerminalQuiz.Tower.Length];
             var roomArt = TowerArts[art] == null ? hallArt : Resources.Load<Sprite>(TowerArts[art]);
@@ -96,7 +111,7 @@ namespace ElGato
                 Guard G(float x, float min, float max, bool right, float speed)
                 {
                     float a = Img(Mx(min), 0).x, b = Img(Mx(max), 0).x;
-                    var g = Guard.Create(guardFrames, Img(Mx(x), 0).x, _floorY, Mathf.Min(a, b), Mathf.Max(a, b), 3.0f, _mirror ? !right : right);
+                    var g = Guard.Create(RobotFor(art), Img(Mx(x), 0).x, _floorY, Mathf.Min(a, b), Mathf.Max(a, b), 3.0f, _mirror ? !right : right);
                     if (speed > 0f) g.speed = speed * GameTuning.GuardSpeedScale;
                     g.speed *= k;
                     _guards.Add(g);
@@ -117,13 +132,8 @@ namespace ElGato
                 foreach (var hx in hides)
                 {
                     bool needsCrate = !painted || (layout == 2 && hx == 860f && art == 0);
-                    if (needsCrate && crateArt != null)
-                    {
-                        var crate = SpriteFactory.Make("Crate", null, crateArt, new Vector3(Img(Mx(hx), 0).x, _floorY, 0f), 8);
-                        float cs = 1.45f / crateArt.bounds.size.y;
-                        crate.transform.localScale = new Vector3(cs, cs, 1f);
-                        _temp.Add(crate.gameObject);
-                    }
+                    var crateSprite = Resources.Load<Sprite>("Modes/Prop_Crate_" + TowerCrates[art]) ?? crateArt;
+                    if (needsCrate && crateSprite != null) _temp.Add(MakeCrate(crateSprite, Img(Mx(hx), 0).x).gameObject);
                     Interactable spot = null;
                     spot = AddSpot("Hide", Mx(hx), 1.3f, "Esconder atrás da caixa", 0.7f, () => ToggleHide(spot), Palette.Props);
                 }
@@ -143,6 +153,7 @@ namespace ElGato
                         hacked = true;
                         Sfx.Play("chime", 0.5f);
                         foreach (var g in _guards) g.Stun(5f);
+                        TerminalOn(_termArt);
                         Toast("Porta destrancada! CORRE pra porta!", Palette.Success, 2.5f);
                         if (terminal != null) terminal.prompt = "Desligar os robôs (5 s)";
                         AddSpot("Door", Mx(1489), 2.2f, "Subir para o próximo andar", 0.6f, () => done = true, Palette.Success);
@@ -155,6 +166,8 @@ namespace ElGato
                     t.position = new Vector3(Img(termX, 0).x, _floorY + 1.2f, 0f);
                     BuildTerminal(t);
                     _temp.Add(t.gameObject);
+                    _termArt = t;
+                    if (hacked) TerminalOn(t);
                 }
                 if (hacked) AddSpot("Door", Mx(1489), 2.2f, "Subir para o próximo andar", 0.6f, () => done = true, Palette.Success);
                 Objective(hacked ? "Chegue na porta" : "Hackeie o terminal sem ser visto, depois a porta");
@@ -192,7 +205,7 @@ namespace ElGato
         {
             Debug.Log($"[Chapter6] Tower over: {floors} floors (record {TowerBest})");
             bool record = floors > 0 && floors >= TowerBest;
-            yield return ModeOver(record ? "NOVO RECORDE!" : "OS ROBÔS TE PEGARAM!", $"{floors} {(floors == 1 ? "andar" : "andares")}  ·  recorde: {TowerBest}",
+            yield return ModeOver("End_Tower", record ? "NOVO RECORDE!" : "OS ROBÔS TE PEGARAM!", $"{floors} {(floors == 1 ? "andar" : "andares")}  ·  recorde: {TowerBest}",
                 record, "Subir de novo", () => StartMode(Mode.Tower));
         }
 
@@ -215,7 +228,7 @@ namespace ElGato
             Daily.Report(Daily.Kind.Arena, t);
             Debug.Log($"[Chapter6] Arena won in {t:0.0}s (record {record})");
             yield return Fade(0f, 0.85f, 0.4f);
-            yield return ModeOver(record ? "NOVO RECORDE!" : "IA DERROTADA!", $"Tempo: {Clock(t)}  ·  melhor: {Clock(ArenaBestTime)}  ·  vitórias: {ArenaWins}",
+            yield return ModeOver("End_Arena", record ? "NOVO RECORDE!" : "IA DERROTADA!", $"Tempo: {Clock(t)}  ·  melhor: {Clock(ArenaBestTime)}  ·  vitórias: {ArenaWins}",
                 record, "Lutar de novo", () => StartMode(Mode.Arena));
         }
 
@@ -230,16 +243,53 @@ namespace ElGato
 
         // ---------------- Shared end screen ----------------
 
-        IEnumerator ModeOver(string title, string line, bool record, string againLabel, System.Action again)
+        IEnumerator ModeOver(string artName, string title, string line, bool record, string againLabel, System.Action again)
         {
             Busy();
             if (_modeText != null) _modeText.text = "";
             _fader.alpha = Mathf.Max(_fader.alpha, 0.85f);
             _fader.blocksRaycasts = true;
-            var card = UIKit.Stretch(UIKit.Node("ModeOver", _fader.transform));
-            var a = UIKit.Label(card, title, 76, record ? Palette.Warn : Palette.Live, TextAlignmentOptions.Center, FontStyles.Bold);
+            var art = Resources.Load<Sprite>("Modes/" + artName);
+            RectTransform card;
+            TextMeshProUGUI a, b;
+            if (art != null)
+            {
+                // Painted end screen: the scene on the right, title and buttons in the dark left column.
+                var frame = ChapterCard.Backdrop(_fader.transform, art, out _);
+                card = frame.parent != null ? (RectTransform)frame.parent : frame;
+                var plate = UIKit.Panel(frame, "Plate", Palette.WithAlpha(Palette.Ink, 0.82f), 24).rectTransform;
+                plate.anchorMin = new Vector2(0.03f, 0.22f);
+                plate.anchorMax = new Vector2(0.47f, 0.8f);
+                plate.offsetMin = plate.offsetMax = Vector2.zero;
+                var col = ChapterCard.LeftColumn(frame, 0.05f, 0.46f);
+                a = UIKit.Label(col, title, 66, record ? Palette.Warn : Palette.Live, TextAlignmentOptions.Left, FontStyles.Bold);
+                UIKit.Place(a.rectTransform, new Vector2(0f, 0.5f), new Vector2(0, 170), new Vector2(760, 90), new Vector2(0f, 0.5f));
+                a.enableAutoSizing = true; a.fontSizeMin = 30; a.fontSizeMax = 66;
+                b = UIKit.Label(col, line.Replace("  ·  ", "\n"), 40, Palette.Paper, TextAlignmentOptions.TopLeft);
+                UIKit.Place(b.rectTransform, new Vector2(0f, 0.5f), new Vector2(0, 30), new Vector2(760, 170), new Vector2(0f, 0.5f));
+                yield return null;
+                int pick = 0;
+                var again2 = UIKit.Button(col, againLabel, Palette.Glow, Palette.Ink, 32, () => pick = 1, 28);
+                UIKit.Place((RectTransform)again2.transform, new Vector2(0f, 0.5f), new Vector2(0, -150), new Vector2(380, 86), new Vector2(0f, 0.5f));
+                var menu2 = UIKit.Button(col, "Menu", Palette.Props, Palette.Paper, 32, () => pick = 2, 28);
+                UIKit.Place((RectTransform)menu2.transform, new Vector2(0f, 0.5f), new Vector2(400, -150), new Vector2(260, 86), new Vector2(0f, 0.5f));
+                UIKit.Pop(a.rectTransform, 0.12f, 0.4f);
+                if (record) Sfx.Play("fanfare", 0.5f);
+                while (pick == 0)
+                {
+                    var k = Controls.Kb;
+                    if (k != null && (k.spaceKey.wasPressedThisFrame || k.enterKey.wasPressedThisFrame)) pick = 1;
+                    if (k != null && k.escapeKey.wasPressedThisFrame) pick = 2;
+                    yield return null;
+                }
+                if (pick == 1) again();
+                else { GameSave.ClearModes(); GameSave.ToMenu(); }
+                yield break;
+            }
+            card = UIKit.Stretch(UIKit.Node("ModeOver", _fader.transform));
+            a = UIKit.Label(card, title, 76, record ? Palette.Warn : Palette.Live, TextAlignmentOptions.Center, FontStyles.Bold);
             UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 160), new Vector2(1600, 100));
-            var b = UIKit.Label(card, line, 38, Palette.Paper);
+            b = UIKit.Label(card, line, 38, Palette.Paper);
             UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 50), new Vector2(1600, 80));
             UIKit.Pop(a.rectTransform, 0.12f, 0.4f);
             if (record) { Sfx.Play("fanfare", 0.5f); Fx.Sparkle(new Vector2(0f, 2f), Palette.Warn, 20, 2.4f); }

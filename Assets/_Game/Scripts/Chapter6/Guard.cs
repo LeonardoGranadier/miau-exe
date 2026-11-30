@@ -42,7 +42,7 @@ namespace ElGato
             return g;
         }
 
-        float _stunned;
+        float _stunned, _waddle;
 
         // The terminal shuts the robot down for a few seconds: it stops, its light goes out and it sees nothing.
         public void Stun(float seconds)
@@ -90,6 +90,13 @@ namespace ElGato
                     _pause = pauseAtEnds;
                 }
                 transform.position = p;
+                if (_frames != null && _frames.Length == 1)
+                {
+                    // One painted pose: a little waddle stands in for the walk cycle.
+                    _waddle += dt * 9f;
+                    _sr.transform.localPosition = new Vector3(0f, Mathf.Abs(Mathf.Sin(_waddle)) * 0.12f, 0f);
+                    _sr.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(_waddle) * 5f);
+                }
                 _frameT += dt;
                 if (_frameT > 0.12f && _frames != null && _frames.Length > 0)
                 {

@@ -132,6 +132,7 @@ namespace ElGato
             Sfx.Play("open", 0.5f);
             if (_kind) _bipTalk.Say("Terminal liberado! Vai, vai!", 2f);
             while (!r.HasValue) yield return null;
+            if (r.Value) { TerminalOn(term.transform); yield return Wait(0.5f); }
             _spots.Remove(term);
             Destroy(term.gameObject);
             done(r.Value);

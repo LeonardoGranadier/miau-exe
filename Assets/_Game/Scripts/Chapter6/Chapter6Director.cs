@@ -402,12 +402,10 @@ namespace ElGato
                     _guards.Add(Guard.Create(guardFrames, Img(620, 0).x, _floorY, Img(380, 0).x, Img(760, 0).x, 3.0f, false));
                     _guards.Add(Guard.Create(guardFrames, Img(1340, 0).x, _floorY, Img(1230, 0).x, Img(1440, 0).x, 3.0f, true));
                     _guards[1].speed = 1.9f * GameTuning.GuardSpeedScale;
-                    if (crateArt != null)
+                    var crateSprite = Resources.Load<Sprite>("Modes/Prop_Crate_Server") ?? crateArt;
+                    if (crateSprite != null)
                     {
-                        var crate = SpriteFactory.Make("ExtraCrate", null, crateArt, new Vector3(Img(860, 0).x, _floorY, 0f), 8);
-                        float cs = 1.45f / crateArt.bounds.size.y;
-                        crate.transform.localScale = new Vector3(cs, cs, 1f);
-                        _temp.Add(crate.gameObject);
+                        _temp.Add(MakeCrate(crateSprite, Img(860, 0).x).gameObject);
                     }
                 }
                 foreach (var hx in floor == 1 ? new[] { 450f, 1230f } : new[] { 450f, 860f, 1230f })
@@ -752,9 +750,45 @@ namespace ElGato
         }
 
         // A server console drawn in the room's style: metal pedestal, angled screen with code, status LED.
+        // A hiding crate standing on the floor at world x (the art's base on the floor line).
+        SpriteRenderer MakeCrate(Sprite art, float x)
+        {
+            var sr = SpriteFactory.Make("Crate", null, art, Vector3.zero, 8);
+            bool painted = art.name.StartsWith("Prop_");
+            float k = painted ? 2.3f / art.bounds.size.x : 1.45f / art.bounds.size.y; // painted crates are wide and low
+            sr.transform.localScale = new Vector3(k, k, 1f);
+            sr.transform.position = new Vector3(x - art.bounds.center.x * k, _floorY - art.bounds.min.y * k, 0f);
+            return sr;
+        }
+
+        // Swap a terminal to its "hacked" art (green screen, open lock).
+        void TerminalOn(Transform parent)
+        {
+            var on = Resources.Load<Sprite>("Modes/Prop_Terminal_On");
+            var sr = parent != null ? parent.Find("TermArt")?.GetComponent<SpriteRenderer>() : null;
+            if (on == null || sr == null) return;
+            float h = sr.bounds.size.y, baseY = sr.bounds.min.y, cx = sr.bounds.center.x;
+            sr.sprite = on;
+            float k = h / on.bounds.size.y;
+            sr.transform.localScale = new Vector3(k, k, 1f);
+            sr.transform.position = new Vector3(cx - on.bounds.center.x * k, baseY - on.bounds.min.y * k, 0f);
+        }
+
         void BuildTerminal(Transform parent)
         {
             float baseY = _floorY - parent.position.y;
+            var art = Resources.Load<Sprite>("Modes/Prop_Terminal");
+            if (art != null)
+            {
+                // The painted terminal (Resources/Modes/Prop_Terminal, base at the bottom of the sprite).
+                SpriteFactory.GlowAt("TermGlow", parent, new Vector2(0f, baseY + 1.3f), 1f, Palette.WithAlpha(Palette.Glow, 0.3f), 15)
+                    .transform.localScale = new Vector3(2.6f, 2.6f, 1f);
+                var sr = SpriteFactory.Make("TermArt", parent, art, Vector3.zero, 16);
+                float k = 2.5f / art.bounds.size.y;
+                sr.transform.localScale = new Vector3(k, k, 1f);
+                sr.transform.localPosition = new Vector3(-art.bounds.center.x * k, baseY - art.bounds.min.y * k, 0f);
+                return;
+            }
             SpriteFactory.GlowAt("TermGlow", parent, new Vector2(0f, baseY + 1.1f), 1f, Palette.WithAlpha(Palette.Glow, 0.35f), 15)
                 .transform.localScale = new Vector3(2.6f, 2.2f, 1f);
             SpriteFactory.ShapeAt("TermFoot", parent, 1.1f, 0.22f, 0.08f, Palette.Chair, new Vector2(0f, baseY + 0.11f), 16, 0f, Palette.Ink, 0.05f);
