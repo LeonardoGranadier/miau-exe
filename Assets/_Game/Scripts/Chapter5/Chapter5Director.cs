@@ -146,6 +146,9 @@ namespace ElGato
             }
             if (roofArt != null) Tiles(_roofTiles, roofArt, 5, "Roof");
             else SpriteFactory.Rect("RoofPlaceholder", null, new Vector2(0, _ground - 3f), new Vector2(60, 6), Palette.Wall, 5);
+            // The painted rooftops carry their own water tanks, chimneys and clotheslines. A dark veil pushes all of
+            // that back so the real obstacles (drawn above it) are the only bright things on the roof.
+            SpriteFactory.Rect("BackdropVeil", null, new Vector2(0f, CamY), new Vector2(80f, 40f), Palette.WithAlpha(Palette.Ink, 0.38f), 7);
         }
 
         void Scroll(List<Transform> tiles, float dx)
@@ -208,11 +211,11 @@ namespace ElGato
             {
                 case Kind.Chimney: s = chimneyArt; h = 1.7f; box = new Rect(-0.42f, 0f, 0.84f, 1.55f); break;
                 case Kind.Antenna: s = antennaArt; h = 1.5f; box = new Rect(-0.45f, 0f, 0.9f, 1.2f); break;
-                case Kind.Vacuum: s = vacuumArt; h = 0.95f; box = new Rect(-0.65f, 0f, 1.3f, 0.75f); extra = 3f; break;
+                case Kind.Vacuum: s = vacuumArt; h = 0.95f; box = new Rect(-0.65f, 0f, 1.3f, 0.75f); extra = 1.5f; break;
                 case Kind.Drone: s = droneArt; h = 1.3f; centered = true; box = new Rect(-0.7f, -0.45f, 1.4f, 0.95f); order = 25; break;
                 case Kind.Clothesline: s = clotheslineArt; h = 3.2f; box = new Rect(-1.6f, 1.42f, 3.2f, 1.5f); order = 18; break;
                 case Kind.Printer: s = printerArt; h = 1.5f; box = new Rect(-0.65f, 0f, 1.3f, 1.25f); break;
-                case Kind.Paper: s = null; h = 0.35f; centered = true; box = new Rect(-0.3f, -0.18f, 0.6f, 0.36f); extra = 7f; order = 26; break;
+                case Kind.Paper: s = null; h = 0.35f; centered = true; box = new Rect(-0.3f, -0.18f, 0.6f, 0.36f); extra = 3.5f; order = 26; break;
                 case Kind.Fish: s = fishArt; h = 0.7f; centered = true; box = new Rect(-0.4f, -0.35f, 0.8f, 0.7f); order = 24; break;
                 case Kind.Box: s = boxArt; h = 0.8f; box = new Rect(-0.55f, 0f, 1.1f, 0.8f); order = 24; break;
                 case Kind.Billboard: s = billboardArt; h = 3.6f; order = 3; break;
@@ -237,8 +240,20 @@ namespace ElGato
             if (kind != Kind.Fish && kind != Kind.Box && kind != Kind.Billboard && kind != Kind.GoldFish)
             {
                 var glow = SpriteFactory.GlowAt("Danger", go.transform, box.center, Mathf.Max(box.width, box.height) * 2.2f,
-                    Palette.WithAlpha(Palette.Live, 0.45f), order - 1);
+                    Palette.WithAlpha(Palette.Live, 0.85f), order - 1);
                 glow.transform.localScale = new Vector3(box.width * 2.4f, box.height * 1.8f, 1f);
+                // The "!" badge rides above every obstacle, so it never reads as part of the painted rooftop.
+                if (kind != Kind.Paper)
+                {
+                    var badge = DangerBadge(go.transform, new Vector2(box.center.x, box.yMax + 0.55f), order + 2);
+                    badge.transform.localScale = new Vector3(0.75f, 0.75f, 1f);
+                }
+                // A red mark on the floor under ground obstacles: "this one hurts, jump it".
+                if (!centered && kind != Kind.Clothesline)
+                {
+                    var mark = SpriteFactory.GlowAt("FloorMark", go.transform, new Vector2(0f, 0.04f), 1f, Palette.WithAlpha(Palette.Live, 0.85f), order - 2);
+                    mark.transform.localScale = new Vector3(box.width * 2.6f, 0.55f, 1f);
+                }
             }
             else if (kind == Kind.Fish || kind == Kind.Box || kind == Kind.GoldFish)
             {
@@ -274,7 +289,7 @@ namespace ElGato
                         _goldSpawned[i] = true;
                         Spawn(Kind.GoldFish, x - 3.5f, 3.4f).id = i;
                     }
-            _nextSpawn = _distance + _speed * UnityEngine.Random.Range(0.95f, 1.35f) * gapScale + 4f;
+            _nextSpawn = _distance + _speed * UnityEngine.Random.Range(0.95f, 1.35f) * gapScale + 5.5f;
         }
 
         void FishRow(float x, int n, float height)
@@ -433,7 +448,8 @@ namespace ElGato
             }
 
             _invuln -= dt;
-            _catSr.enabled = _invuln <= 0f || Mathf.Repeat(Time.time * 12f, 1f) > 0.4f;
+            // A slow blink after a hit (none with reduced effects): fast flashing is hard on the eyes.
+            _catSr.enabled = _invuln <= 0f || GameSave.ReduceEffects || Mathf.Repeat(Time.time * 4f, 1f) > 0.3f;
             if (_shieldSr != null) _shieldSr.enabled = _shield;
 
             if (_kind && _bip.gameObject.activeSelf)
@@ -466,7 +482,7 @@ namespace ElGato
                         th.t.localScale = new Vector3(1f + 0.08f * Mathf.Sin(Time.time * 8f + th.t.position.x), 1f, 1f);
                         break;
                     case Kind.Paper:
-                        th.sr.transform.localRotation = Quaternion.Euler(0, 0, Time.time * 400f);
+                        th.sr.transform.localRotation = Quaternion.Euler(0, 0, Time.time * 160f);
                         break;
                     case Kind.Printer:
                         th.timer -= dt;

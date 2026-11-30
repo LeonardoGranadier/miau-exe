@@ -195,27 +195,39 @@ namespace ElGato
         readonly Dictionary<Thing, SpriteRenderer> _warnings = new Dictionary<Thing, SpriteRenderer>();
 
         // A blinking red "!" at the right edge, at the hazard's height, until it enters the screen.
+        // Red round "!" badge: the same sign at the screen edge (coming soon) and above every obstacle (this one hurts).
+        static SpriteRenderer DangerBadge(Transform parent, Vector2 pos, int order)
+        {
+            var w = SpriteFactory.ShapeAt("Warning", parent, 0.7f, 0.7f, 0.35f, Palette.Live, pos, order, 0f, Palette.Paper, 0.06f);
+            SpriteFactory.ShapeAt("Mark", w.transform, 0.12f, 0.34f, 0.05f, Palette.Paper, new Vector2(0f, 0.06f), order + 1, 0f, Palette.Paper, 0f);
+            SpriteFactory.ShapeAt("Dot", w.transform, 0.12f, 0.12f, 0.06f, Palette.Paper, new Vector2(0f, -0.2f), order + 1, 0f, Palette.Paper, 0f);
+            return w;
+        }
+
+        // Every hazard that comes from beyond the right edge gets a "!" there before it shows up.
+        static bool Warned(Kind k) => k == Kind.Drone || k == Kind.Vacuum || k == Kind.Clothesline || k == Kind.Chimney || k == Kind.Antenna || k == Kind.Printer;
+
         void UpdateWarnings()
         {
             float edge = _cam.orthographicSize * _cam.aspect;
             foreach (var th in _things)
             {
-                if (th.t == null || th.done || (th.kind != Kind.Drone && th.kind != Kind.Vacuum)) continue;
+                if (th.t == null || th.done || !Warned(th.kind)) continue;
                 bool off = th.t.position.x > edge - 0.2f && th.t.position.x < edge + 12f;
                 _warnings.TryGetValue(th, out var w);
                 if (off && w == null)
                 {
-                    w = SpriteFactory.ShapeAt("Warning", null, 0.7f, 0.7f, 0.35f, Palette.Live, Vector2.zero, 40, 0f, Palette.Paper, 0.06f);
-                    var ex = SpriteFactory.ShapeAt("Mark", w.transform, 0.12f, 0.34f, 0.05f, Palette.Paper, new Vector2(0f, 0.06f), 41, 0f, Palette.Paper, 0f);
-                    SpriteFactory.ShapeAt("Dot", w.transform, 0.12f, 0.12f, 0.06f, Palette.Paper, new Vector2(0f, -0.2f), 41, 0f, Palette.Paper, 0f);
+                    w = DangerBadge(null, Vector2.zero, 40);
                     _warnings[th] = w;
                     Sfx.Play("tap", 0.2f);
                 }
                 if (w == null) continue;
                 if (!off) { Destroy(w.gameObject); _warnings.Remove(th); continue; }
-                float y = th.kind == Kind.Drone ? th.t.position.y : _ground + 0.6f;
+                float y = th.kind == Kind.Drone ? th.t.position.y : th.kind == Kind.Clothesline ? _ground + 2.2f : _ground + 0.6f;
                 w.transform.position = new Vector3(edge - 0.7f, y, 0f);
-                w.enabled = Mathf.Repeat(Time.time * 6f, 1f) < 0.6f;
+                // A soft pulse instead of a blink.
+                float s = GameSave.ReduceEffects ? 1f : 1f + 0.12f * Mathf.Sin(Time.time * 6f);
+                w.transform.localScale = new Vector3(s, s, 1f);
             }
             // Drop warnings of things that are gone.
             var gone = new List<Thing>();

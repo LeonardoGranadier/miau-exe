@@ -13,6 +13,10 @@ namespace ElGato
         {
             SceneManager.sceneLoaded -= OnLoaded;
             SceneManager.sceneLoaded += OnLoaded;
+#if (UNITY_ANDROID || UNITY_IOS) && !UNITY_EDITOR
+            // Phones default to 30 fps, which makes the scrolling run judder and tires the eyes.
+            Application.targetFrameRate = 60;
+#endif
         }
 
         static void OnLoaded(Scene scene, LoadSceneMode mode)

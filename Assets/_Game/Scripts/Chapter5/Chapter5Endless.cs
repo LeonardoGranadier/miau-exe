@@ -26,7 +26,7 @@ namespace ElGato
 
         // Regions cycle; the speed grows a little every 100 m, up to a ceiling.
         int EndlessRegion() => (int)(_distance / EndlessRegionLength) % PhaseLength.Length;
-        float EndlessSpeed() => Mathf.Min(9f + _distance * 0.006f, 19f) * SpeedScale;
+        float EndlessSpeed() => Mathf.Min(7f + _distance * 0.004f, 13.5f) * SpeedScale;
         int EndlessScore() => Mathf.RoundToInt(_distance) + _fish * 10;
 
         IEnumerator EndlessStory()

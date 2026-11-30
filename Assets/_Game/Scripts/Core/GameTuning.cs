@@ -28,7 +28,7 @@ namespace ElGato
         // ---- Chapter 5: rooftop escape ----
         // Five regions of the escape (residential roofs, shopping district, abandoned buildings, skyscrapers, the tower).
         public static readonly float[] RunPhaseLength = { 220f, 230f, 240f, 250f, 220f };
-        public static readonly float[] RunPhaseSpeed = { 9f, 10f, 11f, 12.5f, 13.5f };
+        public static readonly float[] RunPhaseSpeed = { 7f, 7.75f, 8.5f, 9.5f, 10.25f }; // slower than before: fast scrolling made players dizzy
         public static int RunHearts => GameSave.Pick(5, 3, 2, 2);
         public static float RunSpeedScale => GameSave.Pick(0.85f, 1f, 1.12f, 1.22f);
         public static float RunGapScale => GameSave.Pick(1.25f, 1f, 0.9f, 0.82f);
