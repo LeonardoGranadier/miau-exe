@@ -29,10 +29,12 @@ namespace ElGato
         [Header("BIP")]
         [SerializeField] Sprite bipNormal, bipEvil;
 
-        enum Kind { Chimney, Antenna, Vacuum, Drone, Clothesline, Printer, Paper, Fish, Box, Billboard }
+        readonly bool[] _goldSpawned = new bool[3];
+        enum Kind { Chimney, Antenna, Vacuum, Drone, Clothesline, Printer, Paper, Fish, Box, Billboard, GoldFish }
 
         class Thing
         {
+            public int id;
             public Kind kind;
             public Transform t;
             public SpriteRenderer sr;
@@ -214,6 +216,7 @@ namespace ElGato
                 case Kind.Fish: s = fishArt; h = 0.7f; centered = true; box = new Rect(-0.4f, -0.35f, 0.8f, 0.7f); order = 24; break;
                 case Kind.Box: s = boxArt; h = 0.8f; box = new Rect(-0.55f, 0f, 1.1f, 0.8f); order = 24; break;
                 case Kind.Billboard: s = billboardArt; h = 3.6f; order = 3; break;
+                case Kind.GoldFish: s = Resources.Load<Sprite>("Modes/Collect_GoldFish"); h = 1.55f; centered = true; box = new Rect(-0.75f, -0.7f, 1.5f, 1.4f); order = 24; break;
             }
             var go = new GameObject(kind.ToString());
             float y = (centered ? _ground : _ground) + yOffset;
@@ -231,16 +234,23 @@ namespace ElGato
                 sr = SpriteFactory.ShapeAt("Art", go.transform, 0.55f, 0.36f, 0.04f, Palette.Paper, Vector2.zero, order);
             }
             // Danger glow so hazards stand out from the rooftop decoration
-            if (kind != Kind.Fish && kind != Kind.Box && kind != Kind.Billboard)
+            if (kind != Kind.Fish && kind != Kind.Box && kind != Kind.Billboard && kind != Kind.GoldFish)
             {
                 var glow = SpriteFactory.GlowAt("Danger", go.transform, box.center, Mathf.Max(box.width, box.height) * 2.2f,
                     Palette.WithAlpha(Palette.Live, 0.45f), order - 1);
                 glow.transform.localScale = new Vector3(box.width * 2.4f, box.height * 1.8f, 1f);
             }
-            else if (kind == Kind.Fish || kind == Kind.Box)
+            else if (kind == Kind.Fish || kind == Kind.Box || kind == Kind.GoldFish)
             {
                 SpriteFactory.GlowAt("Shine", go.transform, kind == Kind.Box ? new Vector2(0f, 0.4f) : Vector2.zero, 1.4f,
                     Palette.WithAlpha(Palette.Warn, 0.35f), order - 1);
+            }
+            if (kind == Kind.GoldFish)
+            {
+                // The rare one: bigger, with a white halo that pulses, so it never reads as a normal fish.
+                var halo = SpriteFactory.GlowAt("Halo", go.transform, Vector2.zero, 3.2f, Palette.WithAlpha(Palette.White, 0.55f), order - 2);
+                Pulse.On(halo, 3f, 0.6f, 0f);
+                Breathe.On(sr.transform, 0.08f, 4f);
             }
             var th = new Thing { kind = kind, t = go.transform, sr = sr, box = box, extraSpeed = extra, baseY = y };
             _things.Add(th);
@@ -256,6 +266,14 @@ namespace ElGato
             float roll = UnityEngine.Random.value;
             float gapScale = Mathf.Lerp(1.15f, 0.88f, _phase / (float)(PhaseLength.Length - 1)) * GameTuning.RunGapScale;
             SpawnRegionPattern(x, roll);
+            // The three hidden golden fish of the campaign run (once each, ever).
+            if (!Endless)
+                for (int i = 0; i < Collectibles.RunFishAt.Length; i++)
+                    if (_distance >= Collectibles.RunFishAt[i] && !_goldSpawned[i] && !Collectibles.Has(Collectibles.RunFish[i]))
+                    {
+                        _goldSpawned[i] = true;
+                        Spawn(Kind.GoldFish, x - 3.5f, 3.4f).id = i;
+                    }
             _nextSpawn = _distance + _speed * UnityEngine.Random.Range(0.95f, 1.35f) * gapScale + 4f;
         }
 
@@ -472,6 +490,15 @@ namespace ElGato
                             _fish++;
                             Sfx.Play("chime", 0.18f);
                             Fx.Sparkle(th.t.position, Palette.Warn, 6, 0.8f);
+                            Destroy(th.t.gameObject);
+                        }
+                        else if (th.kind == Kind.GoldFish)
+                        {
+                            th.done = true;
+                            Collectibles.Mark(Collectibles.RunFish[th.id]);
+                            Sfx.Play("fanfare", 0.35f);
+                            Fx.Sparkle(th.t.position, Palette.Warn, 16, 1.2f);
+                            Banner.Show("COLEÇÃO", Collectibles.FishLine, th.sr.sprite);
                             Destroy(th.t.gameObject);
                         }
                         else if (th.kind == Kind.Box)

@@ -22,7 +22,9 @@ namespace ElGato
 
         public static void StartMode(Mode mode)
         {
+            bool daily = Daily.Active; // "again" after a daily run stays a daily run
             GameSave.ClearModes();
+            Daily.Active = daily;
             CurrentMode = mode;
             SceneManager.LoadScene("Chapter6");
         }
@@ -53,7 +55,7 @@ namespace ElGato
         {
             Debug.Log("[Chapter6] Tower run");
             yield return ChapterCard.Opening(_fader.transform, Resources.Load<Sprite>("Modes/Open_Tower"), "MODO EXTRA", "Torre infinita",
-                $"Quantos andares você sobe sem ser pego?  ·  recorde: {TowerBest}", 2.8f);
+                Daily.Active ? $"Desafio do dia: {Daily.TodayChallenge.Goal}" : $"Quantos andares você sobe sem ser pego?  ·  recorde: {TowerBest}", 2.8f);
             _lives = 3;
             int floor = 1;
             var rng = new System.Random();
@@ -66,6 +68,7 @@ namespace ElGato
                 yield return TowerFloor(floor, art, layout, r => cleared = r);
                 if (!cleared) break;
                 if (floor > TowerBest) { PlayerPrefs.SetInt(TowerBestKey, floor); PlayerPrefs.Save(); }
+                Daily.Report(Daily.Kind.Tower, floor);
                 floor++;
             }
             yield return TowerOver(floor - 1);
@@ -198,7 +201,7 @@ namespace ElGato
         IEnumerator ArenaRun()
         {
             Debug.Log("[Chapter6] Arena");
-            string best = ArenaBestTime > 0f ? $"melhor tempo: {Clock(ArenaBestTime)}" : "vença a IA o mais rápido que puder";
+            string best = Daily.Active ? $"Desafio do dia: {Daily.TodayChallenge.Goal}" : ArenaBestTime > 0f ? $"melhor tempo: {Clock(ArenaBestTime)}" : "vença a IA o mais rápido que puder";
             yield return ChapterCard.Opening(_fader.transform, Resources.Load<Sprite>("Modes/Open_Arena"), "MODO EXTRA", "Arena do chefão", best, 2.8f);
             _arenaTime = 0f;
             _arenaClock = true;
@@ -209,6 +212,7 @@ namespace ElGato
             if (record) PlayerPrefs.SetFloat(ArenaBestKey, t);
             PlayerPrefs.SetInt(ArenaWinsKey, ArenaWins + 1);
             PlayerPrefs.Save();
+            Daily.Report(Daily.Kind.Arena, t);
             Debug.Log($"[Chapter6] Arena won in {t:0.0}s (record {record})");
             yield return Fade(0f, 0.85f, 0.4f);
             yield return ModeOver(record ? "NOVO RECORDE!" : "IA DERROTADA!", $"Tempo: {Clock(t)}  ·  melhor: {Clock(ArenaBestTime)}  ·  vitórias: {ArenaWins}",

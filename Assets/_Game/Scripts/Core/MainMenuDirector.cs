@@ -485,6 +485,10 @@ namespace ElGato
         void ShowModes()
         {
             Clear();
+            var d = Daily.TodayChallenge;
+            Add(Icon("Calendar", iconPlay), "Desafio diário", Daily.Start,
+                !Daily.Unlocked ? "termine o jogo para liberar" : Daily.DoneToday ? $"feito hoje! sequência: {Daily.Streak}" : d.Goal,
+                enabled: Daily.Unlocked).focus = DailyPanel;
             Add(iconPlay, "Corrida infinita", Chapter5Director.StartEndless,
                 Chapter5Director.EndlessUnlocked ? $"recorde: {Chapter5Director.BestDistance} m" : "termine o Capítulo 5 para liberar",
                 enabled: Chapter5Director.EndlessUnlocked);
@@ -501,7 +505,34 @@ namespace ElGato
                 !GameSave.GameFinished ? "termine o jogo para liberar" : Chapter6Director.ArenaBestTime > 0f ? $"melhor tempo: {Chapter6Director.Clock(Chapter6Director.ArenaBestTime)}" : "só a luta final, contra o relógio",
                 enabled: GameSave.GameFinished);
             BackItem(ShowExtras);
-            ExtrasRecords();
+            DailyPanel();
+        }
+
+        void DailyPanel()
+        {
+            var p = BigPanel("DESAFIO DIÁRIO");
+            var art = Resources.Load<Sprite>("Modes/Open_Daily");
+            if (art != null)
+            {
+                var img = UIKit.Node("Art", p).gameObject.AddComponent<Image>();
+                img.sprite = art;
+                img.preserveAspect = true;
+                img.raycastTarget = false;
+                img.rectTransform.anchorMin = new Vector2(0f, 0.38f);
+                img.rectTransform.anchorMax = new Vector2(1f, 1f);
+                img.rectTransform.offsetMin = new Vector2(40f, 0f);
+                img.rectTransform.offsetMax = new Vector2(-40f, -80f);
+            }
+            var d = Daily.TodayChallenge;
+            string status = !Daily.Unlocked ? "<color=#A8B5C8>Termine o jogo para liberar.</color>"
+                : Daily.DoneToday ? "<color=#6EE7A3><b>Feito hoje!</b> Volte amanhã para um desafio novo.</color>"
+                : "<color=#F2B134>Valendo hoje!</color>";
+            var t = UIKit.Label(p, $"<b>{d.Title}</b>: {d.Goal}\n{status}\n<size=80%><color=#A8B5C8>Sequência: {Daily.Streak} {(Daily.Streak == 1 ? "dia" : "dias")}  ·  melhor: {Daily.BestStreak}  ·  cumpridos: {Daily.Count}</color></size>",
+                28, Text, TextAlignmentOptions.TopLeft);
+            t.rectTransform.anchorMin = new Vector2(0f, 0f);
+            t.rectTransform.anchorMax = new Vector2(1f, 0.38f);
+            t.rectTransform.offsetMin = new Vector2(48f, 30f);
+            t.rectTransform.offsetMax = new Vector2(-40f, -10f);
         }
 
         static Sprite Icon(string name, Sprite fallback)
@@ -520,13 +551,15 @@ namespace ElGato
                 ("Carreira freelancer", FreelanceCareer.BestRank >= 0 ? $"{FreelanceCareer.Ranks[FreelanceCareer.BestRank]}  ·  R$ {FreelanceCareer.BestEarned}  ·  {FreelanceCareer.BestDay} dias" : "—"),
                 ("Torre infinita", R(Chapter6Director.TowerBest, "andares")),
                 ("Arena do chefão", Chapter6Director.ArenaWins > 0 ? $"{Chapter6Director.Clock(Chapter6Director.ArenaBestTime)}  ·  {Chapter6Director.ArenaWins} vitórias" : "—"),
+                ("Desafio diário", Daily.Count > 0 ? $"melhor sequência: {Daily.BestStreak} dias  ·  {Daily.Count} cumpridos" : "—"),
+                ("Coleção", $"peixinhos dourados {Collectibles.FishFound}/{Collectibles.FishTotal}  ·  contratos secretos {Collectibles.BugsFound}/{Collectibles.BugTotal}"),
                 ("Guarda-roupa", $"{Wardrobe.OwnedCount}/{Wardrobe.All.Length} acessórios"),
                 ("Conquistas", $"{Achievements.UnlockedCount()}/{Achievements.All.Length}"),
             };
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = UIKit.Label(p, $"<b>{rows[i].mode}</b>\n<color=#A8B5C8><size=80%>{rows[i].value}</size></color>", 30, Text, TextAlignmentOptions.Left);
-                UIKit.TopStretch(row.rectTransform, 84, 110 + i * 100, 56, 40);
+                UIKit.TopStretch(row.rectTransform, 80, 100 + i * 88, 56, 40);
             }
         }
 

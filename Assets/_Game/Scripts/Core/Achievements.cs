@@ -43,6 +43,9 @@ namespace ElGato
             A("Boleto em dia", "Sobreviva 30 dias na Carreira Freelancer.", () => FreelanceCareer.BestDay >= 30),
             A("Alpinista", "Suba 10 andares na Torre infinita.", () => Chapter6Director.TowerBest >= 10),
             A("Rei da arena", "Vença a Arena do chefão.", () => Chapter6Director.ArenaWins >= 1),
+            A("Rotina de dev", "Cumpra o desafio diário 7 dias seguidos.", () => Daily.BestStreak >= 7),
+            A("Pescador", "Ache todos os peixinhos dourados escondidos.", () => Collectibles.FishFound >= Collectibles.FishTotal),
+            A("Caça-bugs", "Resolva todos os contratos secretos.", () => Collectibles.BugsFound >= Collectibles.BugTotal),
             A("Streamer de respeito", "Compre o setup completo de streamer.", () => Progress.D.setup.Count >= GameData.Setup.Length),
         };
 

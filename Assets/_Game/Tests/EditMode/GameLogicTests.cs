@@ -16,6 +16,7 @@ namespace ElGato.Tests
             "ElGato.Freelance", "ElGato.FreelanceBestRank", "ElGato.FreelanceBestEarned", "ElGato.FreelanceBestDay",
             "ElGato.OutfitOwned", "ElGato.OutfitWorn",
             "ElGato.TowerBest", "ElGato.ArenaBestTime", "ElGato.ArenaWins",
+            "ElGato.Found", "ElGato.DailyDone", "ElGato.DailyStreak", "ElGato.DailyBest", "ElGato.DailyCount",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -37,6 +38,9 @@ namespace ElGato.Tests
             Progress.Load();
             MissionLog.Load();
             Wardrobe.Reload();
+            Collectibles.Reload();
+            Daily.Active = false;
+            Daily.Now = () => System.DateTime.Now;
         }
 
         [TearDown]
@@ -58,6 +62,9 @@ namespace ElGato.Tests
             Progress.Load();
             MissionLog.Load();
             Wardrobe.Reload();
+            Collectibles.Reload();
+            Daily.Active = false;
+            Daily.Now = () => System.DateTime.Now;
         }
 
         // ---------------- Content ----------------
@@ -386,8 +393,8 @@ namespace ElGato.Tests
                 "o mínimo de repetições do final secreto não deixa o BIP mau no caminho");
             Assert.GreaterOrEqual(GameTuning.AngerPerYell * 2f, GameTuning.BipEvilThreshold, "dois gritos já levam ao final ruim");
             PlayerPrefs.SetInt(Chapter4Director.BipSecretKey, 1);
-            Assert.AreEqual(26, Achievements.All.Length);
-            Assert.AreEqual(26, Achievements.All.Select(a => a.Title).Distinct().Count());
+            Assert.AreEqual(29, Achievements.All.Length);
+            Assert.AreEqual(29, Achievements.All.Select(a => a.Title).Distinct().Count());
         }
 
         [Test]
@@ -582,6 +589,58 @@ namespace ElGato.Tests
             Wardrobe.Refresh();
             Assert.IsTrue(Wardrobe.Owns("Head_Bandana"), "bandana aos 5 andares");
             Assert.IsFalse(Wardrobe.Owns("Face_Mask"));
+        }
+
+        [Test]
+        public void Collectibles_AreWellPlacedAndRemembered()
+        {
+            var ids = new HashSet<string>();
+            foreach (var s in Collectibles.Spots)
+            {
+                Assert.IsTrue(ids.Add(s.Id), "id repetido: " + s.Id);
+                Assert.IsTrue(System.IO.File.Exists("Assets/_Game/Art/" + s.Room + ".png"), "sala sem arte: " + s.Room);
+                Assert.IsTrue(s.Px.x > 0 && s.Px.x < 1672 && s.Px.y > 0 && s.Px.y < 941, s.Id);
+                Assert.AreEqual(s.Bug, s.Id.StartsWith("bug_"));
+                if (s.Bug) Assert.Less(s.Secret, Collectibles.SecretContracts.Length);
+            }
+            foreach (var q in Collectibles.SecretContracts) Assert.AreEqual(3, new HashSet<string>(q.Options).Count, q.Title);
+            Assert.AreEqual(18, Collectibles.FishTotal);
+            Assert.AreEqual(6, Collectibles.BugTotal);
+            Assert.IsTrue(Collectibles.Mark("fish_rua"));
+            Assert.IsFalse(Collectibles.Mark("fish_rua"), "o mesmo peixe não conta duas vezes");
+            Assert.IsTrue(Collectibles.Mark("bug_quarto"));
+            Collectibles.Reload();
+            Assert.AreEqual(1, Collectibles.FishFound);
+            Assert.AreEqual(1, Collectibles.BugsFound);
+        }
+
+        [Test]
+        public void Daily_SameDaySameGoal_AndStreakCountsConsecutiveDays()
+        {
+            var day = new System.DateTime(2026, 12, 1);
+            Assert.AreEqual(Daily.For(day).Goal, Daily.For(day).Goal, "o desafio do dia é sempre o mesmo");
+            Daily.Now = () => day;
+            var c = Daily.TodayChallenge;
+            Assert.IsFalse(Daily.Report(c.Kind, 99999f), "sem começar pelo menu não conta");
+            Daily.Active = true;
+            float good = c.Kind == Daily.Kind.Arena ? c.Target - 1 : c.Target;
+            float bad = c.Kind == Daily.Kind.Arena ? c.Target + 1 : c.Target - 1;
+            Assert.IsFalse(Daily.Report(c.Kind, bad), "abaixo da meta não conta");
+            Assert.IsTrue(Daily.Report(c.Kind, good));
+            Assert.IsFalse(Daily.Report(c.Kind, good), "uma vez por dia");
+            Assert.AreEqual(1, Daily.Streak);
+
+            Daily.Now = () => day.AddDays(1);
+            Assert.AreEqual(1, Daily.Streak, "ontem feito: a sequência continua");
+            var c2 = Daily.TodayChallenge;
+            Assert.IsTrue(Daily.Report(c2.Kind, c2.Kind == Daily.Kind.Arena ? 1f : 99999f));
+            Assert.AreEqual(2, Daily.Streak);
+
+            Daily.Now = () => day.AddDays(5);
+            Assert.AreEqual(0, Daily.Streak, "pulou dias: a sequência zera");
+            Assert.AreEqual(2, Daily.BestStreak);
+            GameSave.ClearModes();
+            Assert.IsFalse(Daily.Active);
         }
     }
 }

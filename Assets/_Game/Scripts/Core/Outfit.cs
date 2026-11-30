@@ -83,7 +83,6 @@ namespace ElGato
     public class OutfitScanner : MonoBehaviour
     {
         float _nextScan, _nextUnlock = 1f;
-        RectTransform _banner;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot()
@@ -119,26 +118,10 @@ namespace ElGato
 
         void ShowBanner(List<Wardrobe.Item> items)
         {
-            if (_banner != null) Destroy(_banner.root.gameObject);
-            var canvas = UIKit.CreateCanvas("OutfitBanner", 90);
-            _banner = UIKit.Panel(canvas.transform, "Banner", Palette.WithAlpha(Palette.Ink, 0.92f), 18).rectTransform;
-            UIKit.Place(_banner, new Vector2(1f, 1f), new Vector2(-30, -30), new Vector2(660, 140), new Vector2(1f, 1f));
             var names = items.Count == 1 ? items[0].Name : $"{items[0].Name} e mais {items.Count - 1}";
-            var t = UIKit.Label(_banner, $"<color=#F2B134><b>GUARDA-ROUPA</b></color>\nNovo acessório: {names}!\n<size=75%><color=#A8B5C8>Vista em Extras ▸ Guarda-roupa</color></size>", 28, Palette.Paper, TextAlignmentOptions.Left);
-            UIKit.Stretch(t.rectTransform, 24, 24, 10, 10);
-            var icon = Wardrobe.Art(items[0].Id);
-            if (icon != null)
-            {
-                var img = UIKit.Node("Icon", _banner).gameObject.AddComponent<Image>();
-                img.sprite = icon;
-                img.preserveAspect = true;
-                img.raycastTarget = false;
-                UIKit.Place(img.rectTransform, new Vector2(1f, 0.5f), new Vector2(-16, 0), new Vector2(90, 90), new Vector2(1f, 0.5f));
-            }
+            Banner.Show("GUARDA-ROUPA", $"Novo acessório: {names}!", Wardrobe.Art(items[0].Id), "Vista em Extras ▸ Guarda-roupa");
             Sfx.Play("chime", 0.45f);
             Debug.Log($"[Outfit] Unlocked: {string.Join(", ", items.ConvertAll(i => i.Id))}");
-            var root = canvas.gameObject;
-            Tween.Delay(4f, () => { if (root != null) Destroy(root); });
         }
     }
 }

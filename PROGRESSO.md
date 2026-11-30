@@ -555,3 +555,21 @@ Testes: menu de modos e recordes, abertura da Torre, andares 1, 3 (espelhado), 4
 Prontas, mas ainda sem modo: `Open_Daily` (Desafio diário), `Collect_GoldFish` (peixinhos escondidos) e `Secret_Bug` (contratos secretos), para a próxima etapa.
 
 Builds: o APK foi gerado de novo depois da queda do PC (263 MB, 11:25), com a Carreira e o guarda-roupa. Ainda não tem a Torre nem a Arena.
+
+---
+
+## Desafio diário, peixinhos dourados e contratos secretos
+
+| Parte | Como ficou |
+|---|---|
+| Desafio diário | Primeiro item de **Extras ▸ Modos extras**, liberado depois do final. Todo dia (pela data) sorteia um desafio, igual para todo mundo: correr X m (300 a 1000), subir X andares da torre (3 a 7) ou vencer a arena abaixo de um tempo (4:00 a 6:00). O painel mostra a arte do GPT, o desafio de hoje e a sequência. Cumprir conta uma vez por dia; fazer dias seguidos aumenta a **sequência**, e pular um dia zera. "Jogar de novo" continua valendo como desafio |
+| Peixinhos dourados | São **18** no total: 15 escondidos nos cenários (quarto, entrevista, escritório de dia e de noite, sala do chefe, reunião, rua, PeçaCerta, mercadinho, quarto de live, quarto dominado, torre, servidores) e 3 na corrida do Cap. 5 (aos 250, 600 e 950 m, maiores, com coroa e brilho branco pulsando). Pega-se encostando ou clicando |
+| Contratos secretos | São **6 bugs** escondidos: quarto, escritório à noite, PeçaCerta, quarto dominado, torre e estúdio do epílogo. Encostar abre um terminal com uma pergunta de código mais difícil; acertar esmaga o bug. Errar deixa o bug lá para tentar de novo |
+| Funciona em tudo | Os itens são colocados pela **arte do cenário**, então aparecem em qualquer cena que mostre aquela sala (campanha, Cap. 3 da carreira etc.). Achado fica para sempre, mesmo num jogo novo |
+| Avisos | Aviso no alto da tela: "Peixinho dourado 3/18", "Bug esmagado 1/6", "Desafio diário cumprido" e "Novo acessório" |
+| Recordes | Ganham as linhas **Desafio diário** (melhor sequência e total) e **Coleção** (peixinhos e contratos) |
+| Conquistas | "Rotina de dev" (7 dias seguidos), "Pescador" (todos os peixinhos) e "Caça-bugs" (todos os contratos). Agora são 29 |
+
+Testes: painel do desafio no menu, recordes, peixinhos e bug no quarto (Carreira), pegar o peixe (aviso 1/18), contrato secreto aberto, peixe da corrida; 0 erros; 32 testes automáticos (novo: coleção bem posicionada e lembrada; mesmo desafio no mesmo dia, sequência de dias seguidos que zera ao pular). Dados de teste apagados e save conferido igual.
+
+Esperando o GPT (`PROMPT_GPT_TORRE.md`): caixas, terminal, robôs e andares próprios da torre, tela do elevador e telas de fim.

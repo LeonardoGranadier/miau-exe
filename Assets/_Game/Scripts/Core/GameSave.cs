@@ -152,6 +152,7 @@ namespace ElGato
             Chapter5Director.Endless = false;
             FreelanceCareer.Active = false;
             Chapter6Director.CurrentMode = Chapter6Director.Mode.Campaign;
+            Daily.Active = false;
         }
 
         // Any final ending seen: the post-game extras open up.

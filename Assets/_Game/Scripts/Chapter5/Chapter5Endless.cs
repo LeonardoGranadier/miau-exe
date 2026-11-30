@@ -33,7 +33,7 @@ namespace ElGato
         {
             Debug.Log("[Chapter5] Endless run");
             yield return Fade(1f, 0f, 0.6f);
-            Toast($"CORRIDA INFINITA  ·  recorde: {BestDistance} m", Palette.Warn, 2.6f);
+            Toast(Daily.Active ? $"DESAFIO DO DIA: {Daily.TodayChallenge.Goal}" : $"CORRIDA INFINITA  ·  recorde: {BestDistance} m", Palette.Warn, 2.6f);
             // No finish line: the progress bar gives way to the distance and the record.
             var bar = _progressFill != null ? _progressFill.parent : null;
             if (bar != null) bar.gameObject.SetActive(false);
@@ -53,6 +53,7 @@ namespace ElGato
             if (record) PlayerPrefs.SetInt(EndlessBestKey, dist);
             if (score > BestScore) PlayerPrefs.SetInt(EndlessBestScoreKey, score);
             PlayerPrefs.Save();
+            Daily.Report(Daily.Kind.Run, dist);
             Debug.Log($"[Chapter5] Endless over: {dist} m, score {score}, record {record}");
             yield return Wait(0.4f);
             yield return Fade(0f, 0.85f, 0.4f);
