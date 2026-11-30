@@ -16,6 +16,7 @@ namespace ElGato.Tests
             "ElGato.Freelance", "ElGato.FreelanceBestRank", "ElGato.FreelanceBestEarned", "ElGato.FreelanceBestDay",
             "ElGato.OutfitOwned", "ElGato.OutfitWorn",
             "ElGato.TowerBest", "ElGato.ArenaBestTime", "ElGato.ArenaWins",
+            "ElGato.LiveBestSubs", "ElGato.LiveBestLives", "ElGato.SeniorFinished",
             "ElGato.Found", "ElGato.DailyDone", "ElGato.DailyStreak", "ElGato.DailyBest", "ElGato.DailyCount",
         };
 
@@ -393,8 +394,8 @@ namespace ElGato.Tests
                 "o mínimo de repetições do final secreto não deixa o BIP mau no caminho");
             Assert.GreaterOrEqual(GameTuning.AngerPerYell * 2f, GameTuning.BipEvilThreshold, "dois gritos já levam ao final ruim");
             PlayerPrefs.SetInt(Chapter4Director.BipSecretKey, 1);
-            Assert.AreEqual(29, Achievements.All.Length);
-            Assert.AreEqual(29, Achievements.All.Select(a => a.Title).Distinct().Count());
+            Assert.AreEqual(31, Achievements.All.Length);
+            Assert.AreEqual(31, Achievements.All.Select(a => a.Title).Distinct().Count());
         }
 
         [Test]
@@ -641,6 +642,52 @@ namespace ElGato.Tests
             Assert.AreEqual(2, Daily.BestStreak);
             GameSave.ClearModes();
             Assert.IsFalse(Daily.Active);
+        }
+
+        [Test]
+        public void Senior_OnlyAfterTheEnd_AndHarderThanHard()
+        {
+            GameSave.Difficulty = Difficulty.Hard;
+            GameSave.CycleDifficulty(1);
+            Assert.AreEqual(Difficulty.Easy, GameSave.Difficulty, "sem terminar o jogo, depois do Difícil volta ao Fácil");
+            PlayerPrefs.SetInt("ElGato.Difficulty", 3);
+            Assert.AreEqual(Difficulty.Hard, GameSave.Difficulty, "Sênior salvo sem liberar vale como Difícil");
+            Assert.AreEqual(0f, GameTuning.TerminalTime);
+
+            GameSave.MarkEnding(GameSave.Ending.FinalKind);
+            GameSave.Difficulty = Difficulty.Hard;
+            float hardGuard = GameTuning.GuardSpeedScale, hardRun = GameTuning.RunSpeedScale, hardWarn = GameTuning.BossWarnScale;
+            GameSave.CycleDifficulty(1);
+            Assert.AreEqual(Difficulty.Senior, GameSave.Difficulty);
+            Assert.AreEqual("Sênior", GameSave.DifficultyName);
+            Assert.Greater(GameTuning.GuardSpeedScale, hardGuard);
+            Assert.Greater(GameTuning.RunSpeedScale, hardRun);
+            Assert.Less(GameTuning.BossWarnScale, hardWarn);
+            Assert.Greater(GameTuning.TerminalTime, 0f, "terminais com tempo");
+            Assert.AreEqual(GameSave.Pick(1, 2, 3), 3, "valores de 3 opções usam o do Difícil");
+
+            Assert.IsFalse(GameSave.SeniorFinished);
+            GameSave.MarkEnding(GameSave.Ending.FinalEvil);
+            Assert.IsTrue(GameSave.SeniorFinished, "terminar no Sênior conta");
+            GameSave.CycleDifficulty(1);
+            Assert.AreEqual(Difficulty.Easy, GameSave.Difficulty);
+        }
+
+        [Test]
+        public void EndlessLive_IsAnExtraMode()
+        {
+            Chapter4Director.Endless = true;
+            GameSave.ClearModes();
+            Assert.IsFalse(Chapter4Director.Endless, "voltar ao menu limpa o modo");
+            Assert.AreEqual(0, Chapter4Director.LiveBestSubs);
+            var day = new System.DateTime(2026, 12, 1);
+            bool sawLive = false;
+            for (int i = 0; i < 60; i++)
+            {
+                var c = Daily.For(day.AddDays(i));
+                if (c.Kind == Daily.Kind.Live) { sawLive = true; Assert.Greater(c.Target, 0); }
+            }
+            Assert.IsTrue(sawLive, "o desafio diário também sorteia a live");
         }
     }
 }

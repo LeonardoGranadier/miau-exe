@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace ElGato
 {
-    public enum Difficulty { Easy, Normal, Hard }
+    public enum Difficulty { Easy, Normal, Hard, Senior }
 
     // A point inside a chapter to resume from ("Continuar"). Meaning of the fields is per chapter.
     [Serializable]
@@ -62,6 +62,7 @@ namespace ElGato
 
         public static void MarkEnding(Ending e)
         {
+            if (IsSenior && (e == Ending.FinalKind || e == Ending.FinalEvil || e == Ending.FinalSecret)) PlayerPrefs.SetInt(SeniorFinishedKey, 1);
             PlayerPrefs.SetInt(KEndings, (int)(EndingsSeen | e));
             PlayerPrefs.Save();
         }
@@ -83,18 +84,39 @@ namespace ElGato
 
         public static Difficulty Difficulty
         {
-            get => (Difficulty)Mathf.Clamp(PlayerPrefs.GetInt(KDifficulty, 1), 0, 2);
+            get
+            {
+                int d = Mathf.Clamp(PlayerPrefs.GetInt(KDifficulty, 1), 0, 3);
+                return d == 3 && !SeniorUnlocked ? Difficulty.Hard : (Difficulty)d;
+            }
             set { PlayerPrefs.SetInt(KDifficulty, (int)value); PlayerPrefs.Save(); }
         }
 
-        public static string DifficultyName => Difficulty == Difficulty.Easy ? "Fácil" : Difficulty == Difficulty.Hard ? "Difícil" : "Normal";
+        public static string DifficultyName => Difficulty == Difficulty.Easy ? "Fácil" : Difficulty == Difficulty.Hard ? "Difícil" : Difficulty == Difficulty.Senior ? "Sênior" : "Normal";
+
+        // Sênior: unlocked by finishing the game; harder than Difícil everywhere, and terminals have a timer.
+        public static bool SeniorUnlocked => GameFinished;
+        public static bool IsSenior => Difficulty == Difficulty.Senior;
+        public const string SeniorFinishedKey = "ElGato.SeniorFinished";
+        public static bool SeniorFinished => PlayerPrefs.GetInt(SeniorFinishedKey, 0) == 1;
+
+        // Next/previous difficulty for the option rows (Sênior only once unlocked).
+        public static void CycleDifficulty(int dir)
+        {
+            int n = SeniorUnlocked ? 4 : 3;
+            Difficulty = (Difficulty)(((int)Difficulty + dir + n) % n);
+        }
 
         // Value for the current difficulty.
         public static float Pick(float easy, float normal, float hard) =>
-            Difficulty == Difficulty.Easy ? easy : Difficulty == Difficulty.Hard ? hard : normal;
+            Difficulty == Difficulty.Easy ? easy : Difficulty >= Difficulty.Hard ? hard : normal;
 
         public static int Pick(int easy, int normal, int hard) =>
-            Difficulty == Difficulty.Easy ? easy : Difficulty == Difficulty.Hard ? hard : normal;
+            Difficulty == Difficulty.Easy ? easy : Difficulty >= Difficulty.Hard ? hard : normal;
+
+        // Same, with its own value for Sênior.
+        public static float Pick(float easy, float normal, float hard, float senior) => IsSenior ? senior : Pick(easy, normal, hard);
+        public static int Pick(int easy, int normal, int hard, int senior) => IsSenior ? senior : Pick(easy, normal, hard);
 
         public static float SfxVolume
         {
@@ -153,6 +175,7 @@ namespace ElGato
             FreelanceCareer.Active = false;
             Chapter6Director.CurrentMode = Chapter6Director.Mode.Campaign;
             Daily.Active = false;
+            Chapter4Director.Endless = false;
         }
 
         // Any final ending seen: the post-game extras open up.

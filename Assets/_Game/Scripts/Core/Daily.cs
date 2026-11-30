@@ -7,7 +7,7 @@ namespace ElGato
     // so everyone gets the same one. Completing it counts toward a streak of consecutive days.
     public static class Daily
     {
-        public enum Kind { Run, Tower, Arena }
+        public enum Kind { Run, Tower, Arena, Live }
 
         public struct Challenge
         {
@@ -30,7 +30,7 @@ namespace ElGato
         {
             int seed = DayNumber(day);
             var rng = new System.Random(seed);
-            var kind = (Kind)(rng.Next(3));
+            var kind = (Kind)(rng.Next(4));
             switch (kind)
             {
                 case Kind.Run:
@@ -39,6 +39,9 @@ namespace ElGato
                 case Kind.Tower:
                     int f = 3 + rng.Next(5);
                     return new Challenge { Kind = kind, Target = f, Title = "Torre infinita", Goal = $"Suba {f} andares da torre" };
+                case Kind.Live:
+                    int subs = 40 + rng.Next(7) * 10;
+                    return new Challenge { Kind = kind, Target = subs, Title = "Live sem fim", Goal = $"Junte {subs} inscritos numa maratona de lives" };
                 default:
                     int s = 240 + rng.Next(5) * 30;
                     return new Challenge { Kind = Kind.Arena, Target = s, Title = "Arena do chefão", Goal = $"Vença a IA em menos de {s / 60}:{s % 60:00}" };
@@ -65,6 +68,7 @@ namespace ElGato
         {
             var c = TodayChallenge;
             if (c.Kind == Kind.Run) { GameSave.ClearModes(); Chapter5Director.StartEndless(); }
+            else if (c.Kind == Kind.Live) Chapter4Director.StartEndless();
             else Chapter6Director.StartMode(c.Kind == Kind.Tower ? Chapter6Director.Mode.Tower : Chapter6Director.Mode.Arena);
             Active = true;
         }

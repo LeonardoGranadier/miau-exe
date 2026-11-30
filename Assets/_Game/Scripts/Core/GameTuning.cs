@@ -17,7 +17,7 @@ namespace ElGato
         public const float UrgentPayMultiplier = 1.5f;                         // today's urgent contract
 
         // ---- Chapter 2: office minigames ----
-        public static float MinigameTimeScale => GameSave.Pick(1.3f, 1f, 0.85f);
+        public static float MinigameTimeScale => GameSave.Pick(1.3f, 1f, 0.85f, 0.72f);
 
         // ---- Chapter 4: livestream ----
         public const float BipEvilThreshold = 4f;   // anger at which BIP turns
@@ -29,17 +29,20 @@ namespace ElGato
         // Five regions of the escape (residential roofs, shopping district, abandoned buildings, skyscrapers, the tower).
         public static readonly float[] RunPhaseLength = { 220f, 230f, 240f, 250f, 220f };
         public static readonly float[] RunPhaseSpeed = { 9f, 10f, 11f, 12.5f, 13.5f };
-        public static int RunHearts => GameSave.Pick(5, 3, 2);
-        public static float RunSpeedScale => GameSave.Pick(0.85f, 1f, 1.12f);
-        public static float RunGapScale => GameSave.Pick(1.25f, 1f, 0.9f);
+        public static int RunHearts => GameSave.Pick(5, 3, 2, 2);
+        public static float RunSpeedScale => GameSave.Pick(0.85f, 1f, 1.12f, 1.22f);
+        public static float RunGapScale => GameSave.Pick(1.25f, 1f, 0.9f, 0.82f);
         public const float RunGravity = -46f, RunJumpSpeed = 17f, RunSlideTime = 0.7f;
         public const float RunInvulnAfterHit = 1.4f;
 
         // ---- Chapter 6: tower and boss ----
-        public static int BossHearts => GameSave.Pick(5, 3, 2);
-        public static float BossWarnScale => GameSave.Pick(1.35f, 1f, 0.8f);
-        public static float GuardVision => GameSave.Pick(2.4f, 3.0f, 3.4f);
-        public static float GuardSpeedScale => GameSave.Pick(0.85f, 1f, 1.15f);
+        public static int BossHearts => GameSave.Pick(5, 3, 2, 2);
+        public static float BossWarnScale => GameSave.Pick(1.35f, 1f, 0.8f, 0.68f);
+        public static float GuardVision => GameSave.Pick(2.4f, 3.0f, 3.4f, 3.7f);
+        public static float GuardSpeedScale => GameSave.Pick(0.85f, 1f, 1.15f, 1.27f);
         public const float BossJumpSpeed = 13f, BossGravity = -38f;
+
+        // ---- Sênior: hacking terminals have a timer (seconds); 0 = no timer ----
+        public static float TerminalTime => GameSave.IsSenior ? 25f : 0f;
     }
 }

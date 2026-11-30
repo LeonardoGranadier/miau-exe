@@ -131,6 +131,17 @@ namespace ElGato
                 UIKit.TopStretch((RectTransform)b.transform, 70, top + 60 + k * 82, 40, 40);
             }
 
+            _limit = GameTuning.TerminalTime;
+            if (_limit > 0f)
+            {
+                // Sênior: a countdown bar under the title; running out counts as a wrong answer.
+                var track = UIKit.Panel(_panel, "Timer", Palette.WithAlpha(Palette.Wall, 0.9f), 6).rectTransform;
+                UIKit.TopStretch(track, 12, 74, 30, 30);
+                _timerFill = UIKit.Panel(track, "Fill", Palette.Warn, 6).rectTransform;
+                UIKit.Stretch(_timerFill);
+                _timeLeft = _limit;
+            }
+
             _result = UIKit.Label(_panel, "", 26, Palette.Warn, TextAlignmentOptions.TopLeft);
             UIKit.Place(_result.rectTransform, new Vector2(0.5f, 0f), new Vector2(0, 24), new Vector2(1220, 90), new Vector2(0.5f, 0f));
 
@@ -190,9 +201,31 @@ namespace ElGato
             });
         }
 
+        float _limit, _timeLeft;
+        RectTransform _timerFill;
+
         void Update()
         {
             if (_done) return;
+            if (_limit > 0f && !PauseMenu.IsPaused)
+            {
+                _timeLeft -= Time.unscaledDeltaTime;
+                float left = Mathf.Clamp01(_timeLeft / _limit);
+                if (_timerFill != null)
+                {
+                    _timerFill.anchorMax = new Vector2(left, 1f);
+                    _timerFill.GetComponent<Image>().color = left > 0.3f ? Palette.Warn : Palette.Live;
+                }
+                if (_timeLeft <= 0f)
+                {
+                    _done = true;
+                    Sfx.Play("buzz", 0.5f);
+                    _result.color = Palette.Live;
+                    _result.text = "TEMPO ESGOTADO! " + Current.Explain;
+                    Close(false, 2.6f);
+                    return;
+                }
+            }
             var k = Controls.Kb;
             if (k == null) return;
             int pressed = k.digit1Key.wasPressedThisFrame ? 0 : k.digit2Key.wasPressedThisFrame ? 1 : k.digit3Key.wasPressedThisFrame ? 2 : -1;

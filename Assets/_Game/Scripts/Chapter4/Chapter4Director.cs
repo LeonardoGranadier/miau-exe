@@ -335,6 +335,7 @@ namespace ElGato
 
         IEnumerator Story()
         {
+            if (Endless) { yield return EndlessStory(); yield break; }
             var cp = GameSave.TakeResume(4);
             int startLive = cp != null ? cp.stage : 1;
             if (cp != null)
@@ -576,7 +577,7 @@ namespace ElGato
         {
             yield return Wait(0.6f);
             yield return Stand(CatController.Pose.Stream);
-            yield return Cat(_live == 1 ? "Valeu, chat! Amanhã tem mais!" : "Live encerrada! Amanhã é o grande dia!");
+            yield return Cat(Endless ? "Valeu, chat! Essa foi boa!" : _live == 1 ? "Valeu, chat! Amanhã tem mais!" : "Live encerrada! Amanhã é o grande dia!");
             PostChat((5, "Tchau, filho! Te amo!"), (ChatFeed.Bot, "flw"));
             yield return Wait(1f);
             yield return Fade(0f, 1f, 0.8f);
@@ -584,7 +585,7 @@ namespace ElGato
             var a = UIKit.Label(card, $"FIM DA LIVE {_live}", 80, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
             UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 100), new Vector2(1500, 100));
             _liveRating = RateLive();
-            _subs += _viewers / 25;
+            _subs += _viewers / (Endless ? 12 : 25); // the endless channel grows faster
             var b = UIKit.Label(card, $"{_viewers} espectadores  ·  {_subs} inscritos  ·  R$ {_donations:0} em doações (de mentira)\n" +
                 $"Nota da live: {Stars(_liveRating)}   ·   {_yells} gritos com a IA", 34, Palette.Glow);
             UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -20), new Vector2(1600, 110));

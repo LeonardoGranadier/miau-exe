@@ -149,8 +149,8 @@ namespace ElGato
         public static void AddRows(RectTransform parent, ref float y)
         {
             Row(parent, ref y, "Dificuldade", () => GameSave.DifficultyName,
-                () => GameSave.Difficulty = (Difficulty)(((int)GameSave.Difficulty + 2) % 3),
-                () => GameSave.Difficulty = (Difficulty)(((int)GameSave.Difficulty + 1) % 3));
+                () => GameSave.CycleDifficulty(-1),
+                () => GameSave.CycleDifficulty(1));
             Row(parent, ref y, "Efeitos", () => Mathf.RoundToInt(GameSave.SfxVolume * 10f) + "/10",
                 () => GameSave.SfxVolume -= 0.1f, () => { GameSave.SfxVolume += 0.1f; Sfx.Play("tap", 0.5f); });
             Row(parent, ref y, "Música", () => Mathf.RoundToInt(GameSave.MusicVolume * 10f) + "/10",

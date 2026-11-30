@@ -399,6 +399,14 @@ namespace ElGato
             _sel = Mathf.Clamp(GameSave.Unlocked - 1, 0, _items.Count - 1);
         }
 
+        static string DifficultyHint() => "◂ ▸ muda  ·  " + (GameSave.Difficulty switch
+        {
+            Difficulty.Easy => "mais vidas e mais tempo",
+            Difficulty.Normal => "o jogo como foi pensado",
+            Difficulty.Hard => "menos vidas, robôs mais atentos",
+            _ => "robôs rápidos, terminais com tempo",
+        }) + (GameSave.SeniorUnlocked || GameSave.IsSenior ? "" : "  ·  Sênior: termine o jogo");
+
         void ShowOptions()
         {
             Clear();
@@ -406,6 +414,7 @@ namespace ElGato
             void Refresh()
             {
                 diff.label.text = $"Dificuldade: {GameSave.DifficultyName}";
+                diff.sub.text = DifficultyHint();
                 sfx.label.text = $"Efeitos: {Mathf.RoundToInt(GameSave.SfxVolume * 10f)}/10";
                 mus.label.text = $"Música: {Mathf.RoundToInt(GameSave.MusicVolume * 10f)}/10";
                 txt.label.text = $"Texto: {GameSave.TextSizeName}";
@@ -422,8 +431,8 @@ namespace ElGato
                 it.right = () => { plus(); Refresh(); Sfx.Play("tap", 0.4f); };
                 it.action = it.right; // click / Enter steps forward
             }
-            Wire(diff, () => GameSave.Difficulty = (Difficulty)(((int)GameSave.Difficulty + 2) % 3),
-                       () => GameSave.Difficulty = (Difficulty)(((int)GameSave.Difficulty + 1) % 3));
+            Wire(diff, () => GameSave.CycleDifficulty(-1),
+                       () => GameSave.CycleDifficulty(1));
             Wire(sfx, () => GameSave.SfxVolume -= 0.1f, () => GameSave.SfxVolume = GameSave.SfxVolume >= 0.99f ? 0f : GameSave.SfxVolume + 0.1f);
             Wire(mus, () => GameSave.MusicVolume -= 0.1f, () => GameSave.MusicVolume = GameSave.MusicVolume >= 0.99f ? 0f : GameSave.MusicVolume + 0.1f);
             Wire(txt, () => GameSave.TextSize -= 1, () => GameSave.TextSize += 1);
@@ -499,6 +508,8 @@ namespace ElGato
                 Add(iconGamepad, "Nova carreira", () => global::ElGato.Confirm.Show(_canvas.transform, "Começar outra carreira?",
                     $"A carreira atual ({FreelanceCareer.Summary()}) volta do zero. Seus recordes e a campanha continuam.",
                     "Recomeçar", "Cancelar", () => FreelanceCareer.Start(true)), "recomeça do Dia 1");
+            Add(Icon("Live", iconPlay), "Live sem fim", Chapter4Director.StartEndless,
+                GameSave.GameFinished ? $"recorde: {Chapter4Director.LiveBestSubs} inscritos" : "termine o jogo para liberar", enabled: GameSave.GameFinished);
             Add(Icon("Tower", iconLayers), "Torre infinita", () => Chapter6Director.StartMode(Chapter6Director.Mode.Tower),
                 GameSave.GameFinished ? $"recorde: {Chapter6Director.TowerBest} andares" : "termine o jogo para liberar", enabled: GameSave.GameFinished);
             Add(Icon("Boss", iconTrophy), "Arena do chefão", () => Chapter6Director.StartMode(Chapter6Director.Mode.Arena),
@@ -549,6 +560,7 @@ namespace ElGato
             {
                 ("Corrida infinita", Chapter5Director.BestDistance > 0 ? $"{Chapter5Director.BestDistance} m  ·  {Chapter5Director.BestScore} pontos" : "—"),
                 ("Carreira freelancer", FreelanceCareer.BestRank >= 0 ? $"{FreelanceCareer.Ranks[FreelanceCareer.BestRank]}  ·  R$ {FreelanceCareer.BestEarned}  ·  {FreelanceCareer.BestDay} dias" : "—"),
+                ("Live sem fim", Chapter4Director.LiveBestSubs > 0 ? $"{Chapter4Director.LiveBestSubs} inscritos  ·  {Chapter4Director.LiveBestLives} lives seguidas" : "—"),
                 ("Torre infinita", R(Chapter6Director.TowerBest, "andares")),
                 ("Arena do chefão", Chapter6Director.ArenaWins > 0 ? $"{Chapter6Director.Clock(Chapter6Director.ArenaBestTime)}  ·  {Chapter6Director.ArenaWins} vitórias" : "—"),
                 ("Desafio diário", Daily.Count > 0 ? $"melhor sequência: {Daily.BestStreak} dias  ·  {Daily.Count} cumpridos" : "—"),
@@ -559,7 +571,7 @@ namespace ElGato
             for (int i = 0; i < rows.Length; i++)
             {
                 var row = UIKit.Label(p, $"<b>{rows[i].mode}</b>\n<color=#A8B5C8><size=80%>{rows[i].value}</size></color>", 30, Text, TextAlignmentOptions.Left);
-                UIKit.TopStretch(row.rectTransform, 80, 100 + i * 88, 56, 40);
+                UIKit.TopStretch(row.rectTransform, 74, 96 + i * 80, 56, 40);
             }
         }
 

@@ -592,3 +592,17 @@ As 14 imagens de `PROMPT_GPT_TORRE.md` chegaram completas e estão em `Resources
 Ajuste feito depois das capturas: os robôs novos estavam afundados no chão (ponto de apoio no meio); agora usam o mesmo apoio nos pés do robô antigo.
 
 Testes: tela do elevador, andares de gelo, laboratório, fábrica, cofre e jardim (com espelhamento), terminal hackeado, as duas telas de fim; 0 erros; 32 testes automáticos. Save conferido igual.
+
+---
+
+## Live sem fim e dificuldade Sênior
+
+| Parte | Como ficou |
+|---|---|
+| Live sem fim | Em **Modos extras**, liberada depois do final. As lives se seguem com os mesmos pedidos ao BIP (embaralhados), escolhas do que mostrar, reclamações do chat, moderação a cada 3 lives, patrocínio e doações. A cada live o público inicial cresce com os inscritos e a qualidade. **A raiva do BIP continua de uma live para a outra** (esfria um pouco entre elas): gritar traz audiência, mas se o BIP surtar a maratona acaba. Depois de cada live dá para fazer outra ou encerrar. O recorde é de inscritos e de lives seguidas. Nesse modo os inscritos crescem o dobro |
+| Dificuldade Sênior | Quarta opção, liberada depois de ver um final (em Opções e no Pausa, depois do Difícil). Usa os valores do Difícil e piora: robôs 27% mais rápidos e com lanterna mais longa, corrida 22% mais rápida com obstáculos mais próximos, avisos do chefão mais curtos, minijogos mais apertados, e **todos os terminais com 25 s** (barra de tempo; acabar o tempo conta como erro). Um Sênior salvo sem estar liberado vale como Difícil |
+| Opções | A linha de dificuldade explica cada nível e mostra "Sênior: termine o jogo" enquanto estiver trancado |
+| Desafio diário | Agora também pode sortear a Live sem fim: juntar 40 a 100 inscritos |
+| Conquistas | "Influencer" (150 inscritos na Live sem fim) e "Sênior de verdade" (terminar o jogo no Sênior). Agora são 31 |
+
+Testes: Live sem fim com escolhas automáticas (explicando: lives seguem e inscritos sobem; gritando: o BIP surta na 1ª live e aparece a tela de fim com a dica), Sênior nas opções, terminal com barra de tempo; 0 erros; 34 testes automáticos (novo: Sênior só depois do final e mais difícil que o Difícil, terminar no Sênior conta; live sem fim é modo extra e entra no desafio diário). A sua dificuldade (Fácil) e o save foram conferidos iguais.

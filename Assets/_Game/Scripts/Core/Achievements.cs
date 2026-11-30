@@ -46,6 +46,8 @@ namespace ElGato
             A("Rotina de dev", "Cumpra o desafio diário 7 dias seguidos.", () => Daily.BestStreak >= 7),
             A("Pescador", "Ache todos os peixinhos dourados escondidos.", () => Collectibles.FishFound >= Collectibles.FishTotal),
             A("Caça-bugs", "Resolva todos os contratos secretos.", () => Collectibles.BugsFound >= Collectibles.BugTotal),
+            A("Influencer", "Junte 150 inscritos na Live sem fim.", () => Chapter4Director.LiveBestSubs >= 150),
+            A("Sênior de verdade", "Termine o jogo na dificuldade Sênior.", () => GameSave.SeniorFinished),
             A("Streamer de respeito", "Compre o setup completo de streamer.", () => Progress.D.setup.Count >= GameData.Setup.Length),
         };
 
