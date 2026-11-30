@@ -1,0 +1,909 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+
+namespace ElGato
+{
+    // A tiny interpreter for ONE line of code, so typed answers are judged by RUNNING the client's tests
+    // (any solution that passes is accepted, not only the ones we listed). It understands a common subset
+    // of Python, JavaScript, C# and Java expressions: numbers (int vs decimal division where the language
+    // has it), strings, booleans, lists, comparisons, and/or/not, ternaries, lambdas, indexing, slices and a
+    // handful of the usual string/list/Math methods. Anything else is a runtime error, reported like a real one.
+    public static class CodeEval
+    {
+        public class EvalError : Exception { public EvalError(string m) : base(m) { } }
+
+        public struct CaseResult
+        {
+            public string Label, Expected, Got;
+            public bool Pass;
+        }
+
+        // ---------------- Public entry points ----------------
+
+        public static bool HasCases(CodePuzzle p) => p.Cases != null && p.Cases.Length > 0 && !string.IsNullOrEmpty(p.Harness);
+
+        // Runs the puzzle's harness with the typed line for every case.
+        public static List<CaseResult> RunCases(CodePuzzle p, string typedLine)
+        {
+            var results = new List<CaseResult>();
+            foreach (var c in p.Cases)
+            {
+                var parts = c.Split('|');
+                string label = parts[0].Trim(), setup = parts.Length > 2 ? parts[1].Trim() : "", expected = parts[parts.Length - 1].Trim();
+                var r = new CaseResult { Label = label, Expected = expected };
+                try
+                {
+                    var ctx = new Ctx(p.Language);
+                    foreach (var s in SplitTop(setup, ';')) if (s.Trim().Length > 0) ctx.Exec(s);
+                    object result = null;
+                    foreach (var raw in p.Harness.Split('\n'))
+                    {
+                        var line = raw.Trim();
+                        if (line.Length == 0) continue;
+                        if (line == "{line}") { ctx.Exec(typedLine); continue; }
+                        if (line.StartsWith("=")) { result = ctx.Eval(line.Substring(1)); continue; }
+                        ctx.Exec(line);
+                    }
+                    var want = new Ctx(p.Language).Eval(expected);
+                    r.Got = Show(result, p.Language);
+                    r.Pass = Same(result, want);
+                }
+                catch (EvalError e) { r.Got = e.Message; r.Pass = false; }
+                catch (Exception) { r.Got = "erro ao executar"; r.Pass = false; }
+                results.Add(r);
+            }
+            return results;
+        }
+
+        // ---------------- Values ----------------
+
+        public delegate object Fn(object[] args);
+
+        static bool IsNum(object o) => o is long || o is double;
+        static double D(object o) => o is long l ? l : o is double d ? d : o is bool b ? (b ? 1 : 0) : throw new EvalError($"TypeError: '{TypeName(o)}' não é número");
+
+        static string TypeName(object o) => o == null ? "null" : o is string ? "texto" : o is bool ? "bool" : IsNum(o) ? "número" : o is List<object> ? "lista" : o is Fn ? "função" : o.GetType().Name;
+
+        public static bool Truthy(object o) => o is bool b ? b : o == null ? false : o is long l ? l != 0 : o is double d ? d != 0 : o is string s ? s.Length > 0 : o is List<object> li ? li.Count > 0 : true;
+
+        public static bool Same(object a, object b)
+        {
+            if (a == null || b == null) return a == null && b == null;
+            if (IsNum(a) && IsNum(b)) return Math.Abs(D(a) - D(b)) < 1e-9;
+            if (a is List<object> la && b is List<object> lb) return la.Count == lb.Count && la.Zip(lb, Same).All(x => x);
+            if (a is bool ba && b is bool bb) return ba == bb;
+            if (a is string sa && b is string sb) return sa == sb;
+            return false;
+        }
+
+        static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
+
+        public static string Show(object o, string language)
+        {
+            bool py = language == "Python";
+            switch (o)
+            {
+                case null: return py ? "None" : "null";
+                case bool b: return py ? (b ? "True" : "False") : (b ? "true" : "false");
+                case long l: return l.ToString(Inv);
+                case double d: return double.IsInfinity(d) ? (d > 0 ? "Infinity" : "-Infinity") : d == Math.Floor(d) && Math.Abs(d) < 1e15 && py ? d.ToString("0.0", Inv) : d.ToString("R", Inv);
+                case string s: return "\"" + s + "\"";
+                case List<object> li: return "[" + string.Join(", ", li.Select(x => Show(x, language))) + "]";
+                default: return o.ToString();
+            }
+        }
+
+        static IEnumerable<string> SplitTop(string s, char sep)
+        {
+            int depth = 0, start = 0;
+            char quote = '\0';
+            for (int i = 0; i < s.Length; i++)
+            {
+                char c = s[i];
+                if (quote != '\0') { if (c == '\\') i++; else if (c == quote) quote = '\0'; continue; }
+                if (c == '"' || c == '\'' || c == '`') quote = c;
+                else if (c == '(' || c == '[' || c == '{') depth++;
+                else if (c == ')' || c == ']' || c == '}') depth--;
+                else if (c == sep && depth == 0) { yield return s.Substring(start, i - start); start = i + 1; }
+            }
+            yield return s.Substring(start);
+        }
+
+        // ---------------- Tokens ----------------
+
+        enum K { Num, Str, Id, Op, End }
+
+        struct Tok
+        {
+            public K Kind;
+            public string Text;
+            public object Value;
+            public override string ToString() => Text;
+        }
+
+        static readonly string[] Ops = { "===", "!==", "**", "==", "!=", "<=", ">=", "=>", "->", "&&", "||", "//", "+=", "-=", "*=", "/=", "++", "--", "??", "?." };
+
+        static List<Tok> Lex(string s, string lang)
+        {
+            var list = new List<Tok>();
+            string comment = lang == "Python" ? "#" : lang == "SQL" ? "--" : "//";
+            int i = 0;
+            while (i < s.Length)
+            {
+                char c = s[i];
+                if (char.IsWhiteSpace(c)) { i++; continue; }
+                if (string.CompareOrdinal(s, i, comment, 0, comment.Length) == 0 && !(comment == "//" && lang == "Python")) break;
+                if (c == '"' || c == '\'' || c == '`')
+                {
+                    var sb = new StringBuilder();
+                    int j = i + 1;
+                    for (; j < s.Length && s[j] != c; j++)
+                    {
+                        if (s[j] == '\\' && j + 1 < s.Length)
+                        {
+                            j++;
+                            sb.Append(s[j] == 'n' ? '\n' : s[j] == 't' ? '\t' : s[j]);
+                        }
+                        else sb.Append(s[j]);
+                    }
+                    if (j >= s.Length) throw new EvalError("SyntaxError: texto sem fechar");
+                    list.Add(new Tok { Kind = K.Str, Text = s.Substring(i, j - i + 1), Value = sb.ToString() });
+                    i = j + 1;
+                    continue;
+                }
+                if (char.IsDigit(c) || (c == '.' && i + 1 < s.Length && char.IsDigit(s[i + 1])))
+                {
+                    int j = i;
+                    bool dot = false;
+                    while (j < s.Length && (char.IsDigit(s[j]) || (s[j] == '.' && !dot && j + 1 < s.Length && char.IsDigit(s[j + 1])) || s[j] == '_'))
+                    {
+                        if (s[j] == '.') dot = true;
+                        j++;
+                    }
+                    if (j < s.Length && (s[j] == 'e' || s[j] == 'E') && j + 1 < s.Length && (char.IsDigit(s[j + 1]) || s[j + 1] == '-'))
+                    {
+                        dot = true;
+                        j += 2;
+                        while (j < s.Length && char.IsDigit(s[j])) j++;
+                    }
+                    var text = s.Substring(i, j - i).Replace("_", "");
+                    bool suffixFloat = j < s.Length && "fFdDmM".IndexOf(s[j]) >= 0;
+                    if (suffixFloat) j++;
+                    else if (j < s.Length && (s[j] == 'L' || s[j] == 'l')) j++;
+                    object v = dot || suffixFloat ? (object)double.Parse(text, Inv) : long.Parse(text, Inv);
+                    list.Add(new Tok { Kind = K.Num, Text = s.Substring(i, j - i), Value = v });
+                    i = j;
+                    continue;
+                }
+                if (char.IsLetter(c) || c == '_' || c == '$')
+                {
+                    int j = i;
+                    while (j < s.Length && (char.IsLetterOrDigit(s[j]) || s[j] == '_' || s[j] == '$')) j++;
+                    list.Add(new Tok { Kind = K.Id, Text = s.Substring(i, j - i) });
+                    i = j;
+                    continue;
+                }
+                string op = Ops.FirstOrDefault(o => string.CompareOrdinal(s, i, o, 0, o.Length) == 0) ?? c.ToString();
+                list.Add(new Tok { Kind = K.Op, Text = op });
+                i += op.Length;
+            }
+            list.Add(new Tok { Kind = K.End, Text = "" });
+            return list;
+        }
+
+        // ---------------- Interpreter ----------------
+
+        delegate object Node(Dictionary<string, object> env);
+
+        class Lambda
+        {
+            public string[] Params;
+            public Node Body;
+            public Dictionary<string, object> Env;
+        }
+
+        class Ctx
+        {
+            readonly string _lang;
+            readonly bool _intDiv, _py, _js;
+            public readonly Dictionary<string, object> Vars = new Dictionary<string, object>();
+            List<Tok> _t;
+            int _p;
+
+            public Ctx(string language)
+            {
+                _lang = (language ?? "").StartsWith("C#") ? "C#" : language;
+                _intDiv = _lang == "C#" || _lang == "Java";
+                _py = _lang == "Python";
+                _js = _lang == "JavaScript";
+            }
+
+            Tok Peek(int ahead = 0) => _t[Math.Min(_p + ahead, _t.Count - 1)];
+            Tok Next() => _t[_p++];
+            bool IsOp(string op, int ahead = 0) => Peek(ahead).Kind == K.Op && Peek(ahead).Text == op;
+            bool IsId(string id, int ahead = 0) => Peek(ahead).Kind == K.Id && Peek(ahead).Text == id;
+            bool Accept(string op) { if (IsOp(op)) { _p++; return true; } return false; }
+            void Expect(string op) { if (!Accept(op)) throw new EvalError($"SyntaxError: esperava '{op}'{(Peek().Kind == K.End ? " no fim da linha" : $" perto de '{Peek().Text}'")}"); }
+
+            public object Eval(string expr)
+            {
+                _t = Lex(expr, _lang);
+                _p = 0;
+                var n = Expr();
+                if (Peek().Kind != K.End) throw new EvalError($"SyntaxError: '{Peek().Text}' inesperado");
+                return n(Vars);
+            }
+
+            static readonly HashSet<string> Types = new HashSet<string> { "var", "let", "const", "int", "long", "double", "float", "decimal", "string", "String", "bool", "boolean", "char", "final", "auto" };
+
+            // One line of code: if, return, declarations, assignments (incl. += and ++), or an expression.
+            public void Exec(string line)
+            {
+                foreach (var part in SplitTop(line, ';'))
+                {
+                    var s = part.Trim();
+                    if (s.Length == 0) continue;
+                    if (Vars.ContainsKey("__done")) return;
+                    ExecOne(s);
+                }
+            }
+
+            void ExecOne(string s)
+            {
+                _t = Lex(s, _lang);
+                _p = 0;
+                if (Peek().Kind == K.End) return;
+                if (IsOp("{") || IsOp("}")) { _p++; if (Peek().Kind == K.End) return; }
+                if (IsId("await")) _p++;
+                if (IsId("if"))
+                {
+                    _p++;
+                    var cond = Expr()(Vars);
+                    bool ok = Truthy(cond);
+                    Vars["__cond"] = ok;
+                    Accept(":");
+                    if (!ok) return; // the rest of the line is the if's body
+                }
+                // One or more statements ({ a; b; } blocks written on a single line).
+                while (Peek().Kind != K.End && !Vars.ContainsKey("__done"))
+                {
+                    if (Accept(";") || Accept("{") || Accept("}")) continue;
+                    Statement();
+                    if (Peek().Kind != K.End && !IsOp(";") && !IsOp("}")) throw new EvalError($"SyntaxError: '{Peek().Text}' inesperado");
+                }
+            }
+
+            void Statement()
+            {
+                if (IsId("return"))
+                {
+                    _p++;
+                    Vars["__ret"] = Peek().Kind == K.End || IsOp("}") ? null : Expr()(Vars);
+                    Vars["__done"] = true;
+                    return;
+                }
+                string coerce = null;
+                while (Peek().Kind == K.Id && Types.Contains(Peek().Text) && Peek(1).Kind == K.Id) coerce = Next().Text;
+                if (Peek().Kind == K.Id && (IsOp("=", 1) || IsOp("+=", 1) || IsOp("-=", 1) || IsOp("*=", 1) || IsOp("/=", 1)))
+                {
+                    string name = Next().Text, op = Next().Text;
+                    var v = Expr()(Vars);
+                    if (op != "=") v = Binary(op.Substring(0, 1), Get(name), v);
+                    if (coerce == "int" || coerce == "long") v = (long)Math.Truncate(D(v));
+                    else if (coerce == "double" || coerce == "float" || coerce == "decimal") v = D(v);
+                    Vars[name] = v;
+                    return;
+                }
+                if (Peek().Kind == K.Id && (IsOp("++", 1) || IsOp("--", 1)))
+                {
+                    string name = Next().Text;
+                    Vars[name] = Binary(Next().Text == "++" ? "+" : "-", Get(name), 1L);
+                    return;
+                }
+                if ((IsOp("++") || IsOp("--")) && Peek(1).Kind == K.Id)
+                {
+                    string op = Next().Text, name = Next().Text;
+                    Vars[name] = Binary(op == "++" ? "+" : "-", Get(name), 1L);
+                    return;
+                }
+                Expr()(Vars);
+            }
+
+            object Get(string name)
+            {
+                if (Vars.TryGetValue(name, out var v)) return v;
+                throw new EvalError($"NameError: '{name}' não existe");
+            }
+
+            // expr := lambda | ternary
+            Node Expr()
+            {
+                if (Peek().Kind == K.Id && (IsOp("=>", 1) || IsOp("->", 1)))
+                {
+                    var name = Next().Text;
+                    _p++;
+                    var body = Expr();
+                    return env => new Lambda { Params = new[] { name }, Body = body, Env = env };
+                }
+                if (IsOp("(") && Peek(1).Kind == K.Id && IsOp(")", 2) && (IsOp("=>", 3) || IsOp("->", 3)))
+                {
+                    _p++;
+                    var name = Next().Text;
+                    _p += 2;
+                    var body = Expr();
+                    return env => new Lambda { Params = new[] { name }, Body = body, Env = env };
+                }
+                if (IsId("lambda"))
+                {
+                    _p++;
+                    var names = new List<string>();
+                    while (Peek().Kind == K.Id) { names.Add(Next().Text); if (!Accept(",")) break; }
+                    Expect(":");
+                    var body = Expr();
+                    return env => new Lambda { Params = names.ToArray(), Body = body, Env = env };
+                }
+                return Ternary();
+            }
+
+            Node Ternary()
+            {
+                var a = Coalesce();
+                if (Accept("?"))
+                {
+                    var yes = Expr();
+                    Expect(":");
+                    var no = Expr();
+                    return env => Truthy(a(env)) ? yes(env) : no(env);
+                }
+                if (_py && IsId("if"))
+                {
+                    _p++;
+                    var cond = Or();
+                    if (!IsId("else")) throw new EvalError("SyntaxError: faltou o 'else'");
+                    _p++;
+                    var no = Expr();
+                    return env => Truthy(cond(env)) ? a(env) : no(env);
+                }
+                return a;
+            }
+
+            Node Coalesce()
+            {
+                var a = Or();
+                while (Accept("??"))
+                {
+                    var b = Or();
+                    var l = a;
+                    a = env => l(env) ?? b(env);
+                }
+                return a;
+            }
+
+            Node Or()
+            {
+                var a = And();
+                while (IsOp("||") || IsId("or"))
+                {
+                    _p++;
+                    var b = And();
+                    var l = a;
+                    a = env => { var x = l(env); return Truthy(x) ? (_js || _py ? x : true) : (_js || _py ? b(env) : (object)Truthy(b(env))); };
+                }
+                return a;
+            }
+
+            Node And()
+            {
+                var a = Not();
+                while (IsOp("&&") || IsId("and"))
+                {
+                    _p++;
+                    var b = Not();
+                    var l = a;
+                    a = env => { var x = l(env); return !Truthy(x) ? (_js || _py ? x : false) : (_js || _py ? b(env) : (object)Truthy(b(env))); };
+                }
+                return a;
+            }
+
+            Node Not()
+            {
+                if (IsId("not") || IsOp("!"))
+                {
+                    _p++;
+                    var a = Not();
+                    return env => !Truthy(a(env));
+                }
+                return Compare();
+            }
+
+            Node Compare()
+            {
+                // Assignment inside a condition (the classic if (x = 1) bug): assigns and yields the value.
+                if (Peek().Kind == K.Id && IsOp("=", 1))
+                {
+                    var name = Next().Text;
+                    _p++;
+                    var v = Compare();
+                    return env => { var val = v(env); env[name] = val; return val; };
+                }
+                var a = Add();
+                while (true)
+                {
+                    string op = null;
+                    if (Peek().Kind == K.Op && (Peek().Text == "==" || Peek().Text == "===" || Peek().Text == "!=" || Peek().Text == "!==" ||
+                                                Peek().Text == "<" || Peek().Text == ">" || Peek().Text == "<=" || Peek().Text == ">=")) op = Next().Text;
+                    else if (IsId("is")) { _p++; op = IsId("not") ? "!=" : "=="; if (op == "!=") _p++; }
+                    else if (IsId("in")) { _p++; op = "in"; }
+                    else if (IsId("not") && IsId("in", 1)) { _p += 2; op = "notin"; }
+                    if (op == null) return a;
+                    if (op == "=" ) throw new EvalError("SyntaxError");
+                    var b = Add();
+                    var l = a;
+                    var o = op;
+                    a = env => CompareOp(o, l(env), b(env));
+                }
+            }
+
+            object CompareOp(string op, object x, object y)
+            {
+                switch (op)
+                {
+                    case "==": case "===": return (IsNum(x) && IsNum(y) ? D(x) == D(y) : Same(x, y)) || (_js && op == "==" && x != null && y != null && x.GetType() != y.GetType() && LooseEq(x, y));
+                    case "!=": case "!==": return !(bool)CompareOp(op == "!=" ? "==" : "===", x, y);
+                    case "in": return Contains(y, x);
+                    case "notin": return !Contains(y, x);
+                }
+                int c;
+                if (IsNum(x) && IsNum(y)) c = D(x).CompareTo(D(y));
+                else if (x is string sx && y is string sy) c = string.CompareOrdinal(sx, sy);
+                else throw new EvalError($"TypeError: não dá para comparar {TypeName(x)} com {TypeName(y)}");
+                return op == "<" ? c < 0 : op == ">" ? c > 0 : op == "<=" ? c <= 0 : c >= 0;
+            }
+
+            static bool LooseEq(object x, object y)
+            {
+                try { return Math.Abs(ToNumber(x) - ToNumber(y)) < 1e-9; } catch (EvalError) { return false; }
+            }
+
+            static bool Contains(object container, object item)
+            {
+                if (container is string s && item is string t) return s.Contains(t);
+                if (container is List<object> l) return l.Any(x => Same(x, item));
+                throw new EvalError($"TypeError: 'in' não funciona com {TypeName(container)}");
+            }
+
+            Node Add()
+            {
+                var a = Mul();
+                while (IsOp("+") || IsOp("-"))
+                {
+                    var op = Next().Text;
+                    var b = Mul();
+                    var l = a;
+                    a = env => Binary(op, l(env), b(env));
+                }
+                return a;
+            }
+
+            Node Mul()
+            {
+                var a = Unary();
+                while (IsOp("*") || IsOp("/") || IsOp("%") || IsOp("//"))
+                {
+                    var op = Next().Text;
+                    var b = Unary();
+                    var l = a;
+                    a = env => Binary(op, l(env), b(env));
+                }
+                return a;
+            }
+
+            Node Unary()
+            {
+                if (Accept("-")) { var a = Unary(); return env => { var v = a(env); return v is long l ? (object)(-l) : -D(v); }; }
+                if (Accept("+")) { var a = Unary(); return env => { var v = a(env); return _js ? ToNumberValue(v) : v is long || v is double ? v : throw new EvalError($"TypeError: +{TypeName(v)}"); }; }
+                return Postfix();
+            }
+
+            public object Binary(string op, object x, object y)
+            {
+                if (op == "+")
+                {
+                    if (x is string || y is string)
+                    {
+                        if (_py && !(x is string && y is string)) throw new EvalError($"TypeError: não dá para somar {TypeName(x)} com {TypeName(y)}");
+                        return Str(x) + Str(y);
+                    }
+                    if (x is List<object> lx && y is List<object> ly) return lx.Concat(ly).ToList();
+                }
+                if (op == "*" && _py && (x is string || y is string))
+                {
+                    var s = x as string ?? (string)y;
+                    var n = x is string ? y : x;
+                    if (!(n is long times)) throw new EvalError("TypeError: texto * precisa de inteiro");
+                    return string.Concat(Enumerable.Repeat(s, (int)Math.Max(0, times)));
+                }
+                if (_js && (x is string || y is string) && op != "+") { x = ToNumberValue(x); y = ToNumberValue(y); }
+                if (!(IsNum(x) || x is bool) || !(IsNum(y) || y is bool))
+                    throw new EvalError($"TypeError: operação '{op}' entre {TypeName(x)} e {TypeName(y)}");
+                if (x is bool) x = (long)((bool)x ? 1 : 0);
+                if (y is bool) y = (long)((bool)y ? 1 : 0);
+                if (x is long a && y is long b)
+                {
+                    switch (op)
+                    {
+                        case "+": return a + b;
+                        case "-": return a - b;
+                        case "*": return a * b;
+                        case "%": if (b == 0) throw new EvalError("ZeroDivisionError: divisão por zero"); return a % b;
+                        case "//": if (b == 0) throw new EvalError("ZeroDivisionError: divisão por zero"); return (long)Math.Floor((double)a / b);
+                        case "/":
+                            if (_intDiv) { if (b == 0) throw new EvalError("DivideByZeroException: divisão por zero"); return a / b; }
+                            if (b == 0) { if (_py) throw new EvalError("ZeroDivisionError: divisão por zero"); return a == 0 ? double.NaN : a > 0 ? double.PositiveInfinity : double.NegativeInfinity; }
+                            return (double)a / b;
+                    }
+                }
+                double p = D(x), q = D(y);
+                if ((op == "/" || op == "//" || op == "%") && q == 0 && _py) throw new EvalError("ZeroDivisionError: divisão por zero");
+                switch (op)
+                {
+                    case "+": return p + q;
+                    case "-": return p - q;
+                    case "*": return p * q;
+                    case "/": return p / q;
+                    case "//": return Math.Floor(p / q);
+                    case "%": return p % q;
+                }
+                throw new EvalError($"SyntaxError: operador '{op}'");
+            }
+
+            static double ToNumber(object v)
+            {
+                if (IsNum(v)) return D(v);
+                if (v is bool b) return b ? 1 : 0;
+                if (v == null) return 0;
+                if (v is string s)
+                {
+                    s = s.Trim();
+                    if (s.Length == 0) return 0;
+                    if (double.TryParse(s, NumberStyles.Float, Inv, out var d)) return d;
+                    return double.NaN;
+                }
+                throw new EvalError($"TypeError: {TypeName(v)} não vira número");
+            }
+
+            static object ToNumberValue(object v)
+            {
+                var d = ToNumber(v);
+                return d == Math.Floor(d) && Math.Abs(d) < 1e15 && !(v is double) && !(v is string s && s.Contains(".")) ? (object)(long)d : d;
+            }
+
+            string Str(object v) => v is string s ? s : v is double d ? (d == Math.Floor(d) && Math.Abs(d) < 1e15 && !_py ? ((long)d).ToString(Inv) : Show(v, _lang)) : Show(v, _lang);
+
+            static readonly HashSet<string> Casts = new HashSet<string> { "int", "long", "double", "float", "decimal", "string", "String" };
+
+            Node Postfix()
+            {
+                var a = Primary();
+                while (true)
+                {
+                    if (IsOp(".") || IsOp("?."))
+                    {
+                        bool nullSafe = Next().Text == "?.";
+                        if (Peek().Kind != K.Id) throw new EvalError("SyntaxError: nome depois do '.'");
+                        var name = Next().Text;
+                        var target = a;
+                        if (IsOp("("))
+                        {
+                            var args = Args("(", ")");
+                            a = env => { var t = target(env); if (t == null && nullSafe) return null; return CallMethod(t, name, args.Select(x => x(env)).ToArray()); };
+                        }
+                        else a = env => { var t = target(env); if (t == null && nullSafe) return null; return Property(t, name); };
+                        continue;
+                    }
+                    if (IsOp("["))
+                    {
+                        _p++;
+                        var target = a;
+                        Node start = null, stop = null, step = null;
+                        bool slice = false;
+                        if (!IsOp(":")) start = Expr();
+                        if (Accept(":"))
+                        {
+                            slice = true;
+                            if (!IsOp(":") && !IsOp("]")) stop = Expr();
+                            if (Accept(":") && !IsOp("]")) step = Expr();
+                        }
+                        Expect("]");
+                        if (slice) a = env => Slice(target(env), start?.Invoke(env), stop?.Invoke(env), step?.Invoke(env));
+                        else a = env => Index(target(env), start(env));
+                        continue;
+                    }
+                    if (IsOp("("))
+                    {
+                        var args = Args("(", ")");
+                        var target = a;
+                        a = env => Call(target(env), args.Select(x => x(env)).ToArray());
+                        continue;
+                    }
+                    return a;
+                }
+            }
+
+            List<Node> Args(string open, string close)
+            {
+                Expect(open);
+                var list = new List<Node>();
+                if (Accept(close)) return list;
+                do list.Add(Expr()); while (Accept(","));
+                Expect(close);
+                return list;
+            }
+
+            Node Primary()
+            {
+                var t = Peek();
+                if (t.Kind == K.Num) { _p++; var v = t.Value; return env => v; }
+                if (t.Kind == K.Str) { _p++; var v = t.Value; return env => v; }
+                if (t.Kind == K.Op && t.Text == "(")
+                {
+                    // Casts: (double)x, (int)x
+                    if (Peek(1).Kind == K.Id && Casts.Contains(Peek(1).Text) && IsOp(")", 2) && Peek(3).Kind != K.Op | IsOp("(", 3))
+                    {
+                        var type = Peek(1).Text;
+                        _p += 3;
+                        var inner = Unary();
+                        return env =>
+                        {
+                            var v = inner(env);
+                            if (type == "int" || type == "long") return (long)Math.Truncate(D(v));
+                            if (type == "string" || type == "String") return v is string ? v : throw new EvalError($"InvalidCastException: {TypeName(v)} não vira string");
+                            return D(v);
+                        };
+                    }
+                    _p++;
+                    var first = Expr();
+                    if (Accept(","))
+                    {
+                        var items = new List<Node> { first };
+                        while (!IsOp(")")) { items.Add(Expr()); if (!Accept(",")) break; }
+                        Expect(")");
+                        return env => items.Select(x => x(env)).ToList();
+                    }
+                    Expect(")");
+                    return first;
+                }
+                if (t.Kind == K.Op && t.Text == "[")
+                {
+                    var items = Args("[", "]");
+                    return env => items.Select(x => x(env)).ToList();
+                }
+                if (t.Kind == K.Id)
+                {
+                    _p++;
+                    switch (t.Text)
+                    {
+                        case "True": case "true": return env => true;
+                        case "False": case "false": return env => false;
+                        case "None": case "null": case "undefined": return env => null;
+                        case "new":
+                            if (Peek().Kind == K.Id && (Peek().Text == "string" || Peek().Text == "String"))
+                            {
+                                _p++;
+                                var args = Args("(", ")");
+                                return env => args.Count == 1 && args[0](env) is List<object> chars ? string.Concat(chars.Select(c => c as string ?? Str(c))) : (object)"";
+                            }
+                            throw new EvalError("SyntaxError: 'new' não suportado aqui");
+                        case "await": { var inner = Unary(); return inner; }
+                    }
+                    var name = t.Text;
+                    return env => env.TryGetValue(name, out var v) ? v : Builtin(name);
+                }
+                throw new EvalError(t.Kind == K.End ? "SyntaxError: a linha terminou cedo demais" : $"SyntaxError: '{t.Text}' inesperado");
+            }
+
+            // ---------------- Library ----------------
+
+            class Ns { public string Name; public override string ToString() => Name; }
+
+            object Builtin(string name)
+            {
+                switch (name)
+                {
+                    case "Math": case "string": case "String": case "Objects": case "System": case "Number": case "str": case "int": case "float": case "list": case "len": case "sum": case "abs": case "min": case "max": case "round": case "parseFloat": case "parseInt": case "input": case "print": case "sorted":
+                        return new Ns { Name = name };
+                }
+                throw new EvalError($"NameError: '{name}' não existe");
+            }
+
+            object Call(object f, object[] args)
+            {
+                if (f is Lambda l) return Invoke(l, args);
+                if (!(f is Ns ns)) throw new EvalError($"TypeError: {TypeName(f)} não é uma função");
+                object A(int i) => i < args.Length ? args[i] : throw new EvalError($"TypeError: {ns.Name}() precisa de mais argumentos");
+                switch (ns.Name)
+                {
+                    case "len": return (long)Len(A(0));
+                    case "str": case "String": return Str(A(0));
+                    case "int":
+                    case "parseInt":
+                        if (A(0) is string si)
+                        {
+                            if (long.TryParse(si.Trim(), NumberStyles.Integer, Inv, out var li)) return li;
+                            if (ns.Name == "parseInt" && double.TryParse(si.Trim(), NumberStyles.Float, Inv, out var di)) return (long)Math.Truncate(di);
+                            throw new EvalError($"ValueError: '{si}' não é um inteiro");
+                        }
+                        return (long)Math.Truncate(D(A(0)));
+                    case "float":
+                    case "parseFloat":
+                        if (A(0) is string sf) { if (double.TryParse(sf.Trim(), NumberStyles.Float, Inv, out var df)) return df; if (ns.Name == "float") throw new EvalError($"ValueError: '{sf}' não é número"); return double.NaN; }
+                        return D(A(0));
+                    case "Number": return ToNumber(A(0));
+                    case "abs": return A(0) is long la ? (object)Math.Abs(la) : Math.Abs(D(A(0)));
+                    case "sum": return Items(A(0)).Aggregate((object)0L, (acc, x) => Binary("+", acc, x));
+                    case "min": case "max":
+                        {
+                            var items = args.Length == 1 ? Items(args[0]) : args.ToList();
+                            if (items.Count == 0) throw new EvalError($"ValueError: {ns.Name}() de lista vazia");
+                            return items.Aggregate((x, y) => (bool)CompareOp(ns.Name == "min" ? "<=" : ">=", x, y) ? x : y);
+                        }
+                    case "round": return args.Length > 1 ? Math.Round(D(A(0)), (int)D(A(1)), MidpointRounding.ToEven) : (object)(long)Math.Round(D(A(0)), MidpointRounding.ToEven);
+                    case "list": return Items(A(0));
+                    case "sorted": return Items(A(0)).OrderBy(x => x, Comparer<object>.Create((x, y) => (bool)CompareOp("<", x, y) ? -1 : Same(x, y) ? 0 : 1)).ToList();
+                    case "input": return Vars.TryGetValue("__input", out var inp) ? inp : "";
+                    case "print": return null;
+                }
+                throw new EvalError($"TypeError: {ns.Name} não é uma função");
+            }
+
+            object Invoke(Lambda l, object[] args)
+            {
+                var env = new Dictionary<string, object>(l.Env);
+                for (int i = 0; i < l.Params.Length; i++) env[l.Params[i]] = i < args.Length ? args[i] : null;
+                return l.Body(env);
+            }
+
+            static int Len(object o) => o is string s ? s.Length : o is List<object> l ? l.Count : throw new EvalError($"TypeError: {TypeName(o)} não tem tamanho");
+
+            List<object> Items(object o)
+            {
+                if (o is List<object> l) return l;
+                if (o is string s) return s.Select(c => (object)c.ToString()).ToList();
+                throw new EvalError($"TypeError: {TypeName(o)} não é uma lista");
+            }
+
+            object Property(object t, string name)
+            {
+                if (t is Ns ns && ns.Name == "Math" && name == "PI") return Math.PI;
+                switch (name)
+                {
+                    case "length": case "Length": case "Count": return (long)Len(t);
+                }
+                if (t == null) throw new EvalError($"NullReferenceException: '.{name}' em null");
+                throw new EvalError($"AttributeError: {TypeName(t)} não tem '{name}'");
+            }
+
+            object CallMethod(object t, string name, object[] a)
+            {
+                object A(int i) => i < a.Length ? a[i] : throw new EvalError($"TypeError: {name}() precisa de mais argumentos");
+                if (t is Ns ns)
+                {
+                    string n = ns.Name + "." + name;
+                    switch (n)
+                    {
+                        case "Math.Abs": case "Math.abs": return A(0) is long la ? (object)Math.Abs(la) : Math.Abs(D(A(0)));
+                        case "Math.Max": case "Math.max": return (bool)CompareOp(">=", A(0), A(1)) ? A(0) : A(1);
+                        case "Math.Min": case "Math.min": return (bool)CompareOp("<=", A(0), A(1)) ? A(0) : A(1);
+                        case "Math.Round": case "Math.round":
+                            if (a.Length > 1) return Math.Round(D(A(0)), (int)D(A(1)), _js ? MidpointRounding.AwayFromZero : MidpointRounding.ToEven);
+                            return _js ? (object)(long)Math.Floor(D(A(0)) + 0.5) : Math.Round(D(A(0)), MidpointRounding.ToEven);
+                        case "Math.Floor": case "Math.floor": return Math.Floor(D(A(0)));
+                        case "Math.Ceiling": case "Math.ceil": return Math.Ceiling(D(A(0)));
+                        case "Math.sqrt": case "Math.Sqrt": return Math.Sqrt(D(A(0)));
+                        case "string.Concat": case "String.Concat": return string.Concat((a.Length == 1 && a[0] is List<object> l0 ? l0 : a.ToList()).Select(x => x as string ?? Str(x)));
+                        case "string.Join": case "String.join": case "String.Join": return string.Join(Str(A(0)), Items(A(1)).Select(x => x as string ?? Str(x)));
+                        case "string.IsNullOrEmpty": return A(0) == null || (A(0) is string se && se.Length == 0);
+                        case "Objects.equals": return Same(A(0), A(1));
+                        case "Number.parseFloat": return Call(new Ns { Name = "parseFloat" }, a);
+                        case "Number.parseInt": return Call(new Ns { Name = "parseInt" }, a);
+                    }
+                    throw new EvalError($"AttributeError: {ns.Name} não tem '{name}'");
+                }
+                if (t == null) throw new EvalError($"NullReferenceException: '.{name}()' em null");
+                if (t is string s)
+                {
+                    switch (name)
+                    {
+                        case "lower": case "ToLower": case "toLowerCase": case "casefold": case "ToLowerInvariant": return s.ToLowerInvariant();
+                        case "upper": case "ToUpper": case "toUpperCase": case "ToUpperInvariant": return s.ToUpperInvariant();
+                        case "strip": case "trim": case "Trim": return s.Trim();
+                        case "replace": case "Replace": case "replaceAll":
+                            {
+                                var from = Str(A(0));
+                                if (from.Length == 0) return s;
+                                if (_js && name == "replace")
+                                {
+                                    int i = s.IndexOf(from, StringComparison.Ordinal);
+                                    return i < 0 ? s : s.Substring(0, i) + Str(A(1)) + s.Substring(i + from.Length);
+                                }
+                                return s.Replace(from, Str(A(1)));
+                            }
+                        case "split": case "Split":
+                            if (a.Length == 0) return s.Split((char[])null, StringSplitOptions.RemoveEmptyEntries).Select(x => (object)x).ToList();
+                            return s.Split(new[] { Str(A(0)) }, StringSplitOptions.None).Select(x => (object)x).ToList();
+                        case "join": return string.Join(s, Items(A(0)).Select(x => x as string ?? Str(x)));
+                        case "equals": case "Equals": return Same(s, A(0));
+                        case "Contains": case "includes": case "contains": return s.Contains(Str(A(0)));
+                        case "startswith": case "StartsWith": case "startsWith": return s.StartsWith(Str(A(0)), StringComparison.Ordinal);
+                        case "endswith": case "EndsWith": case "endsWith": return s.EndsWith(Str(A(0)), StringComparison.Ordinal);
+                        case "encode": case "ToString": case "toString": return s;
+                        case "ToCharArray": return Items(s);
+                        case "isdigit": return s.Length > 0 && s.All(char.IsDigit);
+                        case "charAt": return s[(int)D(A(0))].ToString();
+                        case "length": return (long)s.Length;
+                        case "Select": case "map": case "Where": case "filter": case "Reverse": case "reverse": return CallMethod(Items(s), name, a);
+                    }
+                }
+                if (t is List<object> list)
+                {
+                    switch (name)
+                    {
+                        case "Select": case "map": return list.Select(x => CallFn(A(0), x)).ToList();
+                        case "Where": case "filter": return list.Where(x => Truthy(CallFn(A(0), x))).ToList();
+                        case "ToArray": case "ToList": case "copy": case "slice": return list.ToList();
+                        case "join": return string.Join(a.Length > 0 ? Str(A(0)) : ",", list.Select(x => x as string ?? Str(x)));
+                        case "Sum": return list.Aggregate((object)0L, (acc, x) => Binary("+", acc, x));
+                        case "Max": return list.Aggregate((x, y) => (bool)CompareOp(">=", x, y) ? x : y);
+                        case "Min": return list.Aggregate((x, y) => (bool)CompareOp("<=", x, y) ? x : y);
+                        case "Count": return (long)(a.Length == 0 ? list.Count : list.Count(x => Truthy(CallFn(A(0), x))));
+                        case "Contains": case "includes": case "contains": return list.Any(x => Same(x, A(0)));
+                        case "Reverse": case "reverse": { var r = list.ToList(); r.Reverse(); return r; }
+                        case "First": return list.Count > 0 ? list[0] : throw new EvalError("InvalidOperationException: lista vazia");
+                    }
+                }
+                if (IsNum(t) && (name == "ToString" || name == "toString")) return Str(t);
+                throw new EvalError($"AttributeError: {TypeName(t)} não tem '{name}()'");
+            }
+
+            object CallFn(object f, object x) => f is Lambda l ? Invoke(l, new[] { x }) : throw new EvalError("TypeError: esperava uma função (ex.: x => x[0])");
+
+            object Index(object t, object i)
+            {
+                if (t == null) throw new EvalError("NullReferenceException: índice em null");
+                int n = Len(t);
+                long k = i is long li ? li : IsNum(i) ? (long)D(i) : throw new EvalError("TypeError: índice precisa ser inteiro");
+                if (k < 0 && _py) k += n;
+                if (k < 0 || k >= n)
+                {
+                    if (_js) return null;
+                    throw new EvalError(_py ? "IndexError: índice fora da lista" : "IndexOutOfRangeException: índice fora do limite");
+                }
+                return t is string s ? s[(int)k].ToString() : ((List<object>)t)[(int)k];
+            }
+
+            object Slice(object t, object start, object stop, object step)
+            {
+                var items = Items(t);
+                int n = items.Count;
+                int st = step == null ? 1 : (int)D(step);
+                if (st == 0) throw new EvalError("ValueError: passo zero");
+                int Norm(object v, int def) { if (v == null) return def; int x = (int)D(v); if (x < 0) x += n; return x; }
+                var res = new List<object>();
+                if (st > 0)
+                {
+                    int a0 = Math.Max(0, Norm(start, 0)), b0 = Math.Min(n, Norm(stop, n));
+                    for (int i = a0; i < b0; i += st) res.Add(items[i]);
+                }
+                else
+                {
+                    int a0 = Math.Min(n - 1, Norm(start, n - 1)), b0 = stop == null ? -1 : Math.Max(-1, Norm(stop, -1));
+                    for (int i = a0; i > b0; i += st) res.Add(items[i]);
+                }
+                return t is string ? string.Concat(res.Select(x => (string)x)) : (object)res;
+            }
+        }
+    }
+}

@@ -790,6 +790,15 @@ namespace ElGato
             {
                 _shop.TryBuy = item =>
                 {
+                    if (item.Id == "pato")
+                    {
+                        if (Progress.D.duck) return "Dona Tartaruga: \"Você já tem um pato, filho. Dois patos é muita conversa.\"";
+                        if (!Progress.Spend(item.Price)) return "Dona Tartaruga: \"Fiado só amanhã. E amanhã nunca chega.\"";
+                        Progress.D.duck = true;
+                        Progress.Save();
+                        _shop.Say("Dona Tartaruga: \"Um patinho? Pra conversar sobre código? ...Tá bom, quem sou eu pra julgar.\" (botão Pato no PeixeCode)");
+                        return null;
+                    }
                     if (item.Id == "energetico" && Progress.D.energyDrinkToday) return "Dona Tartaruga: \"Outro energético? Seu coração não aguenta, filho.\"";
                     if (Progress.D.energy >= Progress.MaxEnergy) return "Dona Tartaruga: \"Você tá cheio de energia! Vai trabalhar, menino.\"";
                     if (!Progress.Spend(item.Price)) return "Dona Tartaruga: \"Fiado só amanhã. E amanhã nunca chega.\"";
@@ -802,7 +811,7 @@ namespace ElGato
                     ? Priced(GameData.Groceries, g => g.Id == "cafe" ? new ShopItem { Id = g.Id, Name = g.Name, Description = "Por conta da casa!", Price = 0, Energy = g.Energy } : g)
                     : GameData.Groceries;
                 _shop.Open("Mercadinho da Dona Tartaruga", "Dona Tartaruga: \"Oi, meu filho! Tá magrinho, hein. Come alguma coisa.\"",
-                    groceries, item => item.Id == "energetico" && Progress.D.energyDrinkToday);
+                    groceries, item => (item.Id == "energetico" && Progress.D.energyDrinkToday) || (item.Id == "pato" && Progress.D.duck));
             }
         }
 

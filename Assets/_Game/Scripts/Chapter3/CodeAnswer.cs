@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
@@ -16,6 +17,7 @@ namespace ElGato
             public Verdict Verdict;
             public string Message;
             public int WrongFix; // index into Fixes of a known wrong answer, or -1
+            public List<CodeEval.CaseResult> Cases; // when the line was RUN against the client's tests
         }
 
         public static bool Typeable(CodePuzzle p) =>
@@ -164,8 +166,28 @@ namespace ElGato
             // Lines that continue a statement from another line (an open "(" above) can't be checked alone.
             var syntax = SyntaxError(original, p.Language) == null ? SyntaxError(typed, p.Language) : null;
             if (syntax != null) return new Result { Verdict = Verdict.Syntax, Message = $"Erro de sintaxe: {syntax}.", WrongFix = -1 };
+            int wrong = -1;
             for (int i = 1; i < p.Fixes.Length; i++)
-                if (Matches(t, p.Fixes[i], p.Language)) return new Result { Verdict = Verdict.Fail, WrongFix = i, Message = "Compilou, mas o resultado continua errado." };
+                if (Matches(t, p.Fixes[i], p.Language)) { wrong = i; break; }
+            if (CodeEval.HasCases(p))
+            {
+                // Run it: any line that passes every test is accepted, written however the player likes.
+                var runs = CodeEval.RunCases(p, typed);
+                int passed = runs.Count(r => r.Pass);
+                if (passed == runs.Count && wrong < 0) return new Result { Verdict = Verdict.Pass, WrongFix = -1, Cases = runs };
+                var first = runs.FirstOrDefault(r => !r.Pass);
+                string why = first.Label == null ? "o resultado continua errado." :
+                    first.Got != null && (first.Got.Contains("Error") || first.Got.Contains("Exception") || first.Got.StartsWith("erro"))
+                        ? $"{first.Label} deu erro: {first.Got}"
+                        : $"{first.Label}: esperava {first.Expected}, veio {first.Got}.";
+                // Didn't even run (syntax, unknown name or method): reported, but not counted as a failed delivery.
+                bool NotRun(string g) => g != null && (g.StartsWith("SyntaxError") || g.StartsWith("NameError") || g.StartsWith("AttributeError"));
+                if (wrong < 0 && runs.Where(r => !r.Pass).All(r => NotRun(r.Got)))
+                    return new Result { Verdict = Verdict.Syntax, WrongFix = -1, Cases = runs,
+                        Message = (first.Got.StartsWith("SyntaxError") ? "Erro de sintaxe: " + first.Got.Replace("SyntaxError: ", "") : "Erro ao rodar: " + first.Got) + "." };
+                return new Result { Verdict = Verdict.Fail, WrongFix = wrong, Cases = runs, Message = $"{passed} de {runs.Count} testes passaram. {why}" };
+            }
+            if (wrong >= 0) return new Result { Verdict = Verdict.Fail, WrongFix = wrong, Message = "Compilou, mas o resultado continua errado." };
             return new Result { Verdict = Verdict.Fail, WrongFix = -1, Message = "Compilou, mas o resultado não é o que o cliente pediu." };
         }
     }

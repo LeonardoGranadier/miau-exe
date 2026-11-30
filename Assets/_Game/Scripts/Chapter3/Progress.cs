@@ -28,6 +28,7 @@ namespace ElGato
             public bool freeCoffee, partsDiscount;
             // Carreira Freelancer (extra mode)
             public int earnedTotal, jobsTotal;
+            public bool duck;                                         // rubber duck bought at the mercadinho
         }
 
         static string Key => FreelanceCareer.Active ? FreelanceCareer.SaveKey : "ElGato.Chapter3";

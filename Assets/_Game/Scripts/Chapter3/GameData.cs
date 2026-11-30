@@ -16,8 +16,20 @@ namespace ElGato
         public string[] Lines;
         public int BugLine;
         public string[] Fixes; // Fixes[0] is always the correct one (shuffled on screen)
+        // Run-the-tests checking for typed answers (CodeEval): Harness lines run around the typed {line},
+        // "= expr" gives the result; each case is "label | setup; setup | expected".
+        public string Harness;
+        public string[] Cases;
+        public Twist Twist;
         public string[] Accept; // other correct ways to write the line when the player types it (see CodeAnswer)
         public string Explanation;
+    }
+
+    // The client's "ah, esqueci!" after the first fix: a second round on the same line, paying +20%.
+    public class Twist
+    {
+        public string Message, Brief, Explanation, Harness;
+        public string[] Lines, Fixes, Accept, Cases, Tests;
     }
 
     public class Question
@@ -84,6 +96,18 @@ namespace ElGato
                 BugLine = 3,
                 Fixes = new[] { "    total = total + Number(precos[i]);", "    total = total + precos[i] + 0;", "    total = precos[i];" },
                 Accept = new[] { "total = total + parseFloat(precos[i]);", "total = total + +precos[i];", "total += Number(precos[i]);" },
+                Harness = "total = 0\ni = 0\n{line}\ni = 1\n{line}\n= total",
+                Cases = new[] { "totalCarrinho([\"2.50\", \"3.00\"]) | precos = [\"2.50\", \"3.00\"] | 5.5", "totalCarrinho([\"10\", \"0.99\"]) | precos = [\"10\", \"0.99\"] | 10.99" },
+                Twist = new Twist
+                {
+                    Message = "Seu Zé de novo! O pessoal digita preço com VÍRGULA, tipo \"2,50\". Aí deu NaN no carrinho. NaN é o quê, meu filho?",
+                    Brief = "\"Os preços podem vir com vírgula: \\\"2,50\\\".\"",
+                    Fixes = new[] { "    total = total + Number(precos[i].replace(\",\", \".\"));", "    total = total + Number(precos[i]) + 0.5;", "    total = total + precos[i].replace(\",\", \".\");" },
+                    Accept = new[] { "    total += Number(precos[i].replace(\",\", \".\"));", "    total = total + parseFloat(precos[i].replace(\",\", \".\"));", "    total = total + Number(precos[i].replaceAll(\",\", \".\"));" },
+                    Harness = "total = 0\ni = 0\n{line}\ni = 1\n{line}\n= total",
+                    Cases = new[] { "totalCarrinho([\"2,50\", \"3,00\"]) | precos = [\"2,50\", \"3,00\"] | 5.5", "totalCarrinho([\"2.50\", \"1,25\"]) | precos = [\"2.50\", \"1,25\"] | 3.75", "totalCarrinho([\"10\", \"0,99\"]) | precos = [\"10\", \"0,99\"] | 10.99" },
+                    Explanation = "Number() só entende ponto como separador decimal. Trocando a vírgula por ponto antes (replace), \"2,50\" vira \"2.50\" e a conta fecha. NaN quer dizer 'Not a Number'.",
+                },
                 Explanation = "Os preços chegavam como TEXTO. Em JavaScript, texto + texto junta as letras (\"2.50\" + \"3.00\" = \"2.503.00\"). Number() converte o texto em número antes de somar.",
             },
             new CodePuzzle
@@ -101,6 +125,8 @@ namespace ElGato
                 BugLine = 2,
                 Fixes = new[] { "    return soma / len(pesos) if pesos else 0", "    return soma / (len(pesos) - 1)", "    return soma // len(pesos)" },
                 Accept = new[] { "return soma / len(pesos) if len(pesos) > 0 else 0", "return soma / len(pesos) if len(pesos) else 0", "return 0 if not pesos else soma / len(pesos)", "return soma / len(pesos) if pesos else 0.0", "return soma / len(pesos) if len(pesos) != 0 else 0", "return 0 if len(pesos) == 0 else soma / len(pesos)" },
+                Harness = "soma = sum(pesos)\n{line}\n= __ret",
+                Cases = new[] { "media_peso([]) | pesos = [] | 0", "media_peso([60, 80]) | pesos = [60, 80] | 70", "media_peso([75]) | pesos = [75] | 75" },
                 Explanation = "Lista vazia tem tamanho 0, e dividir por zero dá erro. Antes de dividir, confira se a lista tem itens.",
             },
             new CodePuzzle
@@ -152,6 +178,8 @@ namespace ElGato
                 BugLine = 1,
                 Fixes = new[] { "if (status === \"pago\") {", "if (status = \"pago\" && true) {", "if (\"pago\") {" },
                 Accept = new[] { "if (\"pago\" === status) {", "if (status == \"pago\") {" },
+                Harness = "{line}\n= __cond",
+                Cases = new[] { "status \"pendente\" → não libera | status = \"pendente\" | false", "status \"pago\" → libera | status = \"pago\" | true" },
                 Explanation = "Um = só ATRIBUI (troca o status para \"pago\"), e o if sempre passa. Para COMPARAR use === .",
             },
 
@@ -171,6 +199,18 @@ namespace ElGato
                 BugLine = 2,
                 Fixes = new[] { "    return preco - preco * desconto / 100", "    return preco * desconto", "    return preco - desconto / 100" },
                 Accept = new[] { "return preco * (1 - desconto / 100)", "return preco * (100 - desconto) / 100", "return preco - (preco * desconto / 100)", "return preco - desconto * preco / 100", "return preco - preco * (desconto / 100)", "return preco * (1 - desconto / 100.0)", "return preco - preco * desconto / 100.0", "return preco - preco * desconto * 0.01", "return preco * (1 - desconto * 0.01)" },
+                Harness = "{line}\n= __ret",
+                Cases = new[] { "aplicar_desconto(200, 10) | preco = 200; desconto = 10 | 180", "aplicar_desconto(100, 50) | preco = 100; desconto = 50 | 50", "aplicar_desconto(80, 0) | preco = 80; desconto = 0 | 80" },
+                Twist = new Twist
+                {
+                    Message = "Meu filho, esqueci de falar: o desconto máximo é 50%. Se alguém digitar 80, vale só 50, senão eu quebro!",
+                    Brief = "\"Desconto em porcentagem, mas NUNCA mais que 50%.\"",
+                    Fixes = new[] { "    return preco - preco * min(desconto, 50) / 100", "    return preco - preco * desconto / 100 - 50", "    return min(preco - preco * desconto / 100, 50)" },
+                    Accept = new[] { "    return preco * (100 - min(desconto, 50)) / 100", "    return preco - preco * min(50, desconto) / 100" },
+                    Harness = "{line}\n= __ret",
+                    Cases = new[] { "aplicar_desconto(200, 10) | preco = 200; desconto = 10 | 180", "aplicar_desconto(100, 80) | preco = 100; desconto = 80 | 50", "aplicar_desconto(300, 50) | preco = 300; desconto = 50 | 150" },
+                    Explanation = "min(desconto, 50) escolhe o menor dos dois: até 50 passa igual, acima disso vira 50. É o jeito clássico de pôr um teto num valor.",
+                },
                 Explanation = "10% de 200 é 200 * 10 / 100 = 20. O código tirava só 10 reais. Porcentagem é sempre parte de 100.",
             },
             new CodePuzzle
@@ -202,6 +242,8 @@ namespace ElGato
                 BugLine = 0,
                 Fixes = new[] { "ano_nascimento = int(input(\"Ano em que nasceu: \"))", "ano_nascimento = str(input(\"Ano em que nasceu: \"))", "ano_nascimento = input(\"Ano em que nasceu: \") * 1" },
                 Accept = new[] { "ano_nascimento = int(input(\"*\"))", "ano_nascimento = int(input())" },
+                Harness = "{line}\nidade = 2026 - ano_nascimento\n= idade",
+                Cases = new[] { "nasceu em 2000 | __input = \"2000\" | 26", "nasceu em 2015 | __input = \"2015\" | 11" },
                 Explanation = "input() sempre devolve TEXTO. Não dá pra subtrair texto de número. int() converte o texto digitado em número inteiro.",
             },
             new CodePuzzle
@@ -297,6 +339,8 @@ namespace ElGato
                 BugLine = 1,
                 Fixes = new[] { "if (Math.Abs(saldo - 0.3) < 0.0001)", "if (saldo = 0.3)", "if ((int)saldo == 0)" },
                 Accept = new[] { "if (Math.Abs(saldo - 0.3) < §)", "if (Math.Abs(0.3 - saldo) < §)", "if (Math.Round(saldo, 2) == 0.3)", "if (Math.Abs(saldo - 0.3) <= §)" },
+                Harness = "{line}\n= __cond",
+                Cases = new[] { "saldo = 0.1 + 0.2 → confere | saldo = 0.1 + 0.2 | true", "saldo = 0.5 → não confere | saldo = 0.5 | false" },
                 Explanation = "double guarda números quebrados de forma aproximada: 0.1 + 0.2 vira 0.30000000000000004. Compare com uma margem de erro (e para dinheiro de verdade, prefira decimal).",
             },
             new CodePuzzle
@@ -362,6 +406,8 @@ namespace ElGato
                 BugLine = 2,
                 Fixes = new[] { "double media = (nota1 + nota2) / 2.0;", "double media = nota1 + nota2 / 2;", "int media = (nota1 + nota2) / 2;" },
                 Accept = new[] { "double media = (nota1 + nota2) / 2d;", "double media = (double)(nota1 + nota2) / 2;", "double media = (nota1 + nota2) / 2.0d;", "double media = (nota1 + nota2) / 2f;", "double media = (double) (nota1 + nota2) / 2;", "double media = (nota1 + nota2) * 0.5;" },
+                Harness = "{line}\n= media",
+                Cases = new[] { "média de 7 e 8 | nota1 = 7; nota2 = 8 | 7.5", "média de 10 e 9 | nota1 = 10; nota2 = 9 | 9.5", "média de 6 e 6 | nota1 = 6; nota2 = 6 | 6" },
                 Explanation = "int dividido por int dá int: 15 / 2 = 7 (a parte quebrada é jogada fora). Dividindo por 2.0, a conta vira decimal: 7.5.",
             },
             new CodePuzzle
@@ -499,6 +545,8 @@ namespace ElGato
                 BugLine = 2,
                 Fixes = new[] { "  return preco - desconto;", "  return desconto;", "  return preco + desconto;" },
                 Accept = new[] { "return preco - preco * porcento / 100;" },
+                Harness = "desconto = preco * porcento / 100\n{line}\n= __ret",
+                Cases = new[] { "precoComDesconto(200, 10) | preco = 200; porcento = 10 | 180", "precoComDesconto(50, 20) | preco = 50; porcento = 20 | 40" },
                 Explanation = "O desconto de 10% de 200 é 20. O cliente paga o preço MENOS o desconto: 200 - 20 = 180. Devolver só o desconto daria 20, e somar daria 220.",
             },
             new CodePuzzle
@@ -516,6 +564,20 @@ namespace ElGato
                 Fixes = new[] { "    if total >= 100:", "    if total < 100:", "    if total > 99:" },
                 Tests = new[] { "frete(100)   → 0", "frete(99.90) → 15", "frete(250)   → 0" },
                 Accept = new[] { "if 100 <= total:", "if not total < 100:" },
+                Harness = "{line}\n= 0 if __cond else 15",
+                Cases = new[] { "frete(100) | total = 100 | 0", "frete(99.90) | total = 99.90 | 15", "frete(250) | total = 250 | 0" },
+                Twist = new Twist
+                {
+                    Message = "Ah, esqueci! Cliente VIP tem frete grátis SEMPRE, qualquer valor. Já mudei a função para receber vip.",
+                    Brief = "\"Agora: frete grátis a partir de R$ 100 OU para cliente VIP.\"",
+                    Lines = new[] { "def frete(total, vip):", "    if total > 100:", "        return 0", "    return 15" },
+                    Fixes = new[] { "    if total >= 100 or vip:", "    if total >= 100 and vip:", "    if vip:" },
+                    Accept = new[] { "    if vip or total >= 100:", "    if total >= 100 or vip == True:", "    if vip or 100 <= total:" },
+                    Harness = "{line}\n= 0 if __cond else 15",
+                    Cases = new[] { "frete(100, vip=False) | total = 100; vip = False | 0", "frete(30, vip=True) | total = 30; vip = True | 0", "frete(30, vip=False) | total = 30; vip = False | 15", "frete(250, vip=False) | total = 250; vip = False | 0" },
+                    Tests = new[] { "frete(100, False) → 0", "frete(30, True)   → 0", "frete(30, False)  → 15", "frete(250, False) → 0" },
+                    Explanation = "'ou' (or) vale quando QUALQUER uma das condições é verdadeira. Com 'and', o VIP só ganharia frete grátis comprando R$ 100 também.",
+                },
                 Explanation = "\"100 ou mais\" inclui o 100: o sinal certo é >=. Com > 99, uma compra de R$ 99,90 também ganharia frete grátis; com <, tudo fica invertido.",
             },
             new CodePuzzle
@@ -573,6 +635,8 @@ namespace ElGato
                 BugLine = 3,
                 Fixes = new[] { "        if (p > maior) maior = p;", "        maior = p;", "        if (p < maior) maior = p;" },
                 Accept = new[] { "if (p > maior) { maior = p; }", "maior = Math.max(maior, p);", "if (maior < p) maior = p;", "maior = Math.max(p, maior);", "if (maior < p) { maior = p; }", "if (p >= maior) maior = p;" },
+                Harness = "maior = pontos[0]\np = pontos[0]\n{line}\np = pontos[1]\n{line}\np = pontos[2]\n{line}\n= maior",
+                Cases = new[] { "maior([3, 9, 4]) | pontos = [3, 9, 4] | 9", "maior([8, 2, 5]) | pontos = [8, 2, 5] | 8", "maior([1, 2, 3]) | pontos = [1, 2, 3] | 3" },
                 Explanation = "O laço passa por cada pontuação e só troca 'maior' quando encontra uma ainda maior. Sem o if, 'maior' vira só o ÚLTIMO número; com <, vira o menor.",
             },
             new CodePuzzle
@@ -595,6 +659,8 @@ namespace ElGato
                 },
                 Tests = new[] { "Iniciais(\"El Gato\")  → \"EG\"", "Iniciais(\"Miau\")     → \"M\"", "Iniciais(\"Dona Marta Silva\") → \"DMS\"" },
                 Accept = new[] { "return string.Concat(partes.Select(x => x[0]));", "return string.Concat(partes.Select(s => s[0]));", "return string.Concat(partes.Select(parte => parte[0]));", "return string.Join(\"\", partes.Select(p => p[0]));", "return new string(partes.Select(p => p[0]).ToArray());" },
+                Harness = "partes = nome.Split(' ')\n{line}\n= __ret",
+                Cases = new[] { "Iniciais(\"El Gato\") | nome = \"El Gato\" | \"EG\"", "Iniciais(\"Miau\") | nome = \"Miau\" | \"M\"", "Iniciais(\"Dona Marta Silva\") | nome = \"Dona Marta Silva\" | \"DMS\"" },
                 Explanation = "O código supunha sempre 2 palavras: com uma só, partes[1] não existe e o programa quebra. Pegando a primeira letra de CADA parte (Select), funciona com 1, 2 ou 3 nomes.",
             },
             new CodePuzzle
@@ -611,6 +677,19 @@ namespace ElGato
                 Fixes = new[] { "    limpo = texto.replace(\" \", \"\").lower()", "    limpo = texto.lower()", "    limpo = texto.strip()" },
                 Tests = new[] { "eh_palindromo(\"Roma me tem amor\") → True", "eh_palindromo(\"ovo\")  → True", "eh_palindromo(\"gato\") → False" },
                 Accept = new[] { "limpo = texto.lower().replace(\" \", \"\")", "limpo = texto.replace(\" \", \"\").casefold()", "limpo = \"\".join(texto.lower().split())", "limpo = texto.casefold().replace(\" \", \"\")" },
+                Harness = "{line}\n= limpo == limpo[::-1]",
+                Cases = new[] { "eh_palindromo(\"Roma me tem amor\") | texto = \"Roma me tem amor\" | True", "eh_palindromo(\"ovo\") | texto = \"ovo\" | True", "eh_palindromo(\"gato\") | texto = \"gato\" | False" },
+                Twist = new Twist
+                {
+                    Message = "Os sócios começaram a mandar frases com vírgula, tipo \"Anotaram a data, da maratona\". O jogo diz que não é palíndromo!",
+                    Brief = "\"Ignorar espaços, maiúsculas E vírgulas.\"",
+                    Fixes = new[] { "    limpo = texto.replace(\" \", \"\").replace(\",\", \"\").lower()", "    limpo = texto.replace(\",\", \"\").lower()", "    limpo = texto.replace(\" \", \"\").lower()" },
+                    Accept = new[] { "    limpo = texto.lower().replace(\" \", \"\").replace(\",\", \"\")", "    limpo = texto.replace(\",\", \"\").replace(\" \", \"\").lower()" },
+                    Harness = "{line}\n= limpo == limpo[::-1]",
+                    Cases = new[] { "eh_palindromo(\"Roma me tem amor\") | texto = \"Roma me tem amor\" | True", "eh_palindromo(\"Anotaram a data, da maratona\") | texto = \"Anotaram a data, da maratona\" | True", "eh_palindromo(\"gato, rato\") | texto = \"gato, rato\" | False" },
+                    Tests = new[] { "eh_palindromo(\"Roma me tem amor\") → True", "eh_palindromo(\"Anotaram a data, da maratona\") → True", "eh_palindromo(\"gato, rato\") → False" },
+                    Explanation = "Dá para encadear: cada .replace() devolve um texto novo, e o próximo método trabalha em cima dele. Tirando espaço, vírgula e maiúsculas, só sobram as letras.",
+                },
                 Explanation = "\"R\" maiúsculo e \"r\" minúsculo são letras diferentes para o computador, e os espaços também contam. Tirando os espaços E passando tudo para minúsculas, \"romametemamor\" lido de trás para frente é igual.",
             },
             new CodePuzzle
@@ -736,6 +815,7 @@ namespace ElGato
             new ShopItem { Id = "miojo", Name = "Miojo", Description = "+15 energia. Sabor 'galinha caipira'", Price = 5, Energy = 15 },
             new ShopItem { Id = "cafe", Name = "Café coado", Description = "+25 energia", Price = 8, Energy = 25 },
             new ShopItem { Id = "energetico", Name = "Energético", Description = "+40 energia (1 por dia, pelo coração)", Price = 12, Energy = 40 },
+            new ShopItem { Id = "pato", Name = "Patinho de borracha", Description = "Explique o código pra ele. Ele não responde, mas você percebe o bug.", Price = 30 },
         };
 
 

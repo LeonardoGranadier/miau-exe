@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using TMPro;
 using UnityEngine;
@@ -46,7 +47,9 @@ namespace ElGato
         TMP_InputField _input;
         string _draft;
         int _caret, _solvedFrame = -10, _typedHints;
-        bool _typedSolve;
+        bool _typedSolve, _twistDone, _duckUsed;
+        List<CodeEval.CaseResult> _lastCases;
+        public const float TwistBonus = 1.2f;
         CardumeBrowser _browser;
         Action _giveUp;
         RectTransform _root, _side, _sideBody, _options, _rowsRoot, _viewport;
@@ -103,7 +106,7 @@ namespace ElGato
 
         bool Typing => _step == 2 && TypeMode && CodeAnswer.Typeable(_p);
         int EditingRow => Typing ? _p.BugLine : -1;
-        float Bonus => _typedSolve ? TypedBonus : 1f;
+        float Bonus => (_typedSolve ? TypedBonus : 1f) * (_twistDone ? TwistBonus : 1f);
         int PayNow => Mathf.RoundToInt(_payFor(_mistakes) * Bonus / 5f) * 5;
 
         // Shared by the task panel and the terminal.
@@ -163,6 +166,12 @@ namespace ElGato
             PlaceRight(minus, 360, 64, barH - 14);
             var search = SmallButton(bar, "<color=#56E2EA>?</color> Cardume", Line, Text, () => OpenBrowser());
             PlaceRight(search, 436, 200, barH - 14);
+            if (Progress.D.duck)
+            {
+                var duck = SmallButton(bar, "<color=#FBBF6A>●</color> Pato", Line, Text, TalkToDuck);
+                PlaceRight(duck, 648, 150, barH - 14);
+                _status.rectTransform.offsetMax = new Vector2(-810f, _status.rectTransform.offsetMax.y);
+            }
 
             // Mission header: client, language, objective.
             var header = UIKit.Node("Header", _root);
@@ -483,6 +492,7 @@ namespace ElGato
             if (_step != 2) return;
             if (fix == 0)
             {
+                if (Kind != PuzzleKind.Refactor && TryTwist(_p.Fixes[0], false)) return;
                 _step = 3;
                 Sfx.Play("fanfare", 0.4f);
                 if (Kind == PuzzleKind.Refactor)
@@ -642,8 +652,12 @@ namespace ElGato
             string typed = _input.text ?? "";
             var res = CodeAnswer.Check(_p, typed, _p.Lines[_p.BugLine]);
             string file = FileName(_p.Language);
+            _lastCases = res.Cases;
             if (res.Verdict == CodeAnswer.Verdict.Pass)
             {
+                string indented = typed.Length > 0 && !char.IsWhiteSpace(typed[0])
+                    ? _p.Lines[_p.BugLine].Substring(0, _p.Lines[_p.BugLine].Length - _p.Lines[_p.BugLine].TrimStart().Length) + typed : typed;
+                if (TryTwist(indented, true)) return;
                 _typedSolve = true;
                 _solvedFrame = Time.frameCount;
                 _step = 3;
@@ -653,7 +667,8 @@ namespace ElGato
                 Sfx.Play("fanfare", 0.4f);
                 bool same = CodeAnswer.Normalize(typed, _p.Language) == CodeAnswer.Normalize(_p.Fixes[0], _p.Language);
                 Log($"<color=#A8B5C8>$</color> testar {file}", "<color=#6EE7A3>✓ Compilou.</color> " +
-                    (Kind == PuzzleKind.PassTests && _p.Tests != null ? $"<color=#6EE7A3>✓ {_p.Tests.Length} de {_p.Tests.Length} testes passaram.</color>" : "<color=#6EE7A3>✓ Teste do cliente: aprovado.</color>"),
+                    (res.Cases != null ? $"<color=#6EE7A3>✓ {res.Cases.Count} de {res.Cases.Count} testes passaram (rodei o seu código).</color>" :
+                     Kind == PuzzleKind.PassTests && _p.Tests != null ? $"<color=#6EE7A3>✓ {_p.Tests.Length} de {_p.Tests.Length} testes passaram.</color>" : "<color=#6EE7A3>✓ Teste do cliente: aprovado.</color>"),
                     "<color=#FBBF6A>★ Código escrito por você: +25% no pagamento.</color>" +
                     (same ? "" : $" <color=#A8B5C8>Outra forma: <noparse>{_p.Fixes[0].Trim()}</noparse></color>"),
                     "<color=#A8B5C8>Por quê:</color> " + _p.Explanation);
@@ -667,8 +682,17 @@ namespace ElGato
             {
                 _mistakes++;
                 Sfx.Play("buzz", 0.3f);
-                Log((Kind == PuzzleKind.PassTests ? "<color=#FF747C>× Pelo menos um teste ainda falha.</color> " : "<color=#FF747C>× Teste do cliente: falhou.</color> ") +
-                    res.Message + " <color=#A8B5C8>(cada falha reduz um pouco o pagamento)</color>");
+                if (res.Cases != null)
+                {
+                    foreach (var c in res.Cases)
+                        Log(c.Pass ? $"<color=#6EE7A3>✓</color> <noparse>{c.Label}</noparse>"
+                                   : $"<color=#FF747C>✗</color> <noparse>{c.Label}</noparse> <color=#A8B5C8>esperava</color> <noparse>{c.Expected}</noparse><color=#A8B5C8>, veio</color> <color=#FF747C><noparse>{c.Got}</noparse></color>");
+                    Log($"<color=#FF747C>× {res.Cases.Count(c => c.Pass)} de {res.Cases.Count} testes passaram.</color> <color=#A8B5C8>(cada falha reduz um pouco o pagamento)</color>");
+                    RefreshSteps();
+                }
+                else
+                    Log((Kind == PuzzleKind.PassTests ? "<color=#FF747C>× Pelo menos um teste ainda falha.</color> " : "<color=#FF747C>× Teste do cliente: falhou.</color> ") +
+                        res.Message + " <color=#A8B5C8>(cada falha reduz um pouco o pagamento)</color>");
                 var row = _rows[_p.BugLine];
                 Tween.Run(0.6f, t => { if (row.bg != null) row.bg.color = Palette.WithAlpha(Error, 0.35f * (1f - t)); }, () => RefreshRows(), true);
             }
@@ -686,6 +710,80 @@ namespace ElGato
             if (_input != null) _input.DeactivateInputField();
             Sfx.Play("open", 0.35f);
             _browser = CardumeBrowser.Open(_root, _p.Language, () => _browser = null);
+        }
+
+        // ---------------- The client changes their mind ----------------
+
+        bool TryTwist(string solvedLine, bool typed)
+        {
+            var tw = _p.Twist;
+            if (tw == null || _twistDone) return false;
+            _twistDone = true;
+            _typedSolve = false;
+            var lines = (string[])(tw.Lines ?? _p.Lines).Clone();
+            lines[_p.BugLine] = solvedLine;
+            _p = new CodePuzzle
+            {
+                Id = _p.Id, Client = _p.Client, Language = _p.Language, Tier = _p.Tier, Reward = _p.Reward, Energy = _p.Energy,
+                Kind = _p.Kind == PuzzleKind.PassTests ? PuzzleKind.PassTests : PuzzleKind.FixBug,
+                Brief = tw.Brief, Lines = lines, BugLine = _p.BugLine, Fixes = tw.Fixes, Accept = tw.Accept,
+                Harness = tw.Harness, Cases = tw.Cases, Tests = tw.Tests, Explanation = tw.Explanation,
+            };
+            _lines = (string[])lines.Clone();
+            _draft = solvedLine;
+            _caret = _draft.Length;
+            _fixOrder = null;
+            _lastCases = null;
+            _step = 2;
+            Sfx.Play("chime", 0.45f);
+            Log($"<color=#A8B5C8>$</color> testar {FileName(_p.Language)}", "<color=#6EE7A3>✓ Passou!</color> Mandando para o cliente...",
+                $"<color=#FBBF6A>✉ {_p.Client}:</color> <noparse>{tw.Message}</noparse>",
+                "<color=#A8B5C8>Pedido extra: ajuste a mesma linha. Entregar com o extra paga +20%.</color>");
+            Build();
+            ShowClientMessage(tw.Message);
+            return true;
+        }
+
+        void ShowClientMessage(string message)
+        {
+            var veil = UIKit.Stretch(UIKit.Node("Confirm", _root));
+            veil.gameObject.AddComponent<Image>().color = WithAlpha(Bar, 0.75f);
+            float w = Mathf.Min(_body * 30f, 1300f);
+            var card = UIKit.Panel(veil, "Message", PanelBg, 18).rectTransform;
+            UIKit.Place(card, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(w, _body * 9.5f));
+            var head = UIKit.Label(card, $"<color=#FBBF6A>✉</color> <b>Nova mensagem de {_p.Client}</b>", _body * 1.05f, Text, TextAlignmentOptions.TopLeft);
+            UIKit.TopStretch(head.rectTransform, _body * 1.6f, 24, 30, 30);
+            var body = UIKit.Label(card, $"\"<noparse>{message}</noparse>\"", _body * 0.95f, Text, TextAlignmentOptions.TopLeft, FontStyles.Italic);
+            UIKit.Stretch(body.rectTransform, 30, 30, _body * 1.6f + 40f, _body * 2.6f + 30f);
+            var ok = SmallButton(card, "Ok, deixa comigo", Cyan, Bar, () => { Destroy(veil.gameObject); FocusInput(!Application.isMobilePlatform); });
+            UIKit.Place((RectTransform)ok.transform, new Vector2(1f, 0f), new Vector2(-30, 24), new Vector2(Mathf.Min(_body * 11f, 460f), _body * 2.2f), new Vector2(1f, 0f));
+            UIKit.Pop(card, 0.06f, 0.25f);
+        }
+
+        // ---------------- Rubber duck ----------------
+
+        void TalkToDuck()
+        {
+            if (_duckUsed || _step != 1 || Kind == PuzzleKind.OrderLines) { Log("<color=#A8B5C8>O pato está descansando. (Um uso por freela, antes de achar a linha.)</color>"); return; }
+            _duckUsed = true;
+            StartCoroutine(DuckRoutine());
+        }
+
+        IEnumerator DuckRoutine()
+        {
+            Sfx.Play("tap", 0.4f);
+            Log("<color=#FBBF6A>Pato:</color> ...", "<color=#A8B5C8>El Gato explica o código, linha por linha, para o patinho de borracha.</color>");
+            for (int i = 0; i <= _p.BugLine && i < _lines.Length; i++)
+            {
+                if (string.IsNullOrWhiteSpace(_lines[i])) continue;
+                if (_step != 1) yield break;
+                Focus(i, true);
+                yield return new WaitForSeconds(0.45f);
+            }
+            if (_step != 1) yield break;
+            Sfx.Play("chime", 0.4f);
+            Log($"<color=#FBBF6A>Pato: Quack?!</color> Explicando a linha {_p.BugLine + 1} em voz alta, o Gato percebe: <i>\"peraí... isso não faz o que eu disse.\"</i>");
+            Focus(_p.BugLine, true);
         }
 
         void Hint()
@@ -832,8 +930,12 @@ namespace ElGato
             if (Kind == PuzzleKind.PassTests && _p.Tests != null)
             {
                 var sb = new StringBuilder("\n<size=85%><color=#56E2EA><b>Testes do cliente</b></color>");
-                foreach (var t in _p.Tests)
-                    sb.Append(_step >= 3 ? "\n<color=#6EE7A3>✓</color> " : "\n<color=#FF747C>?</color> ").Append("<noparse>").Append(t).Append("</noparse>");
+                for (int i = 0; i < _p.Tests.Length; i++)
+                {
+                    string mark = _step >= 3 ? "<color=#6EE7A3>✓</color>" : _lastCases != null && i < _lastCases.Count
+                        ? (_lastCases[i].Pass ? "<color=#6EE7A3>✓</color>" : "<color=#FF747C>✗</color>") : "<color=#FF747C>?</color>";
+                    sb.Append("\n").Append(mark).Append(" <noparse>").Append(_p.Tests[i]).Append("</noparse>");
+                }
                 _stepsText.text += sb.Append("</size>").ToString();
             }
         }

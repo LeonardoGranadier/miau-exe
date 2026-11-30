@@ -750,5 +750,62 @@ namespace ElGato.Tests
             Assert.AreEqual(ForumData.Threads.Length, ForumData.Threads.Select(t => t.Id).Distinct().Count(), "ids únicos");
             Assert.IsEmpty(ForumData.Search("xyzzy qwerty"), "busca sem sentido não acha nada");
         }
+
+        static IEnumerable<CodePuzzle> WithTwists(IEnumerable<CodePuzzle> ps)
+        {
+            foreach (var p in ps)
+            {
+                yield return p;
+                if (p.Twist != null)
+                {
+                    var t = p.Twist;
+                    var lines = (string[])(t.Lines ?? p.Lines).Clone();
+                    lines[p.BugLine] = p.Fixes[0];
+                    yield return new CodePuzzle { Id = p.Id + "+extra", Language = p.Language, Kind = p.Kind == PuzzleKind.PassTests ? PuzzleKind.PassTests : PuzzleKind.FixBug,
+                        Lines = lines, BugLine = p.BugLine, Fixes = t.Fixes, Accept = t.Accept, Harness = t.Harness, Cases = t.Cases, Tests = t.Tests, Explanation = t.Explanation, Brief = t.Brief };
+                }
+            }
+        }
+
+        [Test]
+        public void TypedFix_TestsRunTheCodeAndOnlyRightAnswersPass()
+        {
+            int withCases = 0;
+            foreach (var p in WithTwists(TypeablePuzzles()))
+            {
+                if (!CodeEval.HasCases(p)) continue;
+                withCases++;
+                var right = CodeEval.RunCases(p, p.Fixes[0]);
+                Assert.IsTrue(right.All(r => r.Pass), $"{p.Id}: a correção certa passa em todos os testes ({string.Join("; ", right.Where(r => !r.Pass).Select(r => r.Label + " → " + r.Got))})");
+                for (int i = 1; i < p.Fixes.Length; i++)
+                    Assert.IsFalse(CodeEval.RunCases(p, p.Fixes[i]).All(r => r.Pass), $"{p.Id}: a opção errada {i} falha em algum teste");
+                Assert.IsFalse(CodeEval.RunCases(p, p.Lines[p.BugLine]).All(r => r.Pass), $"{p.Id}: a linha original falha em algum teste");
+                if (p.Accept != null)
+                    foreach (var a in p.Accept.Where(a => !a.Contains("\"*\"") && !a.Contains("§")))
+                        Assert.IsTrue(CodeEval.RunCases(p, a).All(r => r.Pass), $"{p.Id}: alternativa '{a}' passa nos testes");
+                if (p.Tests != null) Assert.AreEqual(p.Tests.Length, p.Cases.Length, $"{p.Id}: um teste mostrado para cada teste rodado");
+                Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(p, p.Fixes[0], p.Lines[p.BugLine]).Verdict, p.Id);
+            }
+            Assert.GreaterOrEqual(withCases, 15, "boa parte dos freelas roda os testes de verdade");
+        }
+
+        [Test]
+        public void TypedFix_AnyWorkingSolutionIsAccepted()
+        {
+            var frete = GameData.Puzzles.First(p => p.Id == "testes_frete");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(frete, "    if total >= 99.95 + 0.05:", frete.Lines[1]).Verdict, "jeito esquisito, mas passa nos testes");
+            var r = CodeAnswer.Check(frete, "    if total > 99:", frete.Lines[1]);
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, r.Verdict);
+            StringAssert.Contains("frete(99.90)", r.Message);
+            var merc = GameData.Puzzles.First(p => p.Id == "mercadinho");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(merc, "return preco * 0.01 * (100 - desconto)", merc.Lines[2]).Verdict);
+            Assert.AreEqual(CodeAnswer.Verdict.Syntax, CodeAnswer.Check(merc, "return preco - precoo * desconto / 100", merc.Lines[2]).Verdict, "nome errado: avisa sem punir");
+            var java = GameData.Puzzles.First(p => p.Id == "media_java");
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, CodeAnswer.Check(java, "double media = (nota2 + nota1) / 2;", java.Lines[2]).Verdict, "Java: int / int continua int");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(java, "double media = (nota1 + nota2) * 0.5;", java.Lines[2]).Verdict);
+            var vet = GameData.Puzzles.First(p => p.Id == "veterinario");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(vet, "if (status.startsWith(\"pa\") && status.length == 4) {", vet.Lines[1]).Verdict);
+            Assert.IsTrue(Progress.D != null && !new Progress.Data().duck, "pato começa sem dono");
+        }
     }
 }
