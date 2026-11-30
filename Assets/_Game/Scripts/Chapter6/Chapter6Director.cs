@@ -876,6 +876,7 @@ namespace ElGato
         IEnumerator Epilogue()
         {
             Music.Play("final", 2f);
+            yield return Storyboard.Play(StoryScenes.Aftermath(_kind, _secret));
             yield return FloorCard("6 MESES DEPOIS", "Estúdio El Gato Games");
             SetRoom(studioArt, 805);
             PlaceCat(820, false);
@@ -901,9 +902,22 @@ namespace ElGato
             }
             Toast("GATO DE TELHADO: 100.000 cópias vendidas!", Palette.Success, 3f);
             Sfx.Play("fanfare", 0.5f);
+            // Launch day: sales counting up and the reviews coming in, beside the cover.
+            var launch = UIKit.Stretch(UIKit.Node("Launch", _hudRect));
+            _temp.Add(launch.gameObject);
+            StartCoroutine(Storyboard.All(
+                Storyboard.Counter(launch, "{0:N0} cópias vendidas", 0, 100000, 2.4f, new Vector2(0.62f, 0.86f), 56f),
+                Storyboard.Badge(launch, "<b>Revista Bigode</b>  ·  10/10\n\"Miau-ravilhoso.\"", Palette.Warn, new Vector2(0.75f, 0.64f), 3f, 2.6f),
+                Storyboard.Badge(launch, "<b>PeixeGames</b>  ·  ★★★★★\n\"Chorei no final. E no telhado.\"", Palette.Glow, new Vector2(0.72f, 0.47f), -2f, 3.4f),
+                Storyboard.Badge(launch, "<b>Pip_estagiario</b>  ·  ★★★★★\n\"meu chefe jogou e ficou gentil\"", Palette.Success, new Vector2(0.76f, 0.3f), 2f, 4.2f)));
+            yield return Wait(1.2f);
             yield return Say(_catTalk, "Cem mil cópias. Eu, o desempregado. CEM MIL.");
             if (_kind) yield return Say(_bipTalk, "E nenhum grito na produção inteira!");
             else yield return Say(_catTalk, "Feito na mão, linha por linha. Valeu cada bug.");
+
+            // Clear the launch overlay before the old boss walks in on the right.
+            yield return Wait(1.2f);
+            if (launch != null) Destroy(launch.gameObject);
 
             // Knock knock: the old boss
             Sfx.Play("tap", 0.6f);
@@ -945,6 +959,7 @@ namespace ElGato
             yield return Wait(0.5f);
             yield return Fade(0f, 1f, 1.2f);
             if (coverRt != null) Destroy(coverRt.gameObject);
+            if (launch != null) Destroy(launch.gameObject);
             yield return Credits();
         }
 
@@ -975,6 +990,7 @@ namespace ElGato
                 yield return null;
             }
             Destroy(roll.gameObject);
+            yield return Storyboard.Play(StoryScenes.PostCredits(_kind));
             ShowEndCard();
         }
 

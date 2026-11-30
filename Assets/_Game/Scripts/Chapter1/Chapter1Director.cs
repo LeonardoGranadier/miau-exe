@@ -446,6 +446,7 @@ namespace ElGato
         IEnumerator IntroRoutine()
         {
             _cat.inputEnabled = false;
+            yield return Storyboard.Play(StoryScenes.Prologue());
             yield return ChapterCard.Opening(_fader.transform, 1, "CAPÍTULO 1", "Procura-se Vaga", "Um gato. Um sonho. Zero vagas.", 2.8f);
             yield return Fade(1f, 0f, 1f);
             _fader.blocksRaycasts = false;
