@@ -472,3 +472,23 @@ Para rodar: Unity > Window > General > Test Runner > EditMode > Run All.
 ### Próximo passo
 
 Entrega 2: continuidade (checkpoints salvos, confirmações, resumo de fim de capítulo e primeiros testes automatizados).
+
+---
+
+## Modo extra: Carreira Freelancer
+
+Em **Extras → Carreira freelancer**, liberada depois de ver qualquer final do Cap. 6. Usa o quarto, a rua, a PeçaCerta, o mercadinho e o PeixeOS do Cap. 3, sem história e sem fim.
+
+| Sistema | Como funciona |
+|---|---|
+| Save próprio | Fica separado da campanha: não mexe no "Continuar", nos checkpoints nem no Cap. 3 da história |
+| Clientes | Os freelas voltam todo dia (os feitos hoje reaparecem amanhã); o urgente do dia continua pagando +50% |
+| Cargo | Júnior → Pleno (R$ 1.500 ganhos) → Sênior (R$ 5.000) → Lenda (R$ 12.000). Cada cargo paga mais: x1,0 / x1,3 / x1,7 / x2,2. Subir de cargo dá aviso com fanfarra |
+| Upgrades do PC | As 5 peças da PeçaCerta viram upgrades: cada uma dá +10% no pagamento, para sempre |
+| Aluguel | A cada 3 dias: R$ 40 + R$ 30 por cargo |
+| Estudo | Continua liberando freelas de nível maior |
+| Recordes | Maior cargo, maior total ganho e mais dias ficam salvos à parte |
+| Conquistas novas | "Carreira solo" (Pleno), "Lenda dos freelas" (Lenda), "Boleto em dia" (30 dias). Agora são 24 |
+| Menu | "Carreira freelancer" continua a carreira (mostra dia, cargo e dinheiro); "Nova carreira" recomeça, com confirmação |
+
+Testes: carreira aberta pelo menu, abertura e HUD capturados, subida para Pleno (pagamento x1,43 com 1 peça), PeixeOS e PeixeJobs mostrando o cargo, dormir até o dia 3 (aluguel de R$ 70 cobrado, freelas de volta), menu com a carreira salva e a grade de 24 conquistas; 0 erros; 28 testes automáticos. A carreira de teste foi apagada e o seu save conferido igual ao de antes.

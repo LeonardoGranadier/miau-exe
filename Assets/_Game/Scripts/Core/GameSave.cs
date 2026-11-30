@@ -141,14 +141,21 @@ namespace ElGato
             if (n < ChapterCount)
             {
                 PlayerPrefs.SetInt(KChapter, next);
-                if (next == 3) Progress.ResetAll(); // the freelance days start fresh
+                if (next == 3) { FreelanceCareer.Active = false; Progress.ResetAll(); } // the freelance days start fresh
             }
             PlayerPrefs.Save();
         }
 
-        public static void NewGame()
+        // The extra modes (endless run, freelancer career) never leak into the campaign.
+        public static void ClearModes()
         {
             Chapter5Director.Endless = false;
+            FreelanceCareer.Active = false;
+        }
+
+        public static void NewGame()
+        {
+            ClearModes();
             _resuming = false;
             ClearCheckpoint();
             PlayerPrefs.SetInt(KChapter, 1);
@@ -162,14 +169,14 @@ namespace ElGato
 
         public static void Continue()
         {
-            Chapter5Director.Endless = false;
+            ClearModes();
             _resuming = true;
             SceneManager.LoadScene("Chapter" + Mathf.Clamp(CurrentChapter, 1, ChapterCount));
         }
 
         public static void LoadChapter(int n)
         {
-            Chapter5Director.Endless = false;
+            ClearModes();
             _resuming = false;
             if (n != CurrentChapter) ClearCheckpoint();
             if (n == 3 && CurrentChapter != 3) Progress.ResetAll();

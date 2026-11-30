@@ -66,7 +66,7 @@ namespace ElGato
         {
             SpriteFactory.SpriteMaterial = spriteMaterial;
             Time.timeScale = 1f;
-            Chapter5Director.Endless = false;
+            GameSave.ClearModes();
             _cam = Camera.main;
             if (_cam == null) _cam = new GameObject("Main Camera") { tag = "MainCamera" }.AddComponent<Camera>();
             _cam.orthographic = true;
@@ -472,6 +472,13 @@ namespace ElGato
             Add(iconPlay, "Corrida infinita", Chapter5Director.StartEndless,
                 Chapter5Director.EndlessUnlocked ? $"recorde: {Chapter5Director.BestDistance} m" : "termine o Capítulo 5 para liberar",
                 enabled: Chapter5Director.EndlessUnlocked);
+            Add(iconPuzzle, "Carreira freelancer", () => FreelanceCareer.Start(!FreelanceCareer.HasCareer),
+                !FreelanceCareer.Unlocked ? "termine o jogo para liberar" : FreelanceCareer.HasCareer ? FreelanceCareer.Summary() : "freelas sem fim, suba de cargo",
+                enabled: FreelanceCareer.Unlocked);
+            if (FreelanceCareer.Unlocked && FreelanceCareer.HasCareer)
+                Add(iconGamepad, "Nova carreira", () => global::ElGato.Confirm.Show(_canvas.transform, "Começar outra carreira?",
+                    $"A carreira atual ({FreelanceCareer.Summary()}) volta do zero. Seus recordes e a campanha continuam.",
+                    "Recomeçar", "Cancelar", () => FreelanceCareer.Start(true)), "recomeça do Dia 1");
             Add(iconTrophy, "Finais", ExtrasEndings);
             Add(iconLayers, "Galeria", ExtrasGallery);
             Add(iconPuzzle, "Créditos", ExtrasCredits);

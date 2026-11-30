@@ -100,7 +100,9 @@ namespace ElGato
         void RefreshStatus()
         {
             var d = Progress.D;
-            _status.text = $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}/{Progress.MaxEnergy}  ·  {GameData.TierNames[Progress.Tier]}  ·  {Progress.ReputationText}";
+            _status.text = FreelanceCareer.Active
+                ? $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}/{Progress.MaxEnergy}  ·  {FreelanceCareer.RankName}  ·  Rep. {d.reputation:0.#}/{Progress.MaxReputation:0}"
+                : $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}/{Progress.MaxEnergy}  ·  {GameData.TierNames[Progress.Tier]}  ·  {Progress.ReputationText}";
         }
 
         public void Open()
@@ -211,12 +213,15 @@ namespace ElGato
             Icon("</>", "PeixeJobs", urgent != null ? "<color=#FF747C>1 urgente hoje!</color>" : "Freelas", PeixeCode.Cyan, ShowFreelas, jobs);
             Icon("Aa", "Estudo", $"{Progress.D.lessons.Count}/{GameData.Lessons.Length} aulas", Palette.Warn, ShowStudy);
             Icon("▶", "Meu Jogo", $"{Progress.D.gameStages.Count}/{GameData.Stages.Length} etapas", Palette.Purple, ShowMyGame);
-            var build = Icon("[#]", "Montar PC", partsLeft > 0 ? $"faltam {partsLeft} peças" : "<color=#6EE7A3>pronto!</color>", PeixeCode.Green, () =>
+            if (!FreelanceCareer.Active)
             {
-                Close();
-                AssembleRequested?.Invoke();
-            });
-            build.interactable = partsLeft == 0;
+                var build = Icon("[#]", "Montar PC", partsLeft > 0 ? $"faltam {partsLeft} peças" : "<color=#6EE7A3>pronto!</color>", PeixeCode.Green, () =>
+                {
+                    Close();
+                    AssembleRequested?.Invoke();
+                });
+                build.interactable = partsLeft == 0;
+            }
             Icon("Zz", "Dormir", "encerra o dia", Palette.PropsLight, Close);
 
             // Goal widget on the right.
@@ -224,9 +229,15 @@ namespace ElGato
             UIKit.Place(goal, new Vector2(1f, 0f), new Vector2(0, 0), new Vector2(Min(560f, 300f), Min(210f, 110f)), new Vector2(1f, 0f));
             int missing = 0;
             foreach (var part in GameData.Parts) if (!Progress.D.parts.Contains(part.Id)) missing += Progress.PartPrice(part);
-            var gt = UIKit.Label(goal,
-                $"<color=#56E2EA><b>META</b></color>\nComprar as {GameData.Parts.Length} peças na PeçaCerta e montar o PC novo.\n" +
-                $"<color=#A8B5C8>Peças: {Progress.D.parts.Count}/{GameData.Parts.Length}  ·  falta juntar R$ {Mathf.Max(0, missing - Progress.D.money)}</color>",
+            string goalText = FreelanceCareer.Active
+                ? $"<color=#56E2EA><b>CARREIRA</b></color>  {FreelanceCareer.RankName}  ·  pagamento x{FreelanceCareer.PayMultiplier():0.0#}\n" +
+                  (FreelanceCareer.NextRankAt > 0
+                      ? $"Próximo cargo: {FreelanceCareer.Ranks[FreelanceCareer.Rank + 1]} (faltam R$ {FreelanceCareer.NextRankAt - Progress.D.earnedTotal})\n"
+                      : "Você é uma LENDA dos freelas!\n") +
+                  $"<color=#A8B5C8>Ganhos: R$ {Progress.D.earnedTotal}  ·  freelas: {Progress.D.jobsTotal}  ·  peças: {Progress.D.parts.Count}/{GameData.Parts.Length}</color>"
+                : $"<color=#56E2EA><b>META</b></color>\nComprar as {GameData.Parts.Length} peças na PeçaCerta e montar o PC novo.\n" +
+                  $"<color=#A8B5C8>Peças: {Progress.D.parts.Count}/{GameData.Parts.Length}  ·  falta juntar R$ {Mathf.Max(0, missing - Progress.D.money)}</color>";
+            var gt = UIKit.Label(goal, goalText,
                 Min(25f, 12.5f), PeixeCode.Text, TextAlignmentOptions.TopLeft);
             UIKit.Stretch(gt.rectTransform, 24, 24, 18, 18);
         }
@@ -318,6 +329,7 @@ namespace ElGato
         public static int FinalPay(CodePuzzle p, int mistakes, bool urgent)
         {
             float k = (1f + GameTuning.RepPayBonusPerStar * Progress.D.reputation) * (urgent ? GameTuning.UrgentPayMultiplier : 1f);
+            if (FreelanceCareer.Active) k *= FreelanceCareer.PayMultiplier();
             return Mathf.RoundToInt(Pay(p, mistakes) * k / 5f) * 5;
         }
 

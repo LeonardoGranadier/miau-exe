@@ -203,7 +203,8 @@ namespace ElGato
         {
             if (_status == null) return;
             var d = Progress.D;
-            _status.text = $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}  ·  {GameData.TierNames[Progress.Tier]}  ·  Rep. {d.reputation:0.#}";
+            string level = FreelanceCareer.Active ? $"{FreelanceCareer.RankName} · estudo {GameData.TierNames[Progress.Tier]}" : GameData.TierNames[Progress.Tier];
+            _status.text = $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}  ·  {level}  ·  Rep. {d.reputation:0.#}";
         }
 
         void OnEnable() => Progress.Changed += RefreshStatus;

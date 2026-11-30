@@ -26,9 +26,11 @@ namespace ElGato
             public int urgentDay;                                     // day the urgent contract belongs to
             public string urgentId = "";
             public bool freeCoffee, partsDiscount;
+            // Carreira Freelancer (extra mode)
+            public int earnedTotal, jobsTotal;
         }
 
-        const string Key = "ElGato.Chapter3";
+        static string Key => FreelanceCareer.Active ? FreelanceCareer.SaveKey : "ElGato.Chapter3";
         public const int MaxEnergy = 100;
         static Data _data;
 
@@ -48,6 +50,8 @@ namespace ElGato
             var json = PlayerPrefs.GetString(Key, "");
             _data = string.IsNullOrEmpty(json) ? new Data() : JsonUtility.FromJson<Data>(json) ?? new Data();
         }
+
+        public static void Unload() => _data = null;
 
         public static void Save()
         {
@@ -138,6 +142,11 @@ namespace ElGato
         {
             D.day++;
             D.energy = MaxEnergy;
+            if (FreelanceCareer.Active)
+            {
+                D.puzzles.Clear(); // in the career the clients come back every day
+                FreelanceCareer.SaveBest();
+            }
             D.energyDrinkToday = false;
             Save();
             Changed?.Invoke();

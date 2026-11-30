@@ -13,6 +13,7 @@ namespace ElGato.Tests
         {
             "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
             "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions", "ElGato.TextSize", "ElGato.ReduceFx", "ElGato.CodeZoom", "ElGato.EndlessBest", "ElGato.EndlessBestScore", "ElGato.DevMode",
+            "ElGato.Freelance", "ElGato.FreelanceBestRank", "ElGato.FreelanceBestEarned", "ElGato.FreelanceBestDay",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -38,6 +39,7 @@ namespace ElGato.Tests
         [TearDown]
         public void Restore()
         {
+            FreelanceCareer.Active = false;
             foreach (var k in Keys) PlayerPrefs.DeleteKey(k);
             foreach (var kv in _backup)
             {
@@ -380,8 +382,8 @@ namespace ElGato.Tests
                 "o mínimo de repetições do final secreto não deixa o BIP mau no caminho");
             Assert.GreaterOrEqual(GameTuning.AngerPerYell * 2f, GameTuning.BipEvilThreshold, "dois gritos já levam ao final ruim");
             PlayerPrefs.SetInt(Chapter4Director.BipSecretKey, 1);
-            Assert.AreEqual(21, Achievements.All.Length);
-            Assert.AreEqual(21, Achievements.All.Select(a => a.Title).Distinct().Count());
+            Assert.AreEqual(24, Achievements.All.Length);
+            Assert.AreEqual(24, Achievements.All.Select(a => a.Title).Distinct().Count());
         }
 
         [Test]
@@ -476,6 +478,52 @@ namespace ElGato.Tests
             GameSave.Difficulty = Difficulty.Hard;
             Assert.AreEqual(2, GameTuning.RunHearts);
             Assert.Greater(GameTuning.GuardVision, 3f);
+        }
+
+        [Test]
+        public void Career_HasItsOwnSave_AndNeverTouchesTheCampaign()
+        {
+            Progress.D.money = 777;
+            Progress.Save();
+            FreelanceCareer.Active = true;
+            Assert.AreEqual(new Progress.Data().money, Progress.D.money, "a carreira começa do zero");
+            Progress.AddMoney(1000);
+            FreelanceCareer.Active = false;
+            Assert.AreEqual(777, Progress.D.money, "a campanha continua igual");
+            GameSave.ClearModes();
+            Assert.IsFalse(FreelanceCareer.Active);
+        }
+
+        [Test]
+        public void Career_RankPayAndRent()
+        {
+            Assert.AreEqual(0, FreelanceCareer.RankFor(0));
+            Assert.AreEqual(1, FreelanceCareer.RankFor(1500));
+            Assert.AreEqual(FreelanceCareer.Ranks.Length - 1, FreelanceCareer.RankFor(999999));
+            Assert.Greater(FreelanceCareer.PayMultiplier(1, 0), FreelanceCareer.PayMultiplier(0, 0));
+            Assert.Greater(FreelanceCareer.PayMultiplier(0, 2), FreelanceCareer.PayMultiplier(0, 1), "cada peça paga mais");
+            Assert.IsFalse(FreelanceCareer.RentDay(1));
+            Assert.IsTrue(FreelanceCareer.RentDay(FreelanceCareer.RentEvery));
+            Assert.Greater(FreelanceCareer.RentFor(2), FreelanceCareer.RentFor(0));
+
+            FreelanceCareer.Active = true;
+            bool up = FreelanceCareer.AddEarned(FreelanceCareer.RankEarned[1]);
+            Assert.IsTrue(up, "subiu para Pleno");
+            Assert.AreEqual(1, FreelanceCareer.BestRank);
+            Progress.Mark(Progress.D.puzzles, GameData.Puzzles[0].Id);
+            Progress.NextDay();
+            Assert.AreEqual(0, Progress.D.puzzles.Count, "os clientes voltam no dia seguinte");
+            Assert.AreEqual(2, FreelanceCareer.BestDay);
+        }
+
+        [Test]
+        public void Career_UnlocksAfterAnyFinalEnding()
+        {
+            Assert.IsFalse(FreelanceCareer.Unlocked);
+            GameSave.MarkEnding(GameSave.Ending.Ch4Kind);
+            Assert.IsFalse(FreelanceCareer.Unlocked);
+            GameSave.MarkEnding(GameSave.Ending.FinalSecret);
+            Assert.IsTrue(FreelanceCareer.Unlocked);
         }
     }
 }

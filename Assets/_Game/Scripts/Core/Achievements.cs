@@ -38,6 +38,9 @@ namespace ElGato
             A("Corredor infinito", "Corra 1000 m na corrida infinita.", () => Chapter5Director.BestDistance >= 1000),
             A("sudo miau", "Descubra o código secreto no menu.", () => PlayerPrefs.GetInt(MainMenuDirector.DevModeKey, 0) == 1),
             A("Bairro amigo", "Ajude a Dona Tartaruga e o Papagaio.", () => Progress.D.missions.Count >= 2),
+            A("Carreira solo", "Chegue a Pleno na Carreira Freelancer.", () => FreelanceCareer.BestRank >= 1),
+            A("Lenda dos freelas", "Chegue a Lenda na Carreira Freelancer.", () => FreelanceCareer.BestRank >= FreelanceCareer.Ranks.Length - 1),
+            A("Boleto em dia", "Sobreviva 30 dias na Carreira Freelancer.", () => FreelanceCareer.BestDay >= 30),
             A("Streamer de respeito", "Compre o setup completo de streamer.", () => Progress.D.setup.Count >= GameData.Setup.Length),
         };
 

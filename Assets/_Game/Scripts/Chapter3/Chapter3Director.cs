@@ -13,7 +13,7 @@ namespace ElGato
 {
     // Chapter 3 - "Por Conta Própria": free days at home, on the street and in the shops.
     // Earn money with real bug-fixing freelas, study to unlock better jobs, buy parts, build the new PC.
-    public class Chapter3Director : MonoBehaviour
+    public partial class Chapter3Director : MonoBehaviour
     {
         [SerializeField] Material spriteMaterial;
         [SerializeField] bool forceTouchControls;
@@ -94,6 +94,7 @@ namespace ElGato
             {
                 _earned += pay;
                 Debug.Log($"[Chapter3] Freela {p.Id} done, +R$ {pay}");
+                if (FreelanceCareer.Active && FreelanceCareer.AddEarned(pay)) StartCoroutine(RankUp());
             };
             _computer.LessonDone += (l, up) => Debug.Log($"[Chapter3] Lesson '{l.Title}' done, tier up: {up}");
             _shop = ShopUI.Create(_gameCanvas.transform);
@@ -502,7 +503,9 @@ namespace ElGato
         void RefreshHud()
         {
             var d = Progress.D;
-            _statusText.text = $"Dia {d.day}  ·  R$ {d.money}  ·  {GameData.TierNames[Progress.Tier]}  ·  Rep. {d.reputation:0.#}";
+            _statusText.text = FreelanceCareer.Active
+                ? $"Dia {d.day}  ·  R$ {d.money}  ·  {FreelanceCareer.RankName}  ·  Rep. {d.reputation:0.#}"
+                : $"Dia {d.day}  ·  R$ {d.money}  ·  {GameData.TierNames[Progress.Tier]}  ·  Rep. {d.reputation:0.#}";
             float e = d.energy / (float)Progress.MaxEnergy;
             var fr = _energyFill.rectTransform;
             fr.anchorMax = new Vector2(Mathf.Max(0.04f, e), 1f);
@@ -510,6 +513,7 @@ namespace ElGato
             fr.offsetMax = new Vector2(-3f, -3f);
             _energyFill.color = e > 0.3f ? Palette.Glow : Palette.Danger;
 
+            if (FreelanceCareer.Active) { RefreshCareerHud(); UpdateObjective(); return; }
             var sb = new System.Text.StringBuilder("<b>PC NOVO</b>\n");
             int missing = 0;
             foreach (var p in GameData.Parts)
@@ -530,7 +534,8 @@ namespace ElGato
         {
             if (_objectiveText == null) return;
             string text;
-            if (Progress.HasAllParts) text = _loc == Loc.Home ? "Monte o PC novo no computador!" : "Volte pra casa e monte o PC!";
+            if (FreelanceCareer.Active) text = CareerObjective();
+            else if (Progress.HasAllParts) text = _loc == Loc.Home ? "Monte o PC novo no computador!" : "Volte pra casa e monte o PC!";
             else if (Progress.D.energy < 15) text = "Sem energia: durma ou compre café no mercadinho";
             else if (_loc == Loc.Home) text = "Faça freelas no PC (ou estude) e junte dinheiro";
             else if (_loc == Loc.Street) text = "PeçaCerta: peças · Mercadinho: energia";
@@ -555,6 +560,7 @@ namespace ElGato
         IEnumerator Opening()
         {
             var d = Progress.D;
+            if (FreelanceCareer.Active) { yield return CareerOpening(); yield break; }
             if (!d.introSeen)
             {
                 yield return TitleCard("CAPÍTULO 3", "Por Conta Própria", "Sem chefe. Sem salário. Sem plano.", 2.8f);
@@ -588,6 +594,7 @@ namespace ElGato
         void WakeMessage()
         {
             var d = Progress.D;
+            if (FreelanceCareer.Active) { CareerWake(); return; }
             switch (d.day)
             {
                 case 1: break;
@@ -761,7 +768,19 @@ namespace ElGato
                     Debug.Log($"[Chapter3] Bought part {item.Id}");
                     return null;
                 };
-                var parts = Progress.D.partsDiscount
+                if (FreelanceCareer.Active)
+                {
+                    var buy = _shop.TryBuy;
+                    _shop.TryBuy = item =>
+                    {
+                        var why = buy(item);
+                        if (why == null) _shop.Say($"Upgrade instalado! Agora seus freelas pagam x{FreelanceCareer.PayMultiplier():0.0#}.");
+                        return why;
+                    };
+                }
+                var parts = FreelanceCareer.Active
+                    ? Priced(GameData.Parts, p => new ShopItem { Id = p.Id, Name = p.Name, Description = $"Upgrade: +{FreelanceCareer.PayPerPart * 100:0}% no pagamento dos freelas", Price = Progress.PartPrice(p), IsPart = p.IsPart })
+                    : Progress.D.partsDiscount
                     ? Priced(GameData.Parts, p => new ShopItem { Id = p.Id, Name = p.Name, Description = p.Description + "  (-10% de amigo)", Price = Progress.PartPrice(p), IsPart = p.IsPart })
                     : GameData.Parts;
                 _shop.Open("PeçaCerta · Peças de PC", "Papagaio: \"" + ParrotLines[UnityEngine.Random.Range(0, ParrotLines.Length)] + "\"",
@@ -894,7 +913,7 @@ namespace ElGato
             var card = UIKit.Stretch(UIKit.Node("DayCard", _fader.transform));
             var a = UIKit.Label(card, $"DIA {Progress.D.day}", 110, Palette.Paper, TextAlignmentOptions.Center, FontStyles.Bold);
             UIKit.Place(a.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, 40), new Vector2(1400, 140));
-            var b = UIKit.Label(card, $"R$ {Progress.D.money} na conta  ·  {Progress.D.parts.Count}/{GameData.Parts.Length} peças", 40, Palette.Glow);
+            var b = UIKit.Label(card, FreelanceCareer.Active ? $"R$ {Progress.D.money} na conta  ·  cargo {FreelanceCareer.RankName}" : $"R$ {Progress.D.money} na conta  ·  {Progress.D.parts.Count}/{GameData.Parts.Length} peças", 40, Palette.Glow);
             UIKit.Place(b.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0, -60), new Vector2(1400, 60));
             UIKit.Pop(a.rectTransform, 0.1f, 0.4f);
             Sfx.Play("tap", 0.5f);
