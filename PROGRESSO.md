@@ -524,3 +524,34 @@ Como ganhar cada peça:
 - Medalha de ouro: todas as outras conquistas.
 
 Testes: guarda-roupa capturado no menu (3 lugares, poses Feliz, Vitória e Digitando), roupa conferida no Cap. 3 (Carreira) e na corrida do Cap. 5; 0 erros; 29 testes automáticos (novo: peças ganhas ficam, só veste o que tem, uma peça por lugar). A carreira e o recorde de teste foram apagados e o seu save conferido igual.
+
+---
+
+## Modos extras: Torre infinita e Arena do chefão (+ artes do GPT)
+
+As 21 imagens de `PROMPT_GPT_EXTRAS.md` chegaram completas e estão em `Resources/Icons`, `Resources/Modes` e `Resources/Outfit`.
+
+| Parte | Como ficou |
+|---|---|
+| Menu | **Extras** agora tem: Guarda-roupa, **Modos extras**, **Recordes**, Finais, Galeria e Créditos. Em **Modos extras** ficam a Corrida infinita, a Carreira freelancer, a Torre infinita e a Arena do chefão. Usa os ícones novos do GPT |
+| Torre infinita | Liberada depois de ver qualquer final. Um andar de furtividade atrás do outro, com os dois layouts do Cap. 6 (os mesmos testados na história, então dá para passar). A partir do andar 3, o andar pode vir espelhado e usa uma das 5 artes: as 2 salas de servidores mais os 3 andares novos (arquivo, refrigeração e laboratório). Os robôs ficam 2,5% mais rápidos por andar, até no máximo +15%. São 12 terminais novos com código (Python, JS, C#, Java). Você tem 3 vidas e ser pego recomeça o andar. Guarda o recorde de andares. Tem tela de abertura própria |
+| Arena do chefão | Só a luta final contra a IA, com cronômetro (o tempo só corre durante a luta e para nos diálogos e terminais). Perder recomeça a fase. Guarda o melhor tempo e o número de vitórias. Tem tela de abertura própria |
+| Recordes | Uma tela só com: corrida, carreira, torre, arena, guarda-roupa e conquistas |
+| Guarda-roupa | 6 peças novas, desenhadas de perfil (encaixam melhor) |
+| Conquistas | "Alpinista" (10 andares) e "Rei da arena". Agora são 26 |
+
+Como ganhar as peças novas:
+- **Bandana:** 5 andares na Torre.
+- **Máscara de herói:** 10 andares.
+- **Antenas do BIP:** 15 andares.
+- **Auréola:** vencer a Arena.
+- **Monóculo:** vencer a Arena em menos de 4 minutos.
+- **Cordão de ouro:** R$ 10.000 na Carreira.
+
+Nada disso mexe na campanha: sem checkpoint e sem mudar o "Continuar".
+
+Testes: menu de modos e recordes, abertura da Torre, andares 1, 3 (espelhado), 4 (refrigeração, espelhado) e 5 (laboratório), abertura e luta da Arena com o cronômetro, tela de fim; 0 erros; 30 testes automáticos (novo: modos fora da campanha, terminais da torre bem formados, bandana aos 5 andares). Save conferido igual.
+
+Prontas, mas ainda sem modo: `Open_Daily` (Desafio diário), `Collect_GoldFish` (peixinhos escondidos) e `Secret_Bug` (contratos secretos), para a próxima etapa.
+
+Builds: o APK foi gerado de novo depois da queda do PC (263 MB, 11:25), com a Carreira e o guarda-roupa. Ainda não tem a Torre nem a Arena.

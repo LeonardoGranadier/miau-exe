@@ -304,11 +304,14 @@ namespace ElGato
         // Checkpoints: stage 1 = floor 1, 2 = floor 2, 3 = the core. i0 = times caught.
         void SaveStage(int stage, string label)
         {
+            if (ExtraMode) return; // the extra modes never touch the campaign save
             GameSave.SaveCheckpoint(new Checkpoint { chapter = 6, stage = stage, i0 = _caughtCount, label = label });
         }
 
         IEnumerator Story()
         {
+            if (CurrentMode == Mode.Tower) { yield return TowerRun(); yield break; }
+            if (CurrentMode == Mode.Arena) { yield return ArenaRun(); yield break; }
             var cp = GameSave.TakeResume(6);
             int start = cp != null ? cp.stage : 0;
             if (cp != null)
@@ -993,6 +996,7 @@ namespace ElGato
         {
             _cam.orthographicSize = Mathf.Min(RoomH / 2f, _roomW / 2f / Mathf.Max(0.1f, _cam.aspect));
             _invuln -= Time.deltaTime;
+            UpdateModes();
 
             if (_bip.gameObject.activeSelf && _bipFollow)
             {

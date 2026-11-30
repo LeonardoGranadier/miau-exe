@@ -151,7 +151,11 @@ namespace ElGato
         {
             Chapter5Director.Endless = false;
             FreelanceCareer.Active = false;
+            Chapter6Director.CurrentMode = Chapter6Director.Mode.Campaign;
         }
+
+        // Any final ending seen: the post-game extras open up.
+        public static bool GameFinished => (EndingsSeen & (Ending.FinalKind | Ending.FinalEvil | Ending.FinalSecret)) != 0;
 
         public static void NewGame()
         {

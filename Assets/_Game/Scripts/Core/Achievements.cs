@@ -41,6 +41,8 @@ namespace ElGato
             A("Carreira solo", "Chegue a Pleno na Carreira Freelancer.", () => FreelanceCareer.BestRank >= 1),
             A("Lenda dos freelas", "Chegue a Lenda na Carreira Freelancer.", () => FreelanceCareer.BestRank >= FreelanceCareer.Ranks.Length - 1),
             A("Boleto em dia", "Sobreviva 30 dias na Carreira Freelancer.", () => FreelanceCareer.BestDay >= 30),
+            A("Alpinista", "Suba 10 andares na Torre infinita.", () => Chapter6Director.TowerBest >= 10),
+            A("Rei da arena", "Vença a Arena do chefão.", () => Chapter6Director.ArenaWins >= 1),
             A("Streamer de respeito", "Compre o setup completo de streamer.", () => Progress.D.setup.Count >= GameData.Setup.Length),
         };
 

@@ -29,7 +29,7 @@ namespace ElGato
             }
         }
 
-        public static bool Unlocked => (GameSave.EndingsSeen & (GameSave.Ending.FinalKind | GameSave.Ending.FinalEvil | GameSave.Ending.FinalSecret)) != 0;
+        public static bool Unlocked => GameSave.GameFinished;
         public static bool HasCareer => PlayerPrefs.HasKey(SaveKey);
 
         public static int BestRank => PlayerPrefs.GetInt(BestRankKey, -1);

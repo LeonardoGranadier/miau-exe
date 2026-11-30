@@ -15,6 +15,7 @@ namespace ElGato.Tests
             "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions", "ElGato.TextSize", "ElGato.ReduceFx", "ElGato.CodeZoom", "ElGato.EndlessBest", "ElGato.EndlessBestScore", "ElGato.DevMode",
             "ElGato.Freelance", "ElGato.FreelanceBestRank", "ElGato.FreelanceBestEarned", "ElGato.FreelanceBestDay",
             "ElGato.OutfitOwned", "ElGato.OutfitWorn",
+            "ElGato.TowerBest", "ElGato.ArenaBestTime", "ElGato.ArenaWins",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -385,8 +386,8 @@ namespace ElGato.Tests
                 "o mínimo de repetições do final secreto não deixa o BIP mau no caminho");
             Assert.GreaterOrEqual(GameTuning.AngerPerYell * 2f, GameTuning.BipEvilThreshold, "dois gritos já levam ao final ruim");
             PlayerPrefs.SetInt(Chapter4Director.BipSecretKey, 1);
-            Assert.AreEqual(24, Achievements.All.Length);
-            Assert.AreEqual(24, Achievements.All.Select(a => a.Title).Distinct().Count());
+            Assert.AreEqual(26, Achievements.All.Length);
+            Assert.AreEqual(26, Achievements.All.Select(a => a.Title).Distinct().Count());
         }
 
         [Test]
@@ -532,7 +533,7 @@ namespace ElGato.Tests
         [Test]
         public void Wardrobe_EarnedPiecesStayAndOnlyOwnedCanBeWorn()
         {
-            Assert.AreEqual(15, Wardrobe.All.Length);
+            Assert.AreEqual(21, Wardrobe.All.Length);
             foreach (var it in Wardrobe.All)
             {
                 Assert.IsTrue(Wardrobe.Fits.ContainsKey(it.Id), it.Id + " sem encaixe");
@@ -558,6 +559,29 @@ namespace ElGato.Tests
             Assert.AreEqual("Head_Cap", Wardrobe.Worn(Wardrobe.Slot.Head), "a roupa escolhida fica salva");
             Wardrobe.TakeOff(Wardrobe.Slot.Head);
             Assert.IsNull(Wardrobe.Worn(Wardrobe.Slot.Head));
+        }
+
+        [Test]
+        public void ExtraModes_NeverTouchTheCampaign()
+        {
+            Assert.IsFalse(GameSave.GameFinished);
+            GameSave.MarkEnding(GameSave.Ending.FinalKind);
+            Assert.IsTrue(GameSave.GameFinished, "torre e arena abrem depois do final");
+            Chapter6Director.CurrentMode = Chapter6Director.Mode.Tower;
+            Assert.IsTrue(Chapter6Director.ExtraMode);
+            GameSave.ClearModes();
+            Assert.AreEqual(Chapter6Director.Mode.Campaign, Chapter6Director.CurrentMode, "voltar ao menu limpa o modo");
+            Assert.AreEqual("4:05", Chapter6Director.Clock(245f));
+            Assert.Greater(TerminalQuiz.Tower.Length, 8);
+            foreach (var q in TerminalQuiz.Tower)
+            {
+                Assert.AreEqual(3, q.Options.Length, q.Title);
+                Assert.AreEqual(3, new HashSet<string>(q.Options).Count, q.Title + " tem respostas repetidas");
+            }
+            PlayerPrefs.SetInt(Chapter6Director.TowerBestKey, 5);
+            Wardrobe.Refresh();
+            Assert.IsTrue(Wardrobe.Owns("Head_Bandana"), "bandana aos 5 andares");
+            Assert.IsFalse(Wardrobe.Owns("Face_Mask"));
         }
     }
 }

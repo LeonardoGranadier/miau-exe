@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace ElGato
 {
     // A hacking terminal: real code on screen, one question, three answers (Options[0] is right; shuffled).
-    public class TerminalQuiz : MonoBehaviour
+    public partial class TerminalQuiz : MonoBehaviour
     {
         public class Item
         {

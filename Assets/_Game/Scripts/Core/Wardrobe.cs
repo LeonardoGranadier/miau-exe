@@ -36,13 +36,19 @@ namespace ElGato
             I("Head_Wizard", "Chapéu de mago", "Descubra o código secreto do menu", () => PlayerPrefs.GetInt(MainMenuDirector.DevModeKey, 0) == 1),
             I("Head_Helmet", "Capacete de obra", "Chegue a Sênior na Carreira Freelancer", () => FreelanceCareer.BestRank >= 2),
             I("Head_Crown", "Coroa de papelão", "Chegue a Lenda na Carreira Freelancer", () => FreelanceCareer.BestRank >= FreelanceCareer.Ranks.Length - 1),
+            I("Head_Bandana", "Bandana", "Suba 5 andares na Torre infinita", () => Chapter6Director.TowerBest >= 5),
+            I("Head_Antenna", "Antenas do BIP", "Suba 15 andares na Torre infinita", () => Chapter6Director.TowerBest >= 15),
+            I("Head_Halo", "Auréola", "Vença a Arena do chefão", () => Chapter6Director.ArenaWins >= 1),
             I("Face_Glasses", "Óculos de nerd", "Termine o Capítulo 3", () => GameSave.Unlocked >= 4),
             I("Face_Shades", "Óculos escuros", "Ganhe R$ 3.000 na Carreira Freelancer", () => FreelanceCareer.BestEarned >= 3000),
             I("Face_Visor", "Visor hacker", "Veja o final secreto", () => Seen(GameSave.Ending.FinalSecret)),
+            I("Face_Mask", "Máscara de herói", "Suba 10 andares na Torre infinita", () => Chapter6Director.TowerBest >= 10),
+            I("Face_Monocle", "Monóculo", "Vença a Arena em menos de 4 minutos", () => Chapter6Director.ArenaBestTime > 0f && Chapter6Director.ArenaBestTime < 240f),
             I("Neck_Tie", "Gravata", "Termine a missão da entrevista", () => MissionLog.IsDone("rh_curriculo")),
             I("Neck_Badge", "Crachá", "Termine o Capítulo 2", () => GameSave.Unlocked >= 3),
             I("Neck_Scarf", "Cachecol", "Faça a despedida da Renata", () => MissionLog.IsDone("rh_despedida")),
             I("Neck_Bowtie", "Gravata-borboleta", "Veja o final bom", () => Seen(GameSave.Ending.FinalKind)),
+            I("Neck_Chain", "Cordão de ouro", "Ganhe R$ 10.000 na Carreira Freelancer", () => FreelanceCareer.BestEarned >= 10000),
             I("Neck_Medal", "Medalha de ouro", "Desbloqueie todas as outras conquistas", () => Achievements.UnlockedCount() >= Achievements.All.Length),
         };
 
@@ -210,6 +216,12 @@ namespace ElGato
             { "Neck_Bowtie", new Fit(0.4f, 0.5f, 0.5f, 0.7f, 0f, 0f) },
             { "Neck_Scarf", new Fit(0.6f, 0.5f, 0.2f, 0.85f, 0f, 0f) },
             { "Neck_Badge", new Fit(0.35f, 0.5f, 0.05f, 0.8f, 0f, 0f) },
+            { "Head_Bandana", new Fit(1f, 0.6f, 0.5f, 1f, 0f, 0.22f) },
+            { "Head_Halo", new Fit(0.85f, 0.5f, 0.5f, 1f, 0f, -0.3f) },
+            { "Head_Antenna", new Fit(0.85f, 0.5f, 0.75f, 1f, 0f, 0.18f) },
+            { "Face_Monocle", new Fit(0.45f, 0.46f, 0.4f, 0.85f, 0f, 0f) },
+            { "Face_Mask", new Fit(0.7f, 0.73f, 0.35f, 1f, 0.07f, 0f) },
+            { "Neck_Chain", new Fit(0.5f, 0.5f, 0.1f, 0.8f, 0f, 0f) },
             { "Neck_Medal", new Fit(0.45f, 0.5f, 0.05f, 0.85f, 0f, 0f) },
         };
 

@@ -21,7 +21,7 @@ namespace ElGato
             int chapter = GameSave.ChapterOf(scene.name);
             if (chapter > 0)
             {
-                if (!(chapter == 5 && Chapter5Director.Endless) && !(chapter == 3 && FreelanceCareer.Active)) GameSave.EnterChapter(chapter); // extra modes are not the campaign
+                if (!(chapter == 5 && Chapter5Director.Endless) && !(chapter == 3 && FreelanceCareer.Active) && !(chapter == 6 && Chapter6Director.ExtraMode)) GameSave.EnterChapter(chapter); // extra modes are not the campaign
                 PauseMenu.Ensure();
                 Music.Play(ChapterMusic[Mathf.Clamp(chapter, 0, ChapterMusic.Length - 1)]);
             }

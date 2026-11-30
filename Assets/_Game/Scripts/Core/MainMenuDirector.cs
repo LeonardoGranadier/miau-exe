@@ -472,7 +472,19 @@ namespace ElGato
         {
             Clear();
             Wardrobe.Refresh();
-            Add(iconLayers, "Guarda-roupa", () => ShowWardrobe(Wardrobe.Slot.Head), $"{Wardrobe.OwnedCount}/{Wardrobe.All.Length} acessórios");
+            Add(Icon("Shirt", iconLayers), "Guarda-roupa", () => ShowWardrobe(Wardrobe.Slot.Head), $"{Wardrobe.OwnedCount}/{Wardrobe.All.Length} acessórios");
+            Add(iconGamepad, "Modos extras", ShowModes, "corrida, carreira, torre e arena");
+            Add(Icon("Ranking", iconTrophy), "Recordes", ExtrasRecords);
+            Add(iconTrophy, "Finais", ExtrasEndings);
+            Add(iconLayers, "Galeria", ExtrasGallery);
+            Add(iconPuzzle, "Créditos", ExtrasCredits);
+            BackItem(ShowMain);
+            ExtrasEndings();
+        }
+
+        void ShowModes()
+        {
+            Clear();
             Add(iconPlay, "Corrida infinita", Chapter5Director.StartEndless,
                 Chapter5Director.EndlessUnlocked ? $"recorde: {Chapter5Director.BestDistance} m" : "termine o Capítulo 5 para liberar",
                 enabled: Chapter5Director.EndlessUnlocked);
@@ -483,11 +495,39 @@ namespace ElGato
                 Add(iconGamepad, "Nova carreira", () => global::ElGato.Confirm.Show(_canvas.transform, "Começar outra carreira?",
                     $"A carreira atual ({FreelanceCareer.Summary()}) volta do zero. Seus recordes e a campanha continuam.",
                     "Recomeçar", "Cancelar", () => FreelanceCareer.Start(true)), "recomeça do Dia 1");
-            Add(iconTrophy, "Finais", ExtrasEndings);
-            Add(iconLayers, "Galeria", ExtrasGallery);
-            Add(iconPuzzle, "Créditos", ExtrasCredits);
-            BackItem(ShowMain);
-            ExtrasEndings();
+            Add(Icon("Tower", iconLayers), "Torre infinita", () => Chapter6Director.StartMode(Chapter6Director.Mode.Tower),
+                GameSave.GameFinished ? $"recorde: {Chapter6Director.TowerBest} andares" : "termine o jogo para liberar", enabled: GameSave.GameFinished);
+            Add(Icon("Boss", iconTrophy), "Arena do chefão", () => Chapter6Director.StartMode(Chapter6Director.Mode.Arena),
+                !GameSave.GameFinished ? "termine o jogo para liberar" : Chapter6Director.ArenaBestTime > 0f ? $"melhor tempo: {Chapter6Director.Clock(Chapter6Director.ArenaBestTime)}" : "só a luta final, contra o relógio",
+                enabled: GameSave.GameFinished);
+            BackItem(ShowExtras);
+            ExtrasRecords();
+        }
+
+        static Sprite Icon(string name, Sprite fallback)
+        {
+            var s = Resources.Load<Sprite>("Icons/Icon_" + name);
+            return s != null ? s : fallback;
+        }
+
+        void ExtrasRecords()
+        {
+            var p = BigPanel("RECORDES");
+            string R(int v, string unit) => v > 0 ? $"{v} {unit}" : "—";
+            (string mode, string value)[] rows =
+            {
+                ("Corrida infinita", Chapter5Director.BestDistance > 0 ? $"{Chapter5Director.BestDistance} m  ·  {Chapter5Director.BestScore} pontos" : "—"),
+                ("Carreira freelancer", FreelanceCareer.BestRank >= 0 ? $"{FreelanceCareer.Ranks[FreelanceCareer.BestRank]}  ·  R$ {FreelanceCareer.BestEarned}  ·  {FreelanceCareer.BestDay} dias" : "—"),
+                ("Torre infinita", R(Chapter6Director.TowerBest, "andares")),
+                ("Arena do chefão", Chapter6Director.ArenaWins > 0 ? $"{Chapter6Director.Clock(Chapter6Director.ArenaBestTime)}  ·  {Chapter6Director.ArenaWins} vitórias" : "—"),
+                ("Guarda-roupa", $"{Wardrobe.OwnedCount}/{Wardrobe.All.Length} acessórios"),
+                ("Conquistas", $"{Achievements.UnlockedCount()}/{Achievements.All.Length}"),
+            };
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var row = UIKit.Label(p, $"<b>{rows[i].mode}</b>\n<color=#A8B5C8><size=80%>{rows[i].value}</size></color>", 30, Text, TextAlignmentOptions.Left);
+                UIKit.TopStretch(row.rectTransform, 84, 110 + i * 100, 56, 40);
+            }
         }
 
         RectTransform BigPanel(string title)

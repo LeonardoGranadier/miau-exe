@@ -66,9 +66,12 @@ namespace ElGato
         }
 
         // Opening: chapter number, big title, one line. Max 3 s, any key/click skips. Falls back to text only.
-        public static IEnumerator Opening(Transform parent, int chapter, string small, string big, string tagline, float hold)
+        public static IEnumerator Opening(Transform parent, int chapter, string small, string big, string tagline, float hold) =>
+            Opening(parent, OpeningArt(chapter), small, big, tagline, hold);
+
+        // Same card with any art (the extra modes have their own).
+        public static IEnumerator Opening(Transform parent, Sprite art, string small, string big, string tagline, float hold)
         {
-            var art = OpeningArt(chapter);
             RectTransform card, col;
             Image artImage = null;
             if (art != null)
