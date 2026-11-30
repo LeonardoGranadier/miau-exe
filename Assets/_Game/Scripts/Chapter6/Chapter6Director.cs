@@ -730,11 +730,13 @@ namespace ElGato
         }
 
         // Slow red "breathing" over the painted face, so the room itself feels alive.
+        bool _faceCalm;
+
         IEnumerator FacePulse()
         {
             while (true)
             {
-                _faceGlow.color = Palette.WithAlpha(Palette.Live, 0.28f + 0.14f * Mathf.Sin(Time.time * 2.4f));
+                _faceGlow.color = Palette.WithAlpha(_faceCalm ? Palette.Glow : Palette.Live, 0.28f + 0.14f * Mathf.Sin(Time.time * 2.4f));
                 yield return null;
             }
         }

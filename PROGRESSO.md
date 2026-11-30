@@ -51,6 +51,20 @@ Testes: as 4 missões jogadas no Play com respostas automáticas (todas concluí
 
 ---
 
+## Artes exclusivas por fase (13 imagens do GPT)
+
+| Onde | Arte |
+|---|---|
+| Cap. 5, regiões 1 a 5 | Fundo de cidade e camada de telhados próprios em cada região (bairro residencial, centro comercial em neon, prédios abandonados com janelas tapadas, arranha-céus de vidro, torre vermelha). O fundo troca com um escurecer rápido; os telhados novos entram pela direita |
+| Cap. 6, Andar 2 | "Segurança máxima": sala vermelha com lasers e câmeras, mesmas posições de esconderijos, terminal e porta |
+| Cap. 6, chefão | Fase 2: IA danificada (telas rachadas, fumaça). Fase 3 na rota amiga: sala metade restaurada em azul e verde, com o brilho do rosto ciano. Na rota difícil, a fase 3 mantém a sala danificada |
+
+Conferido antes de importar: tamanho 1672×941, telhados transparentes, chão em y=648 (Cap. 5) e 645 (Andar 2), rosto da IA no mesmo lugar.
+Conferido no Play: cada região, o Andar 2 e as 3 fases do chefão; 0 erros; 25 testes passando.
+Arquivos em `Assets/_Game/Resources/Regions/` (se alguma faltar, o jogo usa a arte antiga).
+
+---
+
 ## Relatório: Entrega 7 (extras)
 
 | Item | Agora |

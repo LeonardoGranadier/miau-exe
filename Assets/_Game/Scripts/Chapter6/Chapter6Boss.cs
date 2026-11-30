@@ -18,7 +18,10 @@ namespace ElGato
             };
             Toast(titles[phase], phase == 2 ? Palette.Warn : Palette.Glow, 2f);
             // Each phase can have its own core art (Resources/Regions/Room_Core_F2 and _F3, same layout as the core).
-            var phaseArt = phase == 0 ? coreArt : Resources.Load<Sprite>($"Regions/Room_Core_F{phase + 1}");
+            // Phase 3's half-restored room only fits the friendly route; on the hard route the damaged room stays.
+            int artPhase = phase == 2 && !_kind ? 1 : phase;
+            var phaseArt = artPhase == 0 ? coreArt : Resources.Load<Sprite>($"Regions/Room_Core_F{artPhase + 1}");
+            _faceCalm = phase == 2 && _kind; // the face glow turns cyan while the new rule is written
             if (phaseArt != null && _bg != null && _bg.sprite != phaseArt)
             {
                 Sfx.Play("buzz", 0.35f);
