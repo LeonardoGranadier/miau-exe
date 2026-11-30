@@ -13,7 +13,7 @@ namespace ElGato
     // Title screen. Angular neon buttons with icons, real save progress on "Continuar", achievements and extras,
     // a floating and blinking BIP, animated LEDs and monitors, and a room that changes with the player's progress.
     // Mouse, keyboard (arrows/WASD + Enter/E/Space, Esc) and gamepad (D-pad/stick + A, B) all work.
-    public class MainMenuDirector : MonoBehaviour
+    public partial class MainMenuDirector : MonoBehaviour
     {
         [SerializeField] Material spriteMaterial;
         [SerializeField] Sprite backgroundArt, coverArt, catArt, bipArt;
@@ -39,7 +39,7 @@ namespace ElGato
             public NeonPanel panel;
             public TextMeshProUGUI label, sub;
             public Image icon;
-            public Action action, left, right;
+            public Action action, left, right, focus;
             public bool primary, enabled = true;
             public Vector2 home;
             public float glow, appear;
@@ -222,6 +222,7 @@ namespace ElGato
 
         void Clear()
         {
+            if (!_keepCloset) LeaveCloset();
             foreach (var it in _items) if (it.rt != null) Destroy(it.rt.gameObject);
             _items.Clear();
             ClearContent();
@@ -307,6 +308,7 @@ namespace ElGato
             if (i < 0 || i >= _items.Count || i == _sel) return;
             _sel = i;
             if (sound) Sfx.Play("tap", 0.25f);
+            _items[i].focus?.Invoke();
         }
 
         void Confirm()
@@ -364,7 +366,7 @@ namespace ElGato
             });
             Add(iconLayers, "Escolher capítulo", ShowChapters, $"{GameSave.Unlocked}/{GameSave.ChapterCount} liberados");
             Add(iconTrophy, "Conquistas", ShowAchievements, $"{Achievements.UnlockedCount()}/{Achievements.All.Length} desbloqueadas");
-            Add(iconPuzzle, "Extras", ShowExtras, "finais, galeria e créditos");
+            Add(iconPuzzle, "Extras", ShowExtras, "guarda-roupa, modos extras e finais");
             Add(iconGear, "Opções", ShowOptions);
             if (!Application.isMobilePlatform && Application.platform != RuntimePlatform.WebGLPlayer) // no "quit" on phones or in the browser
                 Add(iconPower, "Sair", () =>
@@ -469,6 +471,8 @@ namespace ElGato
         void ShowExtras()
         {
             Clear();
+            Wardrobe.Refresh();
+            Add(iconLayers, "Guarda-roupa", () => ShowWardrobe(Wardrobe.Slot.Head), $"{Wardrobe.OwnedCount}/{Wardrobe.All.Length} acessórios");
             Add(iconPlay, "Corrida infinita", Chapter5Director.StartEndless,
                 Chapter5Director.EndlessUnlocked ? $"recorde: {Chapter5Director.BestDistance} m" : "termine o Capítulo 5 para liberar",
                 enabled: Chapter5Director.EndlessUnlocked);

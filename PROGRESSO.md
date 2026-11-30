@@ -492,3 +492,35 @@ Em **Extras → Carreira freelancer**, liberada depois de ver qualquer final do 
 | Menu | "Carreira freelancer" continua a carreira (mostra dia, cargo e dinheiro); "Nova carreira" recomeça, com confirmação |
 
 Testes: carreira aberta pelo menu, abertura e HUD capturados, subida para Pleno (pagamento x1,43 com 1 peça), PeixeOS e PeixeJobs mostrando o cargo, dormir até o dia 3 (aluguel de R$ 70 cobrado, freelas de volta), menu com a carreira salva e a grade de 24 conquistas; 0 erros; 28 testes automáticos. A carreira de teste foi apagada e o seu save conferido igual ao de antes.
+
+---
+
+## Guarda-roupa do El Gato
+
+As 16 imagens do GPT chegaram completas: 15 acessórios e o fundo do guarda-roupa. Estão em `Assets/_Game/Resources/Outfit/`, com as sobras cortadas.
+
+| Parte | Como ficou |
+|---|---|
+| Tela | **Extras → Guarda-roupa**: fundo próprio (`Room_Closet`), El Gato no tapete vestindo a roupa, três lugares à esquerda (Cabeça, Rosto, Pescoço) e as peças do lugar à direita. Clique numa peça para vestir; com teclado ou controle, ◀ ▶ troca a peça; "Trocar pose" mostra a roupa em 6 poses |
+| Em todo o jogo | A roupa aparece no El Gato em todos os capítulos, em todas as poses: 25 poses do El Gato e 6 quadros da corrida. Os acessórios seguem o gato quando ele vira, pisca ou some |
+| Encaixe | Medi em cada pose o topo da cabeça, o olho e o pescoço; os olhos foram conferidos por medição automática. O GPT desenhou as peças de frente e o gato é de perfil, então óculos e gravatas são estreitados. O capacete e o chapéu de festa perderam a alça do queixo. Na pose de streamer, o fone novo não aparece (ele já usa um) |
+| Desbloqueio | Peça ganha fica para sempre (um novo jogo não tira). Ao ganhar, aparece o aviso "Novo acessório" com a dica de onde vestir |
+
+Como ganhar cada peça:
+- Boné de dev: já vem com você.
+- Gorro de lã: termine o Cap. 1.
+- Crachá: termine o Cap. 2.
+- Óculos de nerd: termine o Cap. 3.
+- Fone gamer RGB: termine o Cap. 4.
+- Gravata: missão da entrevista.
+- Cachecol: despedida da Renata.
+- Gravata-borboleta: final bom.
+- Visor hacker: final secreto.
+- Chapéu de festa: 1000 m na corrida infinita.
+- Chapéu de mago: código secreto do menu.
+- Óculos escuros: R$ 3.000 ganhos na Carreira Freelancer.
+- Capacete de obra: chegar a Sênior na carreira.
+- Coroa de papelão: chegar a Lenda na carreira.
+- Medalha de ouro: todas as outras conquistas.
+
+Testes: guarda-roupa capturado no menu (3 lugares, poses Feliz, Vitória e Digitando), roupa conferida no Cap. 3 (Carreira) e na corrida do Cap. 5; 0 erros; 29 testes automáticos (novo: peças ganhas ficam, só veste o que tem, uma peça por lugar). A carreira e o recorde de teste foram apagados e o seu save conferido igual.

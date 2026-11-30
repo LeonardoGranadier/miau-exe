@@ -14,6 +14,7 @@ namespace ElGato.Tests
             "ElGato.Chapter", "ElGato.Unlocked", "ElGato.Difficulty", "ElGato.Chapter3", "ElGato.Checkpoint",
             "ElGato.Endings", "ElGato.BipKind", "ElGato.BipSecret", "ElGato.SfxVolume", "ElGato.MusicVolume", "ElGato.Missions", "ElGato.TextSize", "ElGato.ReduceFx", "ElGato.CodeZoom", "ElGato.EndlessBest", "ElGato.EndlessBestScore", "ElGato.DevMode",
             "ElGato.Freelance", "ElGato.FreelanceBestRank", "ElGato.FreelanceBestEarned", "ElGato.FreelanceBestDay",
+            "ElGato.OutfitOwned", "ElGato.OutfitWorn",
         };
 
         readonly Dictionary<string, string> _backup = new Dictionary<string, string>();
@@ -34,6 +35,7 @@ namespace ElGato.Tests
             foreach (var k in Keys) PlayerPrefs.DeleteKey(k);
             Progress.Load();
             MissionLog.Load();
+            Wardrobe.Reload();
         }
 
         [TearDown]
@@ -54,6 +56,7 @@ namespace ElGato.Tests
             PlayerPrefs.Save();
             Progress.Load();
             MissionLog.Load();
+            Wardrobe.Reload();
         }
 
         // ---------------- Content ----------------
@@ -524,6 +527,37 @@ namespace ElGato.Tests
             Assert.IsFalse(FreelanceCareer.Unlocked);
             GameSave.MarkEnding(GameSave.Ending.FinalSecret);
             Assert.IsTrue(FreelanceCareer.Unlocked);
+        }
+
+        [Test]
+        public void Wardrobe_EarnedPiecesStayAndOnlyOwnedCanBeWorn()
+        {
+            Assert.AreEqual(15, Wardrobe.All.Length);
+            foreach (var it in Wardrobe.All)
+            {
+                Assert.IsTrue(Wardrobe.Fits.ContainsKey(it.Id), it.Id + " sem encaixe");
+                Assert.IsNotNull(Wardrobe.Art(it.Id), it.Id + " sem arte");
+            }
+            Wardrobe.Refresh();
+            Assert.IsTrue(Wardrobe.Owns("Head_Cap"), "o boné já vem com você");
+            Assert.IsFalse(Wardrobe.Owns("Head_Beanie"));
+            Assert.IsFalse(Wardrobe.Wear("Head_Beanie"), "não veste o que não tem");
+
+            PlayerPrefs.SetInt("ElGato.Unlocked", 2);
+            var fresh = Wardrobe.Refresh();
+            Assert.IsTrue(fresh.Exists(i => i.Id == "Head_Beanie"));
+            int v = Wardrobe.Version;
+            Assert.IsTrue(Wardrobe.Wear("Head_Beanie"));
+            Assert.Greater(Wardrobe.Version, v, "quem desenha a roupa fica sabendo");
+            Assert.IsTrue(Wardrobe.Wear("Head_Cap"));
+            Assert.AreEqual("Head_Cap", Wardrobe.Worn(Wardrobe.Slot.Head), "uma peça por lugar");
+
+            PlayerPrefs.SetInt("ElGato.Unlocked", 1); // a new game does not take the beanie away
+            Wardrobe.Reload();
+            Assert.IsTrue(Wardrobe.Owns("Head_Beanie"));
+            Assert.AreEqual("Head_Cap", Wardrobe.Worn(Wardrobe.Slot.Head), "a roupa escolhida fica salva");
+            Wardrobe.TakeOff(Wardrobe.Slot.Head);
+            Assert.IsNull(Wardrobe.Worn(Wardrobe.Slot.Head));
         }
     }
 }
