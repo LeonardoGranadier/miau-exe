@@ -45,6 +45,7 @@ namespace ElGato
                         var line = raw.Trim();
                         if (line.Length == 0) continue;
                         if (line == "{line}") { ctx.Exec(typedLine); continue; }
+                        if (line == "{body}") { ctx.RunBlock(typedLine); continue; }
                         // "each: stmt" runs stmt once per value the typed for-loop header visited (the loop's body).
                         if (line.StartsWith("each:"))
                         {
@@ -350,6 +351,264 @@ namespace ElGato
                 Vars["__forvar"] = name;
             }
 
+            // ---------------- Blocks (several lines: if/elif/else, for, while, return) ----------------
+
+            class Stmt
+            {
+                public string Kind, Head; // "do" (a simple statement), "if", "for", "while"
+                public List<Stmt> Body, Else;
+            }
+
+            public void RunBlock(string code)
+            {
+                var block = _py ? ParsePython(code) : ParseBraces(code);
+                Run(block);
+                Vars.Remove("__break"); Vars.Remove("__continue");
+                // A function that ends without return gives None / undefined / null.
+                if (!Vars.ContainsKey("__ret")) Vars["__ret"] = null;
+            }
+
+            int _steps;
+
+            void Run(List<Stmt> block)
+            {
+                foreach (var st in block)
+                {
+                    if (Vars.ContainsKey("__done")) return;
+                    if (++_steps > 20000) throw new EvalError("Loop infinito: o código não terminou");
+                    switch (st.Kind)
+                    {
+                        case "do": Exec(st.Head); break;
+                        case "if":
+                            if (Truthy(Eval(st.Head))) Run(st.Body);
+                            else if (st.Else != null) Run(st.Else);
+                            break;
+                        case "while":
+                            while (!Vars.ContainsKey("__done") && Truthy(Eval(st.Head))) { if (!Loop(st.Body)) break; }
+                            break;
+                        case "for": RunFor(st); break;
+                    }
+                }
+            }
+
+            // One pass of a loop body. False = stop the loop (break or return).
+            bool Loop(List<Stmt> body)
+            {
+                if (++_steps > 20000) throw new EvalError("Loop infinito: o código não terminou");
+                Run(body);
+                if (Vars.ContainsKey("__break")) { Vars.Remove("__break"); Vars.Remove("__done"); return false; }
+                if (Vars.ContainsKey("__continue")) { Vars.Remove("__continue"); Vars.Remove("__done"); }
+                return !Vars.ContainsKey("__done");
+            }
+
+            void RunFor(Stmt st)
+            {
+                var head = st.Head.Trim();
+                if (_py)
+                {
+                    var m = System.Text.RegularExpressions.Regex.Match(head, @"^for\s+([A-Za-z_]\w*)\s+in\s+(.+?):?$");
+                    if (!m.Success) throw new EvalError("SyntaxError: for precisa ser 'for x in algo:'");
+                    foreach (var v in Items(Eval(m.Groups[2].Value)).ToList()) { Vars[m.Groups[1].Value] = v; if (!Loop(st.Body)) break; }
+                    return;
+                }
+                int open = head.IndexOf('('), close = head.LastIndexOf(')');
+                if (open < 0 || close < open) throw new EvalError("SyntaxError: for sem parênteses");
+                var inner = head.Substring(open + 1, close - open - 1);
+                var parts = SplitTop(inner, ';').ToList();
+                if (parts.Count == 1)
+                {
+                    // for (const x of lista) / for (int x : lista) / foreach (var x in lista)
+                    var m = System.Text.RegularExpressions.Regex.Match(inner.Trim(), @"^(?:[A-Za-z_][\w<>\[\]]*\s+)*([A-Za-z_]\w*)\s*(?:\bof\b|:|\bin\b)\s*(.+)$");
+                    if (!m.Success) throw new EvalError("SyntaxError: for sem os três pedaços (início; condição; passo)");
+                    foreach (var v in Items(Eval(m.Groups[2].Value)).ToList()) { Vars[m.Groups[1].Value] = v; if (!Loop(st.Body)) break; }
+                    return;
+                }
+                if (parts.Count != 3) throw new EvalError("SyntaxError: for precisa de (início; condição; passo)");
+                if (parts[0].Trim().Length > 0) Exec(parts[0]);
+                while (!Vars.ContainsKey("__done") && (parts[1].Trim().Length == 0 || Truthy(Eval(parts[1]))))
+                {
+                    if (!Loop(st.Body)) break;
+                    if (parts[2].Trim().Length > 0) Exec(parts[2]);
+                }
+            }
+
+            static string StripComment(string line, string comment)
+            {
+                char quote = '\0';
+                for (int i = 0; i < line.Length; i++)
+                {
+                    char c = line[i];
+                    if (quote != '\0') { if (c == '\\') i++; else if (c == quote) quote = '\0'; continue; }
+                    if (c == '"' || c == '\'' || c == '`') quote = c;
+                    else if (string.CompareOrdinal(line, i, comment, 0, comment.Length) == 0) return line.Substring(0, i);
+                }
+                return line;
+            }
+
+            // Python: blocks by indentation.
+            List<Stmt> ParsePython(string code)
+            {
+                var lines = new List<(int ind, string text)>();
+                foreach (var raw in code.Replace("\r", "").Replace("\t", "    ").Split('\n'))
+                {
+                    var t = StripComment(raw, "#").TrimEnd();
+                    if (t.Trim().Length == 0) continue;
+                    lines.Add((t.Length - t.TrimStart().Length, t.Trim()));
+                }
+                int i = 0;
+                var block = lines.Count == 0 ? new List<Stmt>() : PyBlock(lines, ref i, lines[0].ind);
+                if (i < lines.Count) throw new EvalError($"IndentationError: a linha '{lines[i].text}' está com o recuo errado");
+                return block;
+            }
+
+            static List<Stmt> PyBlock(List<(int ind, string text)> lines, ref int i, int ind)
+            {
+                var block = new List<Stmt>();
+                while (i < lines.Count && lines[i].ind == ind)
+                {
+                    var t = lines[i].text;
+                    string kw = System.Text.RegularExpressions.Regex.Match(t, @"^(if|elif|else|for|while)\b").Value;
+                    if (kw == "elif" || kw == "else") throw new EvalError($"SyntaxError: '{kw}' sem um if antes");
+                    if (kw == "")
+                    {
+                        block.Add(new Stmt { Kind = "do", Head = t });
+                        i++;
+                        continue;
+                    }
+                    var st = PyHeader(lines, ref i, ind, kw);
+                    block.Add(st);
+                    if (kw != "if") continue;
+                    // elif / else chain
+                    var tail = st;
+                    while (i < lines.Count && lines[i].ind == ind)
+                    {
+                        var n = lines[i].text;
+                        if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^elif\b"))
+                        {
+                            var e = PyHeader(lines, ref i, ind, "elif");
+                            e.Kind = "if";
+                            tail.Else = new List<Stmt> { e };
+                            tail = e;
+                        }
+                        else if (System.Text.RegularExpressions.Regex.IsMatch(n, @"^else\s*:"))
+                            tail.Else = PyHeader(lines, ref i, ind, "else").Body;
+                        else break;
+                    }
+                }
+                if (i < lines.Count && lines[i].ind > ind) throw new EvalError($"IndentationError: recuo inesperado em '{lines[i].text}'");
+                return block;
+            }
+
+            // "if cond:" + its indented body (or "if cond: stmt" on one line).
+            static Stmt PyHeader(List<(int ind, string text)> lines, ref int i, int ind, string kw)
+            {
+                var t = lines[i].text;
+                int colon = HeaderColon(t);
+                if (colon < 0) throw new EvalError($"SyntaxError: faltou ':' no fim de '{t}'");
+                string head = kw == "for" ? t.Substring(0, colon) : t.Substring(kw.Length, colon - kw.Length).Trim();
+                string rest = t.Substring(colon + 1).Trim();
+                var st = new Stmt { Kind = kw == "elif" ? "if" : kw, Head = head };
+                i++;
+                if (rest.Length > 0) st.Body = new List<Stmt> { new Stmt { Kind = "do", Head = rest } };
+                else
+                {
+                    if (i >= lines.Count || lines[i].ind <= ind) throw new EvalError($"IndentationError: depois de '{t}' vem um bloco com recuo");
+                    st.Body = PyBlock(lines, ref i, lines[i].ind);
+                }
+                return st;
+            }
+
+            // The ':' that ends a Python header (not one inside brackets, strings, slices or lambdas).
+            static int HeaderColon(string t)
+            {
+                int depth = 0; char quote = '\0';
+                for (int k = 0; k < t.Length; k++)
+                {
+                    char c = t[k];
+                    if (quote != '\0') { if (c == '\\') k++; else if (c == quote) quote = '\0'; continue; }
+                    if (c == '"' || c == '\'') quote = c;
+                    else if (c == '(' || c == '[' || c == '{') depth++;
+                    else if (c == ')' || c == ']' || c == '}') depth--;
+                    else if (c == ':' && depth == 0 && !System.Text.RegularExpressions.Regex.IsMatch(t.Substring(0, k), @"\blambda\b[^:]*$")) return k;
+                }
+                return -1;
+            }
+
+            // C-like languages: statements end in ';', blocks are { }, headers are if (...) / for (...) / while (...).
+            List<Stmt> ParseBraces(string code)
+            {
+                var pieces = new List<string>();
+                var sb = new StringBuilder();
+                int depth = 0; char quote = '\0';
+                string comment = "//";
+                var clean = string.Join("\n", code.Replace("\r", "").Split('\n').Select(l => StripComment(l, comment)));
+                void Flush() { var t = sb.ToString().Trim(); if (t.Length > 0) pieces.Add(t); sb.Clear(); }
+                bool HeaderSoFar() => System.Text.RegularExpressions.Regex.IsMatch(sb.ToString().Trim(), @"^(if|for|foreach|while)\s*\(") ||
+                                      System.Text.RegularExpressions.Regex.IsMatch(sb.ToString().Trim(), @"^else\s+if\s*\(");
+                for (int k = 0; k < clean.Length; k++)
+                {
+                    char c = clean[k];
+                    if (quote != '\0') { sb.Append(c); if (c == '\\' && k + 1 < clean.Length) sb.Append(clean[++k]); else if (c == quote) quote = '\0'; continue; }
+                    if (c == '"' || c == '\'' || c == '`') { quote = c; sb.Append(c); continue; }
+                    if (c == '(' || c == '[') { depth++; sb.Append(c); continue; }
+                    if (c == ')' || c == ']')
+                    {
+                        depth--; sb.Append(c);
+                        if (depth == 0 && c == ')' && HeaderSoFar())
+                        {
+                            var h = sb.ToString().Trim();
+                            if (h.StartsWith("else")) { pieces.Add("else"); sb.Clear(); sb.Append(h.Substring(4).Trim()); }
+                            Flush();
+                        }
+                        continue;
+                    }
+                    if (depth == 0 && (c == '{' || c == '}' || c == ';'))
+                    {
+                        // An object literal ({a: 1}) after '=' or 'return' stays part of the statement.
+                        if (c == '{' && System.Text.RegularExpressions.Regex.IsMatch(sb.ToString(), @"(=|return|\(|,)\s*$")) { depth++; sb.Append(c); continue; }
+                        Flush();
+                        if (c != ';') pieces.Add(c.ToString());
+                        continue;
+                    }
+                    if (depth > 0 && c == '}') { depth--; sb.Append(c); continue; }
+                    if (depth == 0 && char.IsWhiteSpace(c) && sb.ToString().Trim() == "else") { Flush(); continue; }
+                    sb.Append(c);
+                }
+                if (quote != '\0') throw new EvalError("SyntaxError: texto sem fechar");
+                Flush();
+                int i = 0;
+                var block = new List<Stmt>();
+                while (i < pieces.Count) block.AddRange(BraceStmt(pieces, ref i));
+                return block;
+            }
+
+            static List<Stmt> BraceStmt(List<string> p, ref int i)
+            {
+                if (i >= p.Count) throw new EvalError("SyntaxError: o código terminou antes do bloco");
+                var t = p[i];
+                if (t == "{")
+                {
+                    i++;
+                    var block = new List<Stmt>();
+                    while (i < p.Count && p[i] != "}") block.AddRange(BraceStmt(p, ref i));
+                    if (i >= p.Count) throw new EvalError("SyntaxError: faltou fechar '}'");
+                    i++;
+                    return block;
+                }
+                if (t == "}") throw new EvalError("SyntaxError: '}' sobrando");
+                if (t == "else") throw new EvalError("SyntaxError: 'else' sem um if antes");
+                var m = System.Text.RegularExpressions.Regex.Match(t, @"^(if|for|foreach|while)\s*\(");
+                i++;
+                if (!m.Success) return new List<Stmt> { new Stmt { Kind = "do", Head = t } };
+                string kw = m.Groups[1].Value;
+                var st = new Stmt { Kind = kw == "foreach" ? "for" : kw };
+                if (kw == "for" || kw == "foreach") st.Head = t;
+                else st.Head = t.Substring(t.IndexOf('(') + 1, t.LastIndexOf(')') - t.IndexOf('(') - 1);
+                st.Body = BraceStmt(p, ref i);
+                if (kw == "if" && i < p.Count && p[i] == "else") { i++; st.Else = BraceStmt(p, ref i); }
+                return new List<Stmt> { st };
+            }
+
             // ---------------- SQL ----------------
             // SELECT col FROM tabela [WHERE cond] and UPDATE tabela SET col = valor [WHERE cond], over a table
             // given as a list of objects. NULL compares as unknown (never equal), like a real database.
@@ -429,6 +688,12 @@ namespace ElGato
 
             void Statement()
             {
+                if (IsId("break") || IsId("continue") || IsId("pass"))
+                {
+                    var w = Next().Text;
+                    if (w != "pass") { Vars["__" + w] = true; Vars["__done"] = true; }
+                    return;
+                }
                 if (IsId("return"))
                 {
                     _p++;
@@ -446,6 +711,15 @@ namespace ElGato
                     if (coerce == "int" || coerce == "long") v = (long)Math.Truncate(D(v));
                     else if (coerce == "double" || coerce == "float" || coerce == "decimal") v = D(v);
                     Vars[name] = v;
+                    // let a = 0, b = 0;  /  int x = 1, y = 2;
+                    while (coerce != null && Peek(1).Kind == K.Id && Accept(","))
+                    {
+                        string more = Next().Text;
+                        object mv = Accept("=") ? Expr()(Vars) : null;
+                        if (coerce == "int" || coerce == "long") mv = (long)Math.Truncate(D(mv ?? 0L));
+                        else if (coerce == "double" || coerce == "float" || coerce == "decimal") mv = D(mv ?? 0L);
+                        Vars[more] = mv;
+                    }
                     return;
                 }
                 if (Peek().Kind == K.Id && (IsOp("++", 1) || IsOp("--", 1)))
@@ -897,7 +1171,7 @@ namespace ElGato
             {
                 switch (name)
                 {
-                    case "Math": case "string": case "String": case "Objects": case "System": case "Number": case "str": case "int": case "float": case "list": case "len": case "sum": case "abs": case "min": case "max": case "round": case "parseFloat": case "parseInt": case "input": case "print": case "sorted": case "range":
+                    case "Math": case "string": case "String": case "Objects": case "System": case "Number": case "str": case "int": case "float": case "list": case "len": case "sum": case "abs": case "min": case "max": case "round": case "parseFloat": case "parseInt": case "input": case "print": case "sorted": case "range": case "char": case "Character":
                         return new Ns { Name = name };
                 }
                 throw new EvalError($"NameError: '{name}' não existe");
@@ -1004,6 +1278,9 @@ namespace ElGato
                         case "string.Join": case "String.join": case "String.Join": return string.Join(Str(A(0)), Items(A(1)).Select(x => x as string ?? Str(x)));
                         case "string.IsNullOrEmpty": return A(0) == null || (A(0) is string se && se.Length == 0);
                         case "Objects.equals": return Same(A(0), A(1));
+                        case "char.IsDigit": case "Character.isDigit": return A(0) is string cd && cd.Length == 1 && char.IsDigit(cd[0]);
+                        case "char.IsLetter": case "Character.isLetter": return A(0) is string cl && cl.Length == 1 && char.IsLetter(cl[0]);
+                        case "char.IsUpper": case "Character.isUpperCase": return A(0) is string cu && cu.Length == 1 && char.IsUpper(cu[0]);
                         case "Number.parseFloat": return Call(new Ns { Name = "parseFloat" }, a);
                         case "Number.parseInt": return Call(new Ns { Name = "parseInt" }, a);
                     }
@@ -1042,6 +1319,8 @@ namespace ElGato
                         case "encode": case "ToString": case "toString": return s;
                         case "ToCharArray": return Items(s);
                         case "isdigit": return s.Length > 0 && s.All(char.IsDigit);
+                        case "count": return (long)(Str(A(0)).Length == 0 ? s.Length + 1 : (s.Length - s.Replace(Str(A(0)), "").Length) / Str(A(0)).Length);
+                        case "Any": case "All": case "some": case "every": return CallMethod(Items(s), name, a);
                         case "charAt": return s[(int)D(A(0))].ToString();
                         case "length": return (long)s.Length;
                         case "Select": case "map": case "Where": case "filter": case "Reverse": case "reverse": return CallMethod(Items(s), name, a);
@@ -1063,6 +1342,9 @@ namespace ElGato
                         case "Reverse": case "reverse": { var r = list.ToList(); r.Reverse(); return r; }
                         case "First": return list.Count > 0 ? list[0] : throw new EvalError("InvalidOperationException: lista vazia");
                         case "push": case "append": case "add": case "Add": list.Add(A(0)); return null;
+                        case "count": return (long)list.Count(x => Same(x, A(0)));
+                        case "Any": case "some": return a.Length == 0 ? list.Count > 0 : list.Any(x => Truthy(CallFn(A(0), x)));
+                        case "All": case "every": return list.All(x => Truthy(CallFn(A(0), x)));
                     }
                 }
                 if (IsNum(t) && (name == "ToString" || name == "toString")) return Str(t);

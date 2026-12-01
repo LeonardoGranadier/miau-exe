@@ -4,7 +4,8 @@ namespace ElGato
     //  FixBug: find the buggy line, then pick the fix. CompleteLine: the "____" line is given, pick what goes there.
     //  PassTests: like FixBug, with the client's tests shown (failing, then passing). OrderLines: click the lines in
     //  the right order. Refactor: pick the cleaner version that keeps the same result (Fixes hold whole versions, "\n" separated).
-    public enum PuzzleKind { FixBug, CompleteLine, PassTests, OrderLines, Refactor }
+    //  WriteCode: the function is half-written; write its body (BodyLines lines from BugLine on are the starter), several lines.
+    public enum PuzzleKind { FixBug, CompleteLine, PassTests, OrderLines, Refactor, WriteCode }
 
     // A freelance job: real code with one buggy line and three candidate fixes.
     public class CodePuzzle
@@ -15,6 +16,7 @@ namespace ElGato
         public int Tier, Reward, Energy;
         public string[] Lines;
         public int BugLine;
+        public int BodyLines = 1; // WriteCode: how many lines of the starter body the player rewrites
         public string[] Fixes; // Fixes[0] is always the correct one (shuffled on screen)
         // Run-the-tests checking for typed answers (CodeEval): Harness lines run around the typed {line},
         // "= expr" gives the result; each case is "label | setup; setup | expected".
@@ -586,6 +588,153 @@ namespace ElGato
                 Explanation = "Esse é o famoso problema N+1: uma consulta por post. Um JOIN busca posts e autores numa consulta só.",
             },
 
+
+            // ---------- Write the function (several lines) ----------
+            new CodePuzzle
+            {
+                Id = "escreve_gatos", Kind = PuzzleKind.WriteCode, Client = "Hotelzinho Sete Vidas", Language = "Python", Tier = 0, Reward = 120, Energy = 20,
+                Brief = "\"Preciso saber quantos GATOS estão hospedados. A lista mistura gato, cão e até peixe.\"",
+                Lines = new[]
+                {
+                    "def contar_gatos(animais):",
+                    "    # escreva aqui: conte quantos itens são \"gato\"",
+                    "    return 0",
+                    "",
+                    "print(contar_gatos([\"gato\", \"cão\", \"gato\"]))  # deveria dar 2",
+                },
+                BugLine = 1, BodyLines = 2,
+                Fixes = new[]
+                {
+                    "    total = 0\n    for bicho in animais:\n        if bicho == \"gato\":\n            total += 1\n    return total",
+                    "    total = 0\n    for bicho in animais:\n        if bicho == \"gato\":\n            total += 1\n        return total",
+                    "    return len(animais)",
+                },
+                Accept = new[] { "    return animais.count(\"gato\")" },
+                Tests = new[] { "contar_gatos([\"gato\", \"cão\", \"gato\"]) → 2", "contar_gatos([]) → 0", "contar_gatos([\"cão\", \"peixe\"]) → 0", "contar_gatos([\"cão\", \"gato\"]) → 1" },
+                Harness = "{body}\n= __ret",
+                Cases = new[] { "contar_gatos([\"gato\", \"cão\", \"gato\"]) | animais = [\"gato\", \"cão\", \"gato\"] | 2", "contar_gatos([]) | animais = [] | 0", "contar_gatos([\"cão\", \"peixe\"]) | animais = [\"cão\", \"peixe\"] | 0", "contar_gatos([\"cão\", \"gato\"]) | animais = [\"cão\", \"gato\"] | 1" },
+                Explanation = "O padrão do contador: começa em 0, passa por cada item e soma 1 quando é gato. O return fica FORA do for (menos recuo), senão a função devolve logo na primeira volta.",
+            },
+            new CodePuzzle
+            {
+                Id = "escreve_brinde", Kind = PuzzleKind.WriteCode, Client = "Sorveteria Gelato Miau", Language = "JavaScript", Tier = 1, Reward = 210, Energy = 25,
+                Brief = "\"Cartão fidelidade: 10 compras ou mais ganha sorvete; 5 ou mais ganha cobertura; senão, nada ainda.\"",
+                Lines = new[]
+                {
+                    "function brinde(compras) {",
+                    "  // escreva aqui: 10+ = \"sorvete\", 5+ = \"cobertura\", senão \"nada\"",
+                    "  return \"nada\";",
+                    "}",
+                },
+                BugLine = 1, BodyLines = 2,
+                Fixes = new[]
+                {
+                    "  if (compras >= 10) {\n    return \"sorvete\";\n  } else if (compras >= 5) {\n    return \"cobertura\";\n  }\n  return \"nada\";",
+                    "  if (compras >= 5) {\n    return \"cobertura\";\n  } else if (compras >= 10) {\n    return \"sorvete\";\n  }\n  return \"nada\";",
+                    "  if (compras > 10) {\n    return \"sorvete\";\n  } else if (compras > 5) {\n    return \"cobertura\";\n  }\n  return \"nada\";",
+                },
+                Accept = new[] { "  return compras >= 10 ? \"sorvete\" : compras >= 5 ? \"cobertura\" : \"nada\";" },
+                Tests = new[] { "brinde(12) → \"sorvete\"", "brinde(10) → \"sorvete\"", "brinde(5) → \"cobertura\"", "brinde(7) → \"cobertura\"", "brinde(2) → \"nada\"" },
+                Harness = "{body}\n= __ret",
+                Cases = new[] { "brinde(12) | compras = 12 | \"sorvete\"", "brinde(10) | compras = 10 | \"sorvete\"", "brinde(5) | compras = 5 | \"cobertura\"", "brinde(7) | compras = 7 | \"cobertura\"", "brinde(2) | compras = 2 | \"nada\"" },
+                Explanation = "Num if / else if, o primeiro que der verdadeiro ganha. Por isso o teste MAIS exigente (10) vem antes: quem tem 12 compras também tem mais de 5. E 'ou mais' é >=, não >.",
+            },
+            new CodePuzzle
+            {
+                Id = "escreve_pares", Kind = PuzzleKind.WriteCode, Client = "Liga de Futebol de Botão", Language = "Java", Tier = 1, Reward = 220, Energy = 25,
+                Brief = "\"Regra nova (não pergunte): só gols de número PAR contam. Some os pares da lista!\"",
+                Lines = new[]
+                {
+                    "static int somaPares(int[] nums) {",
+                    "    // escreva aqui: some só os números pares",
+                    "    return 0;",
+                    "}",
+                },
+                BugLine = 1, BodyLines = 2,
+                Fixes = new[]
+                {
+                    "    int soma = 0;\n    for (int n : nums) {\n        if (n % 2 == 0) {\n            soma += n;\n        }\n    }\n    return soma;",
+                    "    int soma = 0;\n    for (int n : nums) {\n        if (n % 2 == 1) {\n            soma += n;\n        }\n    }\n    return soma;",
+                    "    int soma = 0;\n    for (int n : nums) {\n        if (n % 2 == 0) {\n            soma = n;\n        }\n    }\n    return soma;",
+                },
+                Accept = new[] { "    int soma = 0;\n    for (int i = 0; i < nums.length; i++) {\n        if (nums[i] % 2 == 0) soma += nums[i];\n    }\n    return soma;" },
+                Tests = new[] { "somaPares({1, 2, 3, 4}) → 6", "somaPares({}) → 0", "somaPares({7, 9}) → 0", "somaPares({2, 8, 3}) → 10" },
+                Harness = "{body}\n= __ret",
+                Cases = new[] { "somaPares({1, 2, 3, 4}) | nums = [1, 2, 3, 4] | 6", "somaPares({}) | nums = [] | 0", "somaPares({7, 9}) | nums = [7, 9] | 0", "somaPares({2, 8, 3}) | nums = [2, 8, 3] | 10" },
+                Explanation = "n % 2 é o resto da divisão por 2: dá 0 nos pares. O acumulador começa em 0 e recebe += (soma), não = (que só guardaria o último par).",
+            },
+            new CodePuzzle
+            {
+                Id = "escreve_senha", Kind = PuzzleKind.WriteCode, Client = "App de Namoro Miau Match", Language = "C#", Tier = 2, Reward = 400, Energy = 30,
+                Brief = "\"Senha forte = pelo menos 8 caracteres E pelo menos um número. Hoje aceita 'gato' como senha!\"",
+                Lines = new[]
+                {
+                    "static bool SenhaForte(string s)",
+                    "{",
+                    "    // escreva aqui: 8+ caracteres e pelo menos um dígito",
+                    "    return true;",
+                    "}",
+                },
+                BugLine = 2, BodyLines = 2,
+                Fixes = new[]
+                {
+                    "    if (s.Length < 8) return false;\n    foreach (char c in s)\n    {\n        if (char.IsDigit(c)) return true;\n    }\n    return false;",
+                    "    if (s.Length < 8) return false;\n    foreach (char c in s)\n    {\n        if (char.IsDigit(c)) return true;\n        else return false;\n    }\n    return false;",
+                    "    return s.Length > 8;",
+                },
+                Accept = new[] { "    return s.Length >= 8 && s.Any(c => char.IsDigit(c));" },
+                Tests = new[] { "SenhaForte(\"miau1234\") → true", "SenhaForte(\"gatinhos\") → false", "SenhaForte(\"abc1\") → false", "SenhaForte(\"senhaforte9\") → true" },
+                Harness = "{body}\n= __ret",
+                Cases = new[] { "SenhaForte(\"miau1234\") | s = \"miau1234\" | true", "SenhaForte(\"gatinhos\") | s = \"gatinhos\" | false", "SenhaForte(\"abc1\") | s = \"abc1\" | false", "SenhaForte(\"senhaforte9\") | s = \"senhaforte9\" | true" },
+                Explanation = "Só dá para dizer 'não tem número' depois de olhar TODOS os caracteres: o return false fica depois do foreach. Um else return false dentro do laço desiste já no primeiro caractere.",
+            },
+            new CodePuzzle
+            {
+                Id = "escreve_pulapipoca", Kind = PuzzleKind.WriteCode, Client = "Escolinha Pé de Feijão", Language = "Python", Tier = 2, Reward = 380, Energy = 30,
+                Brief = "\"Brincadeira da turma: múltiplo de 3 fala 'Pula', de 5 fala 'Pipoca', dos dois fala 'PulaPipoca'. Senão, fala o número.\"",
+                Lines = new[]
+                {
+                    "def pula_pipoca(n):",
+                    "    # escreva aqui: \"Pula\", \"Pipoca\", \"PulaPipoca\" ou o número em texto",
+                    "    return str(n)",
+                },
+                BugLine = 1, BodyLines = 2,
+                Fixes = new[]
+                {
+                    "    if n % 15 == 0:\n        return \"PulaPipoca\"\n    elif n % 3 == 0:\n        return \"Pula\"\n    elif n % 5 == 0:\n        return \"Pipoca\"\n    return str(n)",
+                    "    if n % 3 == 0:\n        return \"Pula\"\n    elif n % 5 == 0:\n        return \"Pipoca\"\n    elif n % 15 == 0:\n        return \"PulaPipoca\"\n    return str(n)",
+                    "    if n % 15 == 0:\n        return \"PulaPipoca\"\n    elif n % 3 == 0:\n        return \"Pula\"\n    elif n % 5 == 0:\n        return \"Pipoca\"\n    return n",
+                },
+                Accept = new[] { "    if n % 3 == 0 and n % 5 == 0:\n        return \"PulaPipoca\"\n    if n % 3 == 0:\n        return \"Pula\"\n    if n % 5 == 0:\n        return \"Pipoca\"\n    return str(n)" },
+                Tests = new[] { "pula_pipoca(3) → \"Pula\"", "pula_pipoca(10) → \"Pipoca\"", "pula_pipoca(30) → \"PulaPipoca\"", "pula_pipoca(7) → \"7\"" },
+                Harness = "{body}\n= __ret",
+                Cases = new[] { "pula_pipoca(3) | n = 3 | \"Pula\"", "pula_pipoca(10) | n = 10 | \"Pipoca\"", "pula_pipoca(30) | n = 30 | \"PulaPipoca\"", "pula_pipoca(7) | n = 7 | \"7\"" },
+                Explanation = "O caso dos DOIS (múltiplo de 3 e de 5, ou seja, de 15) tem que ser testado primeiro: 30 também é múltiplo de 3, e o 'Pula' ganharia. E o número volta como texto: str(n).",
+            },
+            new CodePuzzle
+            {
+                Id = "escreve_cofrinho", Kind = PuzzleKind.WriteCode, Client = "Cofrinho Digital PoupaGato", Language = "JavaScript", Tier = 3, Reward = 540, Energy = 35,
+                Brief = "\"Quantos meses guardando 'porMes' até chegar na meta? Se porMes for 0 ou menos, devolve -1 (nunca chega).\"",
+                Lines = new[]
+                {
+                    "function mesesParaJuntar(meta, porMes) {",
+                    "  // escreva aqui: conte os meses até o total chegar na meta",
+                    "  return 0;",
+                    "}",
+                },
+                BugLine = 1, BodyLines = 2,
+                Fixes = new[]
+                {
+                    "  if (porMes <= 0) return -1;\n  let total = 0;\n  let meses = 0;\n  while (total < meta) {\n    total += porMes;\n    meses++;\n  }\n  return meses;",
+                    "  let total = 0;\n  let meses = 0;\n  while (total < meta) {\n    total += porMes;\n    meses++;\n  }\n  return meses;",
+                    "  if (porMes <= 0) return -1;\n  let total = 0;\n  let meses = 0;\n  while (total <= meta) {\n    total += porMes;\n    meses++;\n  }\n  return meses;",
+                },
+                Accept = new[] { "  if (porMes <= 0) return -1;\n  return Math.ceil(meta / porMes);" },
+                Tests = new[] { "mesesParaJuntar(300, 100) → 3", "mesesParaJuntar(250, 100) → 3", "mesesParaJuntar(0, 50) → 0", "mesesParaJuntar(100, 0) → -1", "mesesParaJuntar(1000, 300) → 4" },
+                Harness = "{body}\n= __ret",
+                Cases = new[] { "mesesParaJuntar(300, 100) | meta = 300; porMes = 100 | 3", "mesesParaJuntar(250, 100) | meta = 250; porMes = 100 | 3", "mesesParaJuntar(0, 50) | meta = 0; porMes = 50 | 0", "mesesParaJuntar(100, 0) | meta = 100; porMes = 0 | -1", "mesesParaJuntar(1000, 300) | meta = 1000; porMes = 300 | 4" },
+                Explanation = "while repete enquanto a condição for verdadeira. Se porMes for 0, o total nunca cresce e o laço não acaba nunca (o app trava). Por isso a guarda vem ANTES do while.",
+            },
             // ---------- New challenge types (UI plan, etapa 5) ----------
             new CodePuzzle
             {

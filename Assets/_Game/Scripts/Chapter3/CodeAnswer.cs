@@ -21,7 +21,11 @@ namespace ElGato
         }
 
         public static bool Typeable(CodePuzzle p) =>
-            p.Kind == PuzzleKind.FixBug || p.Kind == PuzzleKind.PassTests || p.Kind == PuzzleKind.CompleteLine;
+            p.Kind == PuzzleKind.FixBug || p.Kind == PuzzleKind.PassTests || p.Kind == PuzzleKind.CompleteLine || p.Kind == PuzzleKind.WriteCode;
+
+        // What the player starts editing: the buggy line, or (WriteCode) the starter body of the function.
+        public static string Original(CodePuzzle p) =>
+            p.Kind == PuzzleKind.WriteCode ? string.Join("\n", p.Lines.Skip(p.BugLine).Take(p.BodyLines)) : p.Lines[p.BugLine];
 
         static string Lang(string language)
         {
@@ -36,6 +40,15 @@ namespace ElGato
         {
             if (line == null) return "";
             var lang = Lang(language);
+            if (line.IndexOf('\n') >= 0)
+            {
+                // Several lines: each one normalized; in Python the (relative) indentation is part of the meaning.
+                var rows = line.Replace("\r", "").Replace("\t", "    ").Split('\n')
+                    .Select(l => (ind: l.Length - l.TrimStart().Length, norm: Normalize(l, language))).Where(r => r.norm.Length > 0).ToList();
+                if (rows.Count == 0) return "";
+                int min = rows.Min(r => r.ind);
+                return string.Join("\n", rows.Select(r => (lang == "python" ? new string('>', (r.ind - min + 2) / 4) : "") + r.norm));
+            }
             bool charQuotes = lang == "c#" || lang == "java";
             string comment = CommentToken(lang);
             var sb = new StringBuilder();
@@ -160,9 +173,9 @@ namespace ElGato
         public static Result Check(CodePuzzle p, string typed, string original)
         {
             var t = Normalize(typed, p.Language);
-            if (t.Length == 0 || t == "____") return new Result { Verdict = Verdict.Empty, Message = "A linha está vazia. Escreva o código que vai nela.", WrongFix = -1 };
+            if (t.Length == 0 || t == "____") return new Result { Verdict = Verdict.Empty, Message = p.Kind == PuzzleKind.WriteCode ? "Só tem comentário aí. Escreva o código da função." : "A linha está vazia. Escreva o código que vai nela.", WrongFix = -1 };
             if (Accepts(p, typed)) return new Result { Verdict = Verdict.Pass, WrongFix = -1 };
-            if (t == Normalize(original, p.Language)) return new Result { Verdict = Verdict.Unchanged, Message = "Nada mudou: é a mesma linha com o bug. Edite e teste de novo.", WrongFix = -1 };
+            if (t == Normalize(original, p.Language)) return new Result { Verdict = Verdict.Unchanged, Message = p.Kind == PuzzleKind.WriteCode ? "Nada mudou: a função ainda está pela metade. Escreva o código e teste." : "Nada mudou: é a mesma linha com o bug. Edite e teste de novo.", WrongFix = -1 };
             // Lines that continue a statement from another line (an open "(" above) can't be checked alone.
             var syntax = SyntaxError(original, p.Language) == null ? SyntaxError(typed, p.Language) : null;
             if (syntax != null) return new Result { Verdict = Verdict.Syntax, Message = $"Erro de sintaxe: {syntax}.", WrongFix = -1 };
@@ -181,7 +194,7 @@ namespace ElGato
                         ? $"{first.Label} deu erro: {first.Got}"
                         : $"{first.Label}: esperava {first.Expected}, veio {first.Got}.";
                 // Didn't even run (syntax, unknown name or method): reported, but not counted as a failed delivery.
-                bool NotRun(string g) => g != null && (g.StartsWith("SyntaxError") || g.StartsWith("NameError") || g.StartsWith("AttributeError"));
+                bool NotRun(string g) => g != null && (g.StartsWith("SyntaxError") || g.StartsWith("IndentationError") || g.StartsWith("NameError") || g.StartsWith("AttributeError"));
                 if (wrong < 0 && runs.Where(r => !r.Pass).All(r => NotRun(r.Got)))
                     return new Result { Verdict = Verdict.Syntax, WrongFix = -1, Cases = runs,
                         Message = (first.Got.StartsWith("SyntaxError") ? "Erro de sintaxe: " + first.Got.Replace("SyntaxError: ", "") : "Erro ao rodar: " + first.Got) + "." };

@@ -4,22 +4,23 @@ using UnityEngine.UI;
 
 namespace ElGato
 {
-    // A single-line TextMeshPro input built in code (the project has no prefab for it).
+    // A TextMeshPro input built in code (the project has no prefab for it): one line, or a small code area.
     public static class CodeField
     {
-        public static TMP_InputField Create(Transform parent, string name, float size, Color bg, Color fg, string placeholder, bool mono)
+        public static TMP_InputField Create(Transform parent, string name, float size, Color bg, Color fg, string placeholder, bool mono, bool multiLine = false)
         {
             var root = UIKit.Panel(parent, name, bg, 10);
             var viewport = UIKit.Node("Text Area", root.transform);
-            UIKit.Stretch(viewport, 14, 14, 4, 4);
+            UIKit.Stretch(viewport, 14, 14, multiLine ? 10 : 4, multiLine ? 10 : 4);
             viewport.gameObject.AddComponent<RectMask2D>();
 
-            var ph = UIKit.Label(viewport, placeholder, size, PeixeCode.WithAlpha(fg, 0.45f), TextAlignmentOptions.Left, FontStyles.Italic);
+            var align = multiLine ? TextAlignmentOptions.TopLeft : TextAlignmentOptions.Left;
+            var ph = UIKit.Label(viewport, placeholder, size, PeixeCode.WithAlpha(fg, 0.45f), align, FontStyles.Italic);
             UIKit.Stretch(ph.rectTransform);
             ph.textWrappingMode = TextWrappingModes.NoWrap;
             ph.raycastTarget = false;
 
-            var text = UIKit.Label(viewport, "", size, fg, TextAlignmentOptions.Left);
+            var text = UIKit.Label(viewport, "", size, fg, align);
             UIKit.Stretch(text.rectTransform);
             text.textWrappingMode = TextWrappingModes.NoWrap;
             text.richText = false;
@@ -33,7 +34,7 @@ namespace ElGato
             field.fontAsset = text.font;
             field.pointSize = size;
             field.richText = false;
-            field.lineType = TMP_InputField.LineType.SingleLine;
+            field.lineType = multiLine ? TMP_InputField.LineType.MultiLineNewline : TMP_InputField.LineType.SingleLine;
             field.caretColor = PeixeCode.Cyan;
             field.caretWidth = 3;
             field.customCaretColor = true;

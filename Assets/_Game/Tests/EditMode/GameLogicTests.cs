@@ -79,7 +79,7 @@ namespace ElGato.Tests
                 Assert.IsTrue(ids.Add(p.Id), $"id repetido: {p.Id}");
                 Assert.AreEqual(3, p.Fixes.Length, $"{p.Id}: precisa de 3 correções");
                 Assert.That(p.BugLine, Is.InRange(0, p.Lines.Length - 1), $"{p.Id}: linha do bug fora do código");
-                Assert.IsFalse(string.IsNullOrWhiteSpace(p.Lines[p.BugLine]), $"{p.Id}: a linha do bug está vazia");
+                Assert.IsFalse(string.IsNullOrWhiteSpace(CodeAnswer.Original(p)), $"{p.Id}: a linha do bug está vazia");
                 Assert.That(p.Tier, Is.InRange(0, GameData.TierNames.Length - 1), $"{p.Id}: nível inválido");
                 Assert.Greater(p.Reward, 0);
                 Assert.Greater(p.Energy, 0);
@@ -104,12 +104,18 @@ namespace ElGato.Tests
                         Assert.AreEqual(p.Lines.Length, p.Lines.Distinct().Count(), $"{p.Id}: linhas repetidas deixam a ordem ambígua");
                         break;
                     case PuzzleKind.CompleteLine:
-                        StringAssert.Contains("____", p.Lines[p.BugLine], $"{p.Id}: a linha a completar precisa do ____");
+                        StringAssert.Contains("____", CodeAnswer.Original(p), $"{p.Id}: a linha a completar precisa do ____");
                         Assert.IsFalse(p.Fixes.Any(f => f.Contains("____")), p.Id);
                         break;
                     case PuzzleKind.PassTests:
                         Assert.IsNotNull(p.Tests, p.Id);
                         Assert.GreaterOrEqual(p.Tests.Length, 2, $"{p.Id}: pelo menos 2 testes");
+                        break;
+                    case PuzzleKind.WriteCode:
+                        Assert.IsNotNull(p.Tests, p.Id);
+                        Assert.IsTrue(CodeEval.HasCases(p), $"{p.Id}: escrever função sempre roda os testes");
+                        Assert.GreaterOrEqual(p.BodyLines, 1, p.Id);
+                        Assert.IsTrue(p.Fixes[0].Contains("\n"), $"{p.Id}: a resposta certa tem várias linhas");
                         break;
                     case PuzzleKind.Refactor:
                         Assert.IsTrue(p.Fixes.All(f => f.Contains("\n")), $"{p.Id}: cada versão tem mais de uma linha");
@@ -702,14 +708,14 @@ namespace ElGato.Tests
                 Assert.IsTrue(CodeAnswer.Accepts(p, "   " + p.Fixes[0].Trim() + "   "), $"{p.Id}: espaços e indentação não importam");
                 for (int i = 1; i < p.Fixes.Length; i++)
                     Assert.IsFalse(CodeAnswer.Accepts(p, p.Fixes[i]), $"{p.Id}: a opção errada {i} não pode ser aceita");
-                Assert.IsFalse(CodeAnswer.Accepts(p, p.Lines[p.BugLine]), $"{p.Id}: a linha com bug não pode ser aceita");
+                Assert.IsFalse(CodeAnswer.Accepts(p, CodeAnswer.Original(p)), $"{p.Id}: a linha com bug não pode ser aceita");
                 if (p.Accept != null)
                     foreach (var a in p.Accept)
                         if (!a.Contains("\"*\"") && !a.Contains("§"))
                             Assert.IsTrue(CodeAnswer.Accepts(p, a), $"{p.Id}: alternativa aceita: {a}");
-                Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(p, p.Fixes[0], p.Lines[p.BugLine]).Verdict, p.Id);
+                Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(p, p.Fixes[0], CodeAnswer.Original(p)).Verdict, p.Id);
                 if (p.Kind != PuzzleKind.CompleteLine)
-                    Assert.AreEqual(CodeAnswer.Verdict.Unchanged, CodeAnswer.Check(p, p.Lines[p.BugLine], p.Lines[p.BugLine]).Verdict, $"{p.Id}: linha sem mudança é avisada, não punida");
+                    Assert.AreEqual(CodeAnswer.Verdict.Unchanged, CodeAnswer.Check(p, CodeAnswer.Original(p), CodeAnswer.Original(p)).Verdict, $"{p.Id}: linha sem mudança é avisada, não punida");
             }
         }
 
@@ -779,12 +785,12 @@ namespace ElGato.Tests
                 Assert.IsTrue(right.All(r => r.Pass), $"{p.Id}: a correção certa passa em todos os testes ({string.Join("; ", right.Where(r => !r.Pass).Select(r => r.Label + " → " + r.Got))})");
                 for (int i = 1; i < p.Fixes.Length; i++)
                     Assert.IsFalse(CodeEval.RunCases(p, p.Fixes[i]).All(r => r.Pass), $"{p.Id}: a opção errada {i} falha em algum teste");
-                Assert.IsFalse(CodeEval.RunCases(p, p.Lines[p.BugLine]).All(r => r.Pass), $"{p.Id}: a linha original falha em algum teste");
+                Assert.IsFalse(CodeEval.RunCases(p, CodeAnswer.Original(p)).All(r => r.Pass), $"{p.Id}: a linha original falha em algum teste");
                 if (p.Accept != null)
                     foreach (var a in p.Accept.Where(a => !a.Contains("\"*\"") && !a.Contains("§")))
                         Assert.IsTrue(CodeEval.RunCases(p, a).All(r => r.Pass), $"{p.Id}: alternativa '{a}' passa nos testes");
                 if (p.Tests != null) Assert.AreEqual(p.Tests.Length, p.Cases.Length, $"{p.Id}: um teste mostrado para cada teste rodado");
-                Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(p, p.Fixes[0], p.Lines[p.BugLine]).Verdict, p.Id);
+                Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(p, p.Fixes[0], CodeAnswer.Original(p)).Verdict, p.Id);
             }
             Assert.GreaterOrEqual(withCases, 28, "boa parte dos freelas (e pedidos extras) roda os testes de verdade");
         }
@@ -806,6 +812,34 @@ namespace ElGato.Tests
             var vet = GameData.Puzzles.First(p => p.Id == "veterinario");
             Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(vet, "if (status.startsWith(\"pa\") && status.length == 4) {", vet.Lines[1]).Verdict);
             Assert.IsTrue(Progress.D != null && !new Progress.Data().duck, "pato começa sem dono");
+        }
+
+        [Test]
+        public void WriteCode_BlocksRunLikeTheRealLanguage()
+        {
+            CodePuzzle P(string id) => GameData.Puzzles.First(p => p.Id == id);
+            var gatos = P("escreve_gatos");
+            var o = CodeAnswer.Original(gatos);
+            // Indentation is meaning in Python: return inside the for stops at the first animal.
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, CodeAnswer.Check(gatos, "    total = 0\n    for a in animais:\n        if a == 'gato':\n            total += 1\n        return total", o).Verdict);
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(gatos, "    n = 0\n    for a in animais:\n        if a != 'gato': continue\n        n = n + 1\n    return n", o).Verdict, "continue e if de uma linha");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(gatos, "total = 0\nfor a in animais:\n    if a == \"gato\":\n        total += 1\nreturn total", o).Verdict, "sem o recuo da função também vale");
+            Assert.AreEqual(CodeAnswer.Verdict.Syntax, CodeAnswer.Check(gatos, "    total = 0\n    for a in animais:\n    total += 1\n    return total", o).Verdict, "bloco sem recuo: erro, sem punir");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(gatos, "    i = 0\n    total = 0\n    while i < len(animais):\n        if animais[i] == \"gato\":\n            total += 1\n        i += 1\n    return total", o).Verdict, "while");
+            var brinde = P("escreve_brinde");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(brinde, "if (compras >= 10) return \"sorvete\";\nif (compras >= 5) return \"cobertura\";\nreturn \"nada\";", CodeAnswer.Original(brinde)).Verdict, "if sem chaves");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(brinde, "  let premio = \"nada\";\n  if (compras >= 5) premio = \"cobertura\";\n  if (compras >= 10) {\n    premio = \"sorvete\";\n  }\n  return premio;", CodeAnswer.Original(brinde)).Verdict);
+            var r = CodeAnswer.Check(brinde, "  if (compras >= 5) {\n    return \"cobertura\";\n  } else {\n    return \"sorvete\";\n  }", CodeAnswer.Original(brinde));
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, r.Verdict);
+            StringAssert.Contains("brinde(12)", r.Message);
+            var cofre = P("escreve_cofrinho");
+            r = CodeAnswer.Check(cofre, "  let t = 0, m = 0;\n  while (t < meta) { t += porMes; m++; }\n  return m;", CodeAnswer.Original(cofre));
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, r.Verdict, "sem a guarda o laço nunca acaba (e não trava o jogo)");
+            var java = P("escreve_pares");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(java, "int s = 0;\nfor (int i = 0; i < nums.length; i++)\n    if (nums[i] % 2 == 0)\n        s += nums[i];\nreturn s;", CodeAnswer.Original(java)).Verdict);
+            var senha = P("escreve_senha");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(senha, "bool temNumero = false;\nforeach (var c in s)\n{\n    if (char.IsDigit(c)) { temNumero = true; break; }\n}\nreturn s.Length >= 8 && temNumero;", CodeAnswer.Original(senha)).Verdict, "break");
+            Assert.AreEqual(CodeAnswer.Verdict.Unchanged, CodeAnswer.Check(senha, CodeAnswer.Original(senha), CodeAnswer.Original(senha)).Verdict);
         }
 
         [Test]
