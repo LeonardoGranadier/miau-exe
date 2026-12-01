@@ -1287,6 +1287,7 @@ namespace ElGato
                     throw new EvalError($"AttributeError: {ns.Name} não tem '{name}'");
                 }
                 if (t == null) throw new EvalError($"NullReferenceException: '.{name}()' em null");
+                if (IsNum(t) && name == "toFixed") return D(t).ToString("F" + (a.Length > 0 ? (int)D(A(0)) : 0), Inv); // JS: a STRING
                 if (t is string s)
                 {
                     switch (name)

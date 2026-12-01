@@ -170,6 +170,19 @@ namespace ElGato
             return null;
         }
 
+        // A review problem with a typed fix, as a one-line FixBug job (run against the issue's Cases).
+        public static CodePuzzle ReviewFix(CodePuzzle p, int issue)
+        {
+            var i = p.Issues[issue];
+            if (i.Fix == null) return null;
+            return new CodePuzzle
+            {
+                Id = p.Id + "#" + issue, Kind = PuzzleKind.FixBug, Client = p.Client, Language = p.Language, Tier = p.Tier,
+                Lines = p.Lines, BugLine = i.Line, Fixes = new[] { i.Fix }, Accept = i.Accept, Harness = i.Harness, Cases = i.Cases,
+                Explanation = i.Comments[0],
+            };
+        }
+
         public static Result Check(CodePuzzle p, string typed, string original)
         {
             var t = Normalize(typed, p.Language);

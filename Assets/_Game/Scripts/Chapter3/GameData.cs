@@ -34,6 +34,9 @@ namespace ElGato
         public int Line;
         public string Tag;        // short note shown next to the line once commented
         public string[] Comments; // Comments[0] is the right review comment (shuffled on screen)
+        // Optional typed fix (Digitar mode): the corrected line, run against Cases like a FixBug job.
+        public string Fix, Harness;
+        public string[] Accept, Cases;
     }
 
     // The client's "ah, esqueci!" after the first fix: a second round on the same line, paying +20%.
@@ -971,13 +974,17 @@ namespace ElGato
                 },
                 Issues = new[]
                 {
-                    new ReviewIssue { Line = 4, Tag = "= em vez de ==", Comments = new[]
+                    new ReviewIssue { Line = 4, Tag = "= em vez de ==",
+                        Fix = "    if tosa == True:", Accept = new[] { "    if tosa:" }, Harness = "{line}\n= __cond",
+                        Cases = new[] { "com tosa → cobra | tosa = True | True", "sem tosa → não cobra | tosa = False | False" }, Comments = new[]
                     {
                         "Um = só é atribuição. Para comparar é == (ou só \"if tosa:\").",
                         "O if precisa de parênteses: if (tosa = True):",
                         "True tem que ir entre aspas: \"True\".",
                     } },
-                    new ReviewIssue { Line = 5, Tag = "a soma se perde", Comments = new[]
+                    new ReviewIssue { Line = 5, Tag = "a soma se perde",
+                        Fix = "        preco = preco + 20", Accept = new[] { "        preco += 20" }, Harness = "{line}\n= preco",
+                        Cases = new[] { "banho 30 + tosa | preco = 30 | 50", "banho 45 + tosa | preco = 45 | 65" }, Comments = new[]
                     {
                         "A conta é feita e jogada fora. Faltou guardar: preco = preco + 20.",
                         "O 20 deveria ser 20.0 para dar certo.",
@@ -1039,13 +1046,18 @@ namespace ElGato
                 },
                 Issues = new[]
                 {
-                    new ReviewIssue { Line = 2, Tag = "passa do fim", Comments = new[]
+                    new ReviewIssue { Line = 2, Tag = "passa do fim",
+                        Fix = "    for (int i = 0; i < qtd.length; i++) {", Accept = new[] { "    for (int i = 0; i <= qtd.length - 1; i++) {" },
+                        Harness = "total = 0\n{line}\neach: total += qtd[i]\n= total",
+                        Cases = new[] { "{3, 5, 2} → 10 | qtd = [3, 5, 2] | 10", "{7} → 7 | qtd = [7] | 7" }, Comments = new[]
                     {
                         "Com <= o laço vai até qtd.length, que não existe (o último é length - 1). Dá ArrayIndexOutOfBounds. Use <.",
                         "O i deveria começar em 1.",
                         "Faltou o tipo long no total.",
                     } },
-                    new ReviewIssue { Line = 9, Tag = "== em String", Comments = new[]
+                    new ReviewIssue { Line = 9, Tag = "== em String",
+                        Fix = "    return \"esgotado\".equals(status);", Accept = new[] { "    return status.equals(\"esgotado\");" }, Harness = "{line}\n= __ret",
+                        Cases = new[] { "\"esgotado\" vindo do banco → true | status = new String(\"esgotado\") | true", "\"ok\" → false | status = new String(\"ok\") | false" }, Comments = new[]
                     {
                         "Em Java, == compara se é o MESMO objeto, não o texto. Use \"esgotado\".equals(status).",
                         "Faltou o ponto e vírgula depois do return.",
@@ -1113,7 +1125,10 @@ namespace ElGato
                         "Troque o for por while, que é mais rápido.",
                         "v é um nome curto demais, isso deixa o código lento.",
                     } },
-                    new ReviewIssue { Line = 9, Tag = "divide por zero", Comments = new[]
+                    new ReviewIssue { Line = 9, Tag = "divide por zero",
+                        Fix = "    return sum(valores) / len(valores) if valores else 0",
+                        Accept = new[] { "    return 0 if not valores else sum(valores) / len(valores)", "    return sum(valores) / len(valores) if len(valores) > 0 else 0" },
+                        Harness = "{line}\n= __ret", Cases = new[] { "[10, 20] → 15 | valores = [10, 20] | 15", "[] → 0 | valores = [] | 0" }, Comments = new[]
                     {
                         "Se a lista vier vazia, len é 0 e dá ZeroDivisionError. Trate o caso vazio antes (ex.: devolver 0).",
                         "Use // para a divisão dar certo.",
@@ -1142,19 +1157,25 @@ namespace ElGato
                 },
                 Issues = new[]
                 {
-                    new ReviewIssue { Line = 2, Tag = "pula o 1º item", Comments = new[]
+                    new ReviewIssue { Line = 2, Tag = "pula o 1º item",
+                        Fix = "  for (let i = 0; i < itens.length; i++) {", Harness = "total = 0\n{line}\neach: total += itens[i]\n= total",
+                        Cases = new[] { "3 itens → soma os 3 | itens = [10, 20, 5] | 35", "1 item → conta ele | itens = [8] | 8" }, Comments = new[]
                     {
                         "O i começa em 1, então o primeiro item (índice 0) nunca entra na conta. Comece em 0.",
                         "Troque let por var no for.",
                         "Use <= para pegar o último item.",
                     } },
-                    new ReviewIssue { Line = 5, Tag = "= dá desconto a todos", Comments = new[]
+                    new ReviewIssue { Line = 5, Tag = "= dá desconto a todos",
+                        Fix = "  if (cupom === \"MIAU10\") {", Accept = new[] { "  if (cupom == \"MIAU10\") {", "  if (\"MIAU10\" === cupom) {" }, Harness = "{line}\n= __cond",
+                        Cases = new[] { "cupom MIAU10 → desconto | cupom = \"MIAU10\" | true", "sem cupom → sem desconto | cupom = \"\" | false" }, Comments = new[]
                     {
                         "cupom = \"MIAU10\" GUARDA o texto (e ele é verdadeiro): todo mundo ganha desconto. Compare com ===.",
                         "Faltou o else depois do if.",
                         "O cupom deveria estar em minúsculas.",
                     } },
-                    new ReviewIssue { Line = 8, Tag = "toFixed devolve texto", Comments = new[]
+                    new ReviewIssue { Line = 8, Tag = "toFixed devolve texto",
+                        Fix = "  const final = total;", Accept = new[] { "  const final = Math.round(total * 100) / 100;" }, Harness = "{line}\n= final",
+                        Cases = new[] { "total 90 → o número 90 | total = 90 | 90", "total 12.5 → o número 12.5 | total = 12.5 | 12.5" }, Comments = new[]
                     {
                         "toFixed devolve uma string: quem somar depois ganha \"90.00\" + 5 = \"90.005\". Devolva o número e formate só na tela.",
                         "toFixed(2) arredonda para 2 itens.",

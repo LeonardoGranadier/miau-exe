@@ -772,6 +772,33 @@ namespace ElGato.Tests
             Assert.IsEmpty(ForumData.Search("xyzzy qwerty"), "busca sem sentido não acha nada");
         }
 
+        [Test]
+        public void Review_TypedFixesRunTheCodeAndTheBugStillFails()
+        {
+            int fixes = 0;
+            foreach (var p in GameData.Puzzles.Where(p => p.Kind == PuzzleKind.Review))
+                for (int i = 0; i < p.Issues.Length; i++)
+                {
+                    var fp = CodeAnswer.ReviewFix(p, i);
+                    if (fp == null) continue;
+                    fixes++;
+                    string id = $"{p.Id} linha {p.Issues[i].Line + 1}";
+                    Assert.IsTrue(CodeEval.HasCases(fp), $"{id}: a correção digitada roda testes");
+                    Assert.GreaterOrEqual(fp.Cases.Length, 2, id);
+                    var right = CodeEval.RunCases(fp, fp.Fixes[0]);
+                    Assert.IsTrue(right.All(r => r.Pass), $"{id}: a correção passa ({string.Join("; ", right.Where(r => !r.Pass).Select(r => r.Label + " → " + r.Got))})");
+                    Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(fp, fp.Fixes[0], p.Lines[p.Issues[i].Line]).Verdict, id);
+                    foreach (var other in fp.Accept ?? new string[0])
+                        Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(fp, other, p.Lines[p.Issues[i].Line]).Verdict, $"{id}: outra forma certa '{other}'");
+                    var bug = p.Lines[p.Issues[i].Line];
+                    Assert.IsFalse(CodeEval.RunCases(fp, bug).All(r => r.Pass), $"{id}: a linha com o problema falha em algum teste");
+                }
+            Assert.GreaterOrEqual(fixes, 8, "várias linhas de review podem ser corrigidas digitando");
+            var carrinho = CodeAnswer.ReviewFix(GameData.Puzzles.First(p => p.Id == "revisa_carrinho"), 2);
+            var fixedTwo = CodeEval.RunCases(carrinho, "  const final = total.toFixed(2);");
+            Assert.AreEqual("\"90.00\"", fixedTwo[0].Got, "toFixed devolve texto, como no JavaScript de verdade");
+        }
+
         static IEnumerable<CodePuzzle> WithTwists(IEnumerable<CodePuzzle> ps)
         {
             foreach (var p in ps)
