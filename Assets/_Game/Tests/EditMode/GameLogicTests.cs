@@ -117,6 +117,21 @@ namespace ElGato.Tests
                         Assert.GreaterOrEqual(p.BodyLines, 1, p.Id);
                         Assert.IsTrue(p.Fixes[0].Contains("\n"), $"{p.Id}: a resposta certa tem várias linhas");
                         break;
+                    case PuzzleKind.Review:
+                        Assert.IsNotNull(p.Issues, p.Id);
+                        Assert.GreaterOrEqual(p.Issues.Length, 2, $"{p.Id}: uma revisão tem pelo menos 2 problemas");
+                        Assert.IsFalse(CodeAnswer.Typeable(p), $"{p.Id}: revisão não é digitada");
+                        Assert.AreEqual(p.Issues.Length, p.Issues.Select(i => i.Line).Distinct().Count(), $"{p.Id}: dois problemas na mesma linha");
+                        foreach (var issue in p.Issues)
+                        {
+                            Assert.That(issue.Line, Is.InRange(0, p.Lines.Length - 1), $"{p.Id}: problema fora do código");
+                            Assert.IsFalse(string.IsNullOrWhiteSpace(p.Lines[issue.Line]), $"{p.Id}: linha vazia não dá para marcar");
+                            Assert.IsNotEmpty(issue.Tag, p.Id);
+                            Assert.AreEqual(3, issue.Comments.Length, $"{p.Id}: 3 comentários por problema");
+                            Assert.AreEqual(3, issue.Comments.Distinct().Count(), $"{p.Id}: comentários repetidos");
+                        }
+                        Assert.Less(p.Issues.Length, p.Lines.Count(l => l.Trim().Length > 0), $"{p.Id}: precisa ter linhas sem problema também");
+                        break;
                     case PuzzleKind.Refactor:
                         Assert.IsTrue(p.Fixes.All(f => f.Contains("\n")), $"{p.Id}: cada versão tem mais de uma linha");
                         Assert.Less(p.Fixes[0].Split('\n').Length, p.Lines.Length, $"{p.Id}: a versão certa é mais curta");

@@ -5,7 +5,7 @@ namespace ElGato
     //  PassTests: like FixBug, with the client's tests shown (failing, then passing). OrderLines: click the lines in
     //  the right order. Refactor: pick the cleaner version that keeps the same result (Fixes hold whole versions, "\n" separated).
     //  WriteCode: the function is half-written; write its body (BodyLines lines from BugLine on are the starter), several lines.
-    public enum PuzzleKind { FixBug, CompleteLine, PassTests, OrderLines, Refactor, WriteCode }
+    public enum PuzzleKind { FixBug, CompleteLine, PassTests, OrderLines, Refactor, WriteCode, Review }
 
     // A freelance job: real code with one buggy line and three candidate fixes.
     public class CodePuzzle
@@ -25,6 +25,15 @@ namespace ElGato
         public Twist Twist;
         public string[] Accept; // other correct ways to write the line when the player types it (see CodeAnswer)
         public string Explanation;
+        public ReviewIssue[] Issues; // Review: the lines with problems, in reading order
+    }
+
+    // Review: one problem in someone else's code. The player finds the line, then picks the comment that explains it.
+    public class ReviewIssue
+    {
+        public int Line;
+        public string Tag;        // short note shown next to the line once commented
+        public string[] Comments; // Comments[0] is the right review comment (shuffled on screen)
     }
 
     // The client's "ah, esqueci!" after the first fix: a second round on the same line, paying +20%.
@@ -945,7 +954,225 @@ namespace ElGato
                 },
                 Explanation = "sum(1 for ...) soma 1 para cada número par: é a mesma contagem, numa linha. Somar n somaria os VALORES dos pares (não a quantidade), e len // 2 só chuta metade da lista.",
             },
+            // ---------- Code review: the client sends code someone else wrote; mark each problem and comment it ----------
+            Review(new CodePuzzle
+            {
+                Id = "revisa_banho", Client = "Pet Shop Bigode", Language = "Python", Tier = 0, Reward = 130, Energy = 20,
+                Brief = "\"Meu sobrinho fez o preço do banho e disse que está pronto. Revisa antes de eu usar? Tem 2 problemas.\"",
+                Lines = new[]
+                {
+                    "def preco_banho(peso, tosa):",
+                    "    preco = 30",
+                    "    if peso > 10:",
+                    "        preco = preco + 15",
+                    "    if tosa = True:",
+                    "        preco + 20",
+                    "    return preco",
+                },
+                Issues = new[]
+                {
+                    new ReviewIssue { Line = 4, Tag = "= em vez de ==", Comments = new[]
+                    {
+                        "Um = só é atribuição. Para comparar é == (ou só \"if tosa:\").",
+                        "O if precisa de parênteses: if (tosa = True):",
+                        "True tem que ir entre aspas: \"True\".",
+                    } },
+                    new ReviewIssue { Line = 5, Tag = "a soma se perde", Comments = new[]
+                    {
+                        "A conta é feita e jogada fora. Faltou guardar: preco = preco + 20.",
+                        "O 20 deveria ser 20.0 para dar certo.",
+                        "Faltou um print(preco) aqui.",
+                    } },
+                },
+                Explanation = "Revisar é ler o código como o computador lê: \"=\" guarda um valor e \"==\" compara. E uma conta solta (preco + 20) é calculada e esquecida se ninguém guarda o resultado.",
+            }),
+            Review(new CodePuzzle
+            {
+                Id = "revisa_login", Client = "Loja Gatonet", Language = "JavaScript", Tier = 1, Reward = 230, Energy = 25,
+                Brief = "\"O dev antigo fez o login da loja. Funciona! Mas quero uma revisão antes de publicar. Achei 2 coisas estranhas.\"",
+                Lines = new[]
+                {
+                    "const SENHA_ADMIN = \"gato123\";",
+                    "",
+                    "function login(usuario, senha) {",
+                    "  if (usuario === \"admin\" && senha === SENHA_ADMIN) {",
+                    "    return true;",
+                    "  }",
+                    "  console.log(\"senha errada: \" + senha);",
+                    "  return false;",
+                    "}",
+                },
+                Issues = new[]
+                {
+                    new ReviewIssue { Line = 0, Tag = "senha no código", Comments = new[]
+                    {
+                        "A senha está escrita no código: quem abrir o arquivo (ou o GitHub) vê. Guarde fora do código e com hash.",
+                        "Troque const por let, senão a senha não pode mudar.",
+                        "A senha é curta: coloque mais números nela.",
+                    } },
+                    new ReviewIssue { Line = 6, Tag = "senha no log", Comments = new[]
+                    {
+                        "Nunca escreva a senha no log: quem lê os logs descobre a senha das pessoas.",
+                        "Use console.error em vez de console.log.",
+                        "Faltou um return antes do console.log.",
+                    } },
+                },
+                Explanation = "Código que funciona ainda pode ser perigoso. Segredo não fica no código-fonte, e senha digitada não vai para log nenhum, nem quando está errada (as pessoas erram por uma letra).",
+            }),
+            Review(new CodePuzzle
+            {
+                Id = "revisa_estoque", Client = "Aquário do Seu Bagre", Language = "Java", Tier = 1, Reward = 240, Energy = 25,
+                Brief = "\"O sistema de estoque às vezes trava e às vezes diz que nada acabou. Revisa o código do estagiário? São 2 problemas.\"",
+                Lines = new[]
+                {
+                    "public int totalEstoque(int[] qtd) {",
+                    "    int total = 0;",
+                    "    for (int i = 0; i <= qtd.length; i++) {",
+                    "        total += qtd[i];",
+                    "    }",
+                    "    return total;",
+                    "}",
+                    "",
+                    "public boolean acabou(String status) {",
+                    "    return status == \"esgotado\";",
+                    "}",
+                },
+                Issues = new[]
+                {
+                    new ReviewIssue { Line = 2, Tag = "passa do fim", Comments = new[]
+                    {
+                        "Com <= o laço vai até qtd.length, que não existe (o último é length - 1). Dá ArrayIndexOutOfBounds. Use <.",
+                        "O i deveria começar em 1.",
+                        "Faltou o tipo long no total.",
+                    } },
+                    new ReviewIssue { Line = 9, Tag = "== em String", Comments = new[]
+                    {
+                        "Em Java, == compara se é o MESMO objeto, não o texto. Use \"esgotado\".equals(status).",
+                        "Faltou o ponto e vírgula depois do return.",
+                        "boolean não pode ser devolvido por um return.",
+                    } },
+                },
+                Explanation = "Listas começam no 0, então o último índice é length - 1. E em Java texto se compara com equals(): == só diz se são o mesmo objeto na memória, e um texto vindo do banco quase nunca é.",
+            }),
+            Review(new CodePuzzle
+            {
+                Id = "revisa_pacientes", Client = "Clínica Veterinária Bigodes", Language = "C#", Tier = 2, Reward = 420, Energy = 30,
+                Brief = "\"A busca de pacientes ficou lenta e um cliente digitou umas coisas estranhas no campo de nome. Revisa? 2 problemas.\"",
+                Lines = new[]
+                {
+                    "public List<Pet> Buscar(string nome)",
+                    "{",
+                    "    var sql = \"SELECT * FROM pets WHERE nome = '\" + nome + \"'\";",
+                    "    var pets = db.Query<Pet>(sql);",
+                    "    var resultado = new List<Pet>();",
+                    "    foreach (var p in db.Query<Pet>(\"SELECT * FROM pets\"))",
+                    "        if (p.Ativo && pets.Contains(p))",
+                    "            resultado.Add(p);",
+                    "    return resultado;",
+                    "}",
+                },
+                Issues = new[]
+                {
+                    new ReviewIssue { Line = 2, Tag = "injeção de SQL", Comments = new[]
+                    {
+                        "Colar o texto do usuário dentro do SQL abre injeção de SQL (nome = \"' OR 1=1 --\"). Use parâmetro: WHERE nome = @nome.",
+                        "Use aspas duplas no SQL em vez de simples.",
+                        "SELECT * é proibido em C#.",
+                    } },
+                    new ReviewIssue { Line = 5, Tag = "busca a tabela inteira", Comments = new[]
+                    {
+                        "Traz TODOS os pets do banco para filtrar na memória. Filtre no próprio SQL: WHERE nome = @nome AND ativo = 1.",
+                        "foreach não funciona com List, troque por for.",
+                        "Faltou as chaves { } no foreach.",
+                    } },
+                },
+                Explanation = "Dado do usuário nunca entra colado no SQL: vai como parâmetro, e o banco trata como texto. E quem filtra é o banco: buscar a tabela toda para filtrar no código fica mais lento a cada pet novo.",
+            }),
+            Review(new CodePuzzle
+            {
+                Id = "revisa_vips", Client = "Sushi do Gato Preto", Language = "Python", Tier = 2, Reward = 400, Energy = 30,
+                Brief = "\"Com 50 mil pedidos, o relatório de VIPs demora 10 minutos e às vezes quebra. Revisa? São 2 problemas.\"",
+                Lines = new[]
+                {
+                    "def pedidos_vip(pedidos, vips):",
+                    "    resultado = []",
+                    "    for p in pedidos:",
+                    "        for v in vips:",
+                    "            if p[\"cliente\"] == v:",
+                    "                resultado.append(p)",
+                    "    return resultado",
+                    "",
+                    "def ticket_medio(valores):",
+                    "    return sum(valores) / len(valores)",
+                },
+                Issues = new[]
+                {
+                    new ReviewIssue { Line = 3, Tag = "laço dentro de laço", Comments = new[]
+                    {
+                        "Para cada pedido percorre a lista inteira de VIPs. Transforme vips em set e use \"if p['cliente'] in vips_set\".",
+                        "Troque o for por while, que é mais rápido.",
+                        "v é um nome curto demais, isso deixa o código lento.",
+                    } },
+                    new ReviewIssue { Line = 9, Tag = "divide por zero", Comments = new[]
+                    {
+                        "Se a lista vier vazia, len é 0 e dá ZeroDivisionError. Trate o caso vazio antes (ex.: devolver 0).",
+                        "Use // para a divisão dar certo.",
+                        "sum não funciona com listas de números decimais.",
+                    } },
+                },
+                Explanation = "Um for dentro de outro multiplica o trabalho: 50 mil pedidos × mil VIPs = 50 milhões de comparações. Um set responde \"está aqui?\" de uma vez. E toda divisão pergunta: e se o divisor for zero?",
+            }),
+            Review(new CodePuzzle
+            {
+                Id = "revisa_carrinho", Client = "Mercadinho Peixe Fresco", Language = "JavaScript", Tier = 3, Reward = 560, Energy = 35,
+                Brief = "\"Todo mundo ganha desconto, o total sai estranho e um item some da conta. Revisa o carrinho? 3 problemas.\"",
+                Lines = new[]
+                {
+                    "function totalCarrinho(itens, cupom) {",
+                    "  let total = 0;",
+                    "  for (let i = 1; i < itens.length; i++) {",
+                    "    total += itens[i].preco * itens[i].qtd;",
+                    "  }",
+                    "  if (cupom = \"MIAU10\") {",
+                    "    total = total * 0.9;",
+                    "  }",
+                    "  const final = total.toFixed(2);",
+                    "  return final;",
+                    "}",
+                },
+                Issues = new[]
+                {
+                    new ReviewIssue { Line = 2, Tag = "pula o 1º item", Comments = new[]
+                    {
+                        "O i começa em 1, então o primeiro item (índice 0) nunca entra na conta. Comece em 0.",
+                        "Troque let por var no for.",
+                        "Use <= para pegar o último item.",
+                    } },
+                    new ReviewIssue { Line = 5, Tag = "= dá desconto a todos", Comments = new[]
+                    {
+                        "cupom = \"MIAU10\" GUARDA o texto (e ele é verdadeiro): todo mundo ganha desconto. Compare com ===.",
+                        "Faltou o else depois do if.",
+                        "O cupom deveria estar em minúsculas.",
+                    } },
+                    new ReviewIssue { Line = 8, Tag = "toFixed devolve texto", Comments = new[]
+                    {
+                        "toFixed devolve uma string: quem somar depois ganha \"90.00\" + 5 = \"90.005\". Devolva o número e formate só na tela.",
+                        "toFixed(2) arredonda para 2 itens.",
+                        "const não pode receber o resultado de uma função.",
+                    } },
+                },
+                Explanation = "Três clássicos: começar a contar do 1, usar = no lugar de === (o if fica sempre verdadeiro) e misturar número com texto. Na revisão, leia cada linha perguntando \"e se...?\".",
+            }),
         };
+
+        // Review puzzles keep BugLine/Fixes pointing at the first problem, so code that reads them still works.
+        static CodePuzzle Review(CodePuzzle p)
+        {
+            p.Kind = PuzzleKind.Review;
+            p.BugLine = p.Issues[0].Line;
+            p.Fixes = p.Issues[0].Comments;
+            return p;
+        }
 
         public static readonly Lesson[] Lessons =
         {

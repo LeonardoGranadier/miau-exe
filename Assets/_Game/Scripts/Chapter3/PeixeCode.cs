@@ -71,6 +71,29 @@ namespace ElGato
         bool Block => Kind == PuzzleKind.Refactor || Kind == PuzzleKind.WriteCode; // choices are whole multi-line versions
         bool HasTests => (Kind == PuzzleKind.PassTests || Kind == PuzzleKind.WriteCode) && _p.Tests != null;
         string _pendingInsert;    // WriteCode: indentation to add after Enter (auto-indent)
+        // Review: which problems already got their comment, and the one being commented now.
+        readonly HashSet<int> _reviewed = new HashSet<int>();
+        int _activeIssue = -1;
+        float _sideW;
+        bool IsReview => Kind == PuzzleKind.Review && _p.Issues != null;
+        string[] Choices => IsReview && _activeIssue >= 0 ? _p.Issues[_activeIssue].Comments : _p.Fixes;
+        int IssueAt(int line) { if (!IsReview) return -1; for (int i = 0; i < _p.Issues.Length; i++) if (_p.Issues[i].Line == line) return i; return -1; }
+        // The line hints and the duck point at: the bug, or in a review the next problem still to comment.
+        int TargetLine
+        {
+            get
+            {
+                if (!IsReview) return _p.BugLine;
+                for (int i = 0; i < _p.Issues.Length; i++) if (!_reviewed.Contains(i)) return _p.Issues[i].Line;
+                return _p.BugLine;
+            }
+        }
+        string RowText(int i)
+        {
+            string code = Highlight(_lines[i], _p.Language);
+            int issue = IssueAt(i);
+            return issue >= 0 && _reviewed.Contains(issue) ? code + $"  <color=#FBBF6A>◀ <noparse>{_p.Issues[issue].Tag}</noparse></color>" : code;
+        }
 
         // WriteCode: the template with the function body replaced.
         string[] WithBody(string body)
@@ -134,6 +157,7 @@ namespace ElGato
                 case PuzzleKind.CompleteLine: return n == 1 ? "Leia a função" : n == 2 ? "Complete a linha ____" : "Entregue ao cliente";
                 case PuzzleKind.Refactor: return n == 1 ? "Leia (já funciona)" : n == 2 ? "Versão mais limpa, mesmo resultado" : "Entregue ao cliente";
                 case PuzzleKind.PassTests: return n == 1 ? "Ache a linha que falha" : n == 2 ? "Correção que passa nos testes" : "Entregue ao cliente";
+                case PuzzleKind.Review: return n == 1 ? "Marque as linhas com problema" : n == 2 ? "Escolha o comentário certo" : "Envie a review";
                 case PuzzleKind.WriteCode: return n == 1 ? "Leia o pedido" : n == 2 ? "Escolha a função que passa nos testes" : "Entregue ao cliente";
                 default: return n == 1 ? "Encontre a linha com o bug" : n == 2 ? "Escolha a correção certa" : "Entregue ao cliente";
             }
@@ -201,7 +225,7 @@ namespace ElGato
             float top = barH + headH;
 
             // Side panel (task, steps, fixes, hint, deliver). Collapsible so the code gets the room.
-            float sideW = _sideCollapsed ? 64f : Block ? Mathf.Clamp(_body * 24f, 560f, 780f) : Mathf.Clamp(_body * 15f, 420f, 640f);
+            float sideW = _sideW = _sideCollapsed ? 64f : Block || IsReview ? Mathf.Clamp(_body * 24f, 560f, 780f) : Mathf.Clamp(_body * 15f, 420f, 640f);
             _side = UIKit.Panel(_root, "Side", PanelBg, 14).rectTransform;
             _side.anchorMin = new Vector2(1f, 0f);
             _side.anchorMax = new Vector2(1f, 1f);
@@ -250,6 +274,7 @@ namespace ElGato
                 Log("<color=#A8B5C8>" + (Kind == PuzzleKind.OrderLines ? "As linhas estão embaralhadas. Clique na que vem primeiro (ou ↑ ↓ e Enter)." :
                     Kind == PuzzleKind.CompleteLine ? "Falta uma linha (____). Escolha o que vai nela." :
                     Kind == PuzzleKind.Refactor ? "O código funciona, mas está comprido. Escolha a versão mais limpa." :
+                    IsReview ? $"Revisão de código: ache as {_p.Issues.Length} linhas com problema (clique ou ↑ ↓ e Enter). Cada uma pede um comentário." :
                     Kind == PuzzleKind.WriteCode ? (Typing ? $"A função está pela metade. Escreva o corpo dela no editor (Enter = nova linha) e toque em Testar." : "A função está pela metade. Escolha a versão que passa nos testes.") :
                     "Clique na linha com o bug (ou use ↑ ↓ e Enter).") + "</color>");
             }
@@ -272,7 +297,7 @@ namespace ElGato
             var title = UIKit.Label(_sideBody, "TAREFA", _body * 0.85f, Cyan, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             UIKit.TopStretch(title.rectTransform, _body * 1.3f, 0, 0, 50);
             _stepsText = UIKit.Label(_sideBody, "", _body * 0.9f, Text, TextAlignmentOptions.TopLeft);
-            float stepsH = HasTests ? _body * (4.6f + 1.15f * (_p.Tests.Length + 1)) : _body * 4.6f;
+            float stepsH = HasTests ? _body * (4.6f + 1.15f * (_p.Tests.Length + 1)) : IsReview ? _body * 5.8f : _body * 4.6f;
             UIKit.TopStretch(_stepsText.rectTransform, stepsH, _body * 1.5f);
 
             // Fix choices scroll when the screen is small (text is never shrunk to fit).
@@ -311,7 +336,7 @@ namespace ElGato
             drt.pivot = new Vector2(1f, 0f); drt.offsetMin = Vector2.zero; drt.offsetMax = new Vector2(0, _body * 2.4f);
             _deliverButton.interactable = _step >= 3 || Typing;
             if (Typing) _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = "Testar ▶";
-            if (_step >= 3) _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = $"Entregar R$ {PayNow}";
+            if (_step >= 3) _deliverButton.GetComponentInChildren<TextMeshProUGUI>().text = (IsReview ? "Enviar" : "Entregar") + $" R$ {PayNow}";
             if (_step == 2) BuildFixes();
         }
 
@@ -328,6 +353,7 @@ namespace ElGato
             float rowH = _code * 1.55f, gutter = _code * 2.6f;
             int longest = 0;
             foreach (var l in _lines) longest = Mathf.Max(longest, l.Length);
+            if (IsReview) foreach (var issue in _p.Issues) longest = Mathf.Max(longest, _lines[issue.Line].Length + issue.Tag.Length + 4);
             if (EditingRow >= 0) longest = Mathf.Max(longest + 24, 64);
             // WriteCode while typing: the body lines become one code area, EditRows tall.
             bool area = Kind == PuzzleKind.WriteCode && EditingRow >= 0;
@@ -380,7 +406,7 @@ namespace ElGato
                 UIKit.Place(num.rectTransform, new Vector2(0f, 0.5f), new Vector2(_code * 0.9f, 0), new Vector2(_code * 1.3f, rowH), new Vector2(0f, 0.5f));
                 bool inArea = area && i > _p.BugLine && i < _p.BugLine + _p.BodyLines;
                 if (inArea) num.text = "";
-                var code = UIKit.Label(row, inArea ? "" : Highlight(_lines[i], _p.Language), _code, Text, TextAlignmentOptions.Left);
+                var code = UIKit.Label(row, inArea ? "" : RowText(i), _code, Text, TextAlignmentOptions.Left);
                 code.font = Mono;
                 code.textWrappingMode = TextWrappingModes.NoWrap;
                 code.overflowMode = TextOverflowModes.Overflow;
@@ -411,6 +437,7 @@ namespace ElGato
             if (_step != 1) return;
             Focus(index, true);
             if (Kind == PuzzleKind.OrderLines) { PickOrder(index); return; }
+            if (IsReview) { PickReviewLine(index); return; }
             if (index == _p.BugLine)
             {
                 _step = 2;
@@ -429,6 +456,67 @@ namespace ElGato
                 var row = _rows[index];
                 Tween.Run(0.6f, t => { if (row.bg != null) row.bg.color = Palette.WithAlpha(Error, 0.35f * (1f - t)); }, null, true);
             }
+        }
+
+        void PickReviewLine(int index)
+        {
+            int issue = IssueAt(index);
+            if (issue >= 0 && _reviewed.Contains(issue)) return; // already commented
+            if (issue >= 0)
+            {
+                _activeIssue = issue;
+                _fixOrder = null;
+                _step = 2;
+                Sfx.Play("chime", 0.35f);
+                Log($"<color=#A8B5C8>$</color> comentar linha {index + 1}", $"<color=#6EE7A3>✓ Linha {index + 1}: tem problema mesmo.</color> Agora escolha o comentário que explica o porquê.");
+                RefreshRows();
+                RefreshSteps();
+                BuildFixes();
+                return;
+            }
+            _mistakes++;
+            Sfx.Play("buzz", 0.3f);
+            Log($"<color=#A8B5C8>$</color> comentar linha {index + 1}", $"<color=#FF747C>× A linha {index + 1} está ok.</color> Comentário à toa irrita o colega (cada erro reduz um pouco o pagamento).");
+            var row = _rows[index];
+            Tween.Run(0.6f, t => { if (row.bg != null) row.bg.color = Palette.WithAlpha(Error, 0.35f * (1f - t)); }, null, true);
+        }
+
+        void PickComment(int fix, int slot)
+        {
+            var issue = _p.Issues[_activeIssue];
+            if (fix != 0)
+            {
+                _mistakes++;
+                if (slot < _fixButtons.Count)
+                {
+                    _fixButtons[slot].interactable = false;
+                    ((Image)_fixButtons[slot].targetGraphic).color = Palette.WithAlpha(Error, 0.5f);
+                }
+                Sfx.Play("buzz", 0.3f);
+                Log($"<color=#FF747C>× Esse comentário não explica o problema da linha {issue.Line + 1}.</color> Leia de novo o que ela faz.");
+                return;
+            }
+            _reviewed.Add(_activeIssue);
+            _activeIssue = -1;
+            _fixOrder = null;
+            _rows[issue.Line].code.text = RowText(issue.Line);
+            Log($"<color=#FBBF6A>// review, linha {issue.Line + 1}:</color> <noparse>{issue.Comments[0]}</noparse>");
+            if (_reviewed.Count < _p.Issues.Length)
+            {
+                _step = 1;
+                Sfx.Play("tap", 0.5f);
+                Log($"<color=#A8B5C8>{_reviewed.Count} de {_p.Issues.Length} problemas comentados. Procure o próximo.</color>");
+                if (_options != null) for (int i = _options.childCount - 1; i >= 0; i--) Destroy(_options.GetChild(i).gameObject);
+                _fixButtons.Clear();
+                RefreshRows();
+                RefreshSteps();
+                return;
+            }
+            _step = 3;
+            _solvedFrame = Time.frameCount;
+            Sfx.Play("fanfare", 0.4f);
+            Log($"<color=#6EE7A3>✓ Review completa: {_p.Issues.Length} de {_p.Issues.Length} problemas comentados.</color>", "<color=#A8B5C8>Por quê:</color> " + _p.Explanation);
+            Build();
         }
 
         void PickOrder(int index)
@@ -489,6 +577,32 @@ namespace ElGato
             }
             int maxLines = 1;
             foreach (var f in _p.Fixes) maxLines = Mathf.Max(maxLines, f.Split('\n').Length);
+            if (IsReview)
+            {
+                // Comments are sentences: size each button for its wrapped text.
+                float size = _body * 0.85f, inner = Mathf.Max(200f, _sideW - 72f);
+                float y = 0f;
+                for (int k = 0; k < _fixOrder.Count; k++)
+                {
+                    int fix = _fixOrder[k], slot = k;
+                    string text = Choices[fix];
+                    int lines = Mathf.CeilToInt((text.Length + 4) * size * 0.52f / inner);
+                    float bh = Mathf.Max(_body * 2.4f, lines * size * 1.3f + 24f);
+                    var b = UIKit.Button(_options, "", Text, Bar, size, () => PickFix(fix, slot), 12);
+                    UIKit.TopStretch((RectTransform)b.transform, bh, y);
+                    var label = b.GetComponentInChildren<TextMeshProUGUI>();
+                    label.fontStyle = FontStyles.Normal;
+                    label.text = $"<b>{k + 1}.</b> <noparse>{text}</noparse>";
+                    label.alignment = TextAlignmentOptions.Left;
+                    label.textWrappingMode = TextWrappingModes.Normal;
+                    label.enableAutoSizing = false;
+                    UIKit.Stretch(label.rectTransform, 14, 10, 4, 4);
+                    _fixButtons.Add(b);
+                    y += bh + 10f;
+                }
+                _options.sizeDelta = new Vector2(0f, y);
+                return;
+            }
             float h = Block ? _code * 0.7f * 1.35f * maxLines + 24f : Mathf.Max(_body * 2.4f, _code * 0.75f * 2.6f);
             _options.sizeDelta = new Vector2(0f, toggleH + _fixOrder.Count * (h + 10f));
             for (int k = 0; k < _fixOrder.Count; k++)
@@ -514,6 +628,7 @@ namespace ElGato
         void PickFix(int fix, int slot)
         {
             if (_step != 2) return;
+            if (IsReview) { PickComment(fix, slot); return; }
             if (fix == 0)
             {
                 if (!Block && TryTwist(_p.Fixes[0], false)) return;
@@ -854,7 +969,8 @@ namespace ElGato
         {
             Sfx.Play("tap", 0.4f);
             Log("<color=#FBBF6A>Pato:</color> ...", "<color=#A8B5C8>El Gato explica o código, linha por linha, para o patinho de borracha.</color>");
-            for (int i = 0; i <= _p.BugLine && i < _lines.Length; i++)
+            int target = TargetLine;
+            for (int i = 0; i <= target && i < _lines.Length; i++)
             {
                 if (string.IsNullOrWhiteSpace(_lines[i])) continue;
                 if (_step != 1) yield break;
@@ -863,8 +979,8 @@ namespace ElGato
             }
             if (_step != 1) yield break;
             Sfx.Play("chime", 0.4f);
-            Log($"<color=#FBBF6A>Pato: Quack?!</color> Explicando a linha {_p.BugLine + 1} em voz alta, o Gato percebe: <i>\"peraí... isso não faz o que eu disse.\"</i>");
-            Focus(_p.BugLine, true);
+            Log($"<color=#FBBF6A>Pato: Quack?!</color> Explicando a linha {target + 1} em voz alta, o Gato percebe: <i>\"peraí... isso não faz o que eu disse.\"</i>");
+            Focus(target, true);
         }
 
         void Hint()
@@ -879,13 +995,14 @@ namespace ElGato
             else if (_step == 1 && MissionLog.IsDone("mentor_primeiro_bug"))
             {
                 // Reward from Nestor's mentoring in Chapter 2: his hint points at the exact line.
-                _hintText.text = $"Dica do Nestor: olha a linha {_p.BugLine + 1}. Lê o que ela faz com os dados.";
-                Focus(_p.BugLine, true);
+                _hintText.text = $"Dica do Nestor: olha a linha {TargetLine + 1}. Lê o que ela faz com os dados.";
+                Focus(TargetLine, true);
             }
             else if (_step == 1)
             {
-                int from = Mathf.Max(1, _p.BugLine), to = Mathf.Min(_p.Lines.Length, _p.BugLine + 2);
-                _hintText.text = $"Dica: o bug está entre as linhas {from} e {to}. Leia o que cada uma faz com os dados.";
+                int from = Mathf.Max(1, TargetLine), to = Mathf.Min(_p.Lines.Length, TargetLine + 2);
+                _hintText.text = IsReview ? $"Dica: um dos problemas está entre as linhas {from} e {to}. Pergunte \"e se...?\" para cada uma."
+                    : $"Dica: o bug está entre as linhas {from} e {to}. Leia o que cada uma faz com os dados.";
             }
             else if (Typing)
             {
@@ -1002,6 +1119,15 @@ namespace ElGato
                     r.mark.text = $"<color=#6EE7A3>{_order[i] + 1}</color>";
                     continue;
                 }
+                if (IsReview)
+                {
+                    int issue = IssueAt(i);
+                    bool done = issue >= 0 && _reviewed.Contains(issue), active = issue >= 0 && issue == _activeIssue;
+                    r.bg.color = done ? Palette.WithAlpha(Number, 0.12f) : active ? Palette.WithAlpha(Number, 0.14f) : focus ? Palette.WithAlpha(Cyan, 0.1f) : Palette.Clear;
+                    foreach (var strip in r.border) { strip.enabled = active || focus; strip.color = active ? Number : Cyan; }
+                    r.mark.text = done ? "<color=#FBBF6A>●</color>" : active ? "<color=#FBBF6A>►</color>" : focus ? "►" : "";
+                    continue;
+                }
                 r.bg.color = fixedRow ? Palette.WithAlpha(Green, 0.14f) : bug ? Palette.WithAlpha(Number, 0.14f) : focus ? Palette.WithAlpha(Cyan, 0.1f) : Palette.Clear;
                 foreach (var strip in r.border)
                 {
@@ -1018,7 +1144,8 @@ namespace ElGato
             string S(int n, string text) => _step > n ? $"<color=#6EE7A3>✓ {text}</color>" : _step == n ? $"<b><color=#56E2EA>► {text}</color></b>" : $"<color=#A8B5C8>• {text}</color>";
             _stepsText.text = S(1, StepText(1)) + "\n" + S(2, StepText(2)) + "\n" + S(3, StepText(3)) +
                               (_step == 2 && !Typing ? "\n<size=80%><color=#A8B5C8>Teclas 1, 2, 3 escolhem.</color></size>" : "") +
-                              (Kind == PuzzleKind.OrderLines && _step == 1 ? $"\n<size=80%><color=#A8B5C8>{_placed}/{_lines.Length} no lugar.</color></size>" : "");
+                              (Kind == PuzzleKind.OrderLines && _step == 1 ? $"\n<size=80%><color=#A8B5C8>{_placed}/{_lines.Length} no lugar.</color></size>" : "") +
+                              (IsReview ? $"\n<size=80%><color=#A8B5C8>{_reviewed.Count}/{_p.Issues.Length} problemas comentados.</color></size>" : "");
             if (HasTests)
             {
                 var sb = new StringBuilder("\n<size=85%><color=#56E2EA><b>Testes do cliente</b></color>");
