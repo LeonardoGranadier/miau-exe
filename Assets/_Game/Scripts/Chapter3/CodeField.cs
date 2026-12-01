@@ -44,6 +44,8 @@ namespace ElGato
             // Code is not prose: no autocorrect or capitalizing on the phone keyboard.
             field.keyboardType = TouchScreenKeyboardType.ASCIICapable;
             field.inputType = TMP_InputField.InputType.Standard;
+            // Type straight into the editor (its line slides up above the keyboard) instead of Android's extra text box.
+            field.shouldHideMobileInput = true;
             return field;
         }
     }

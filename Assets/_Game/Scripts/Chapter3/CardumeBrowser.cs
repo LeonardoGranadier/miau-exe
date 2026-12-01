@@ -47,7 +47,7 @@ namespace ElGato
             var canvas = GetComponentInParent<Canvas>();
             float s = canvas != null ? Mathf.Max(0.1f, canvas.rootCanvas.scaleFactor) : 1f;
             _builtScale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
-            _body = Mathf.Max(27f, 13.5f / s);
+            _body = Mathf.Max(27f, UIKit.MinPx(13.5f, 16f) / s);
         }
 
         void Build()

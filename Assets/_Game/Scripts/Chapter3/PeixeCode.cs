@@ -90,7 +90,8 @@ namespace ElGato
         readonly List<string> _log = new List<string>();
         int _mistakes, _focusRow = -1, _step = 1, _hintsUsed;
         bool _sideCollapsed;
-        float _body, _code;
+        float _body, _code, _touch, _rowH;
+        float K => _body / 27f; // how much bigger than the PC layout the text is (1 on a monitor)
         List<int> _fixOrder;
         readonly List<Button> _fixButtons = new List<Button>();
         string[] _lines;          // what the editor shows now (shuffled for OrderLines, fixed after solving)
@@ -209,45 +210,52 @@ namespace ElGato
             var canvas = GetComponentInParent<Canvas>();
             float s = canvas != null ? Mathf.Max(0.1f, canvas.rootCanvas.scaleFactor) : 1f;
             _builtScale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
-            _body = Mathf.Max(27f, 13.5f / s);
-            _code = Mathf.Max(30f, 15.5f / s) * Zoom;
+            // On a phone: body ~16 dp and code ~17 dp, so text reads like the phone's own apps.
+            _body = Mathf.Max(27f, UIKit.MinPx(13.5f, 16f) / s);
+            _code = Mathf.Max(30f, UIKit.MinPx(15.5f, 17f) / s) * Zoom;
+            _touch = UIKit.Dp(44f) / s; // a comfortable finger target (~7 mm), in canvas units
+            _rowH = Mathf.Max(_code * 1.55f, UIKit.Phone ? UIKit.Dp(34f) / s : 0f);
         }
 
         void Build()
         {
             ComputeSizes();
             for (int i = _root.childCount - 1; i >= 0; i--) Destroy(_root.GetChild(i).gameObject);
+            _kbStrip = null;
             _rows.Clear();
             _fixButtons.Clear();
             _input = null;
 
-            float barH = _body * 2f;
+            float barH = Mathf.Max(_body * 2f, _touch + 14f);
             // Top bar: app, day/money/energy/level/reputation, zoom and give up.
             var bar = UIKit.Panel(_root, "TopBar", PanelBg, 0).rectTransform;
             UIKit.TopStretch(bar, barH, 0);
             var app = UIKit.Label(bar, "<color=#56E2EA></></color> PeixeCode", _body * 1.1f, Text, TextAlignmentOptions.Left, FontStyles.Bold);
             UIKit.Stretch(app.rectTransform, 20, 0, 0, 0);
             _status = UIKit.Label(bar, "", _body * 0.85f, Comment, TextAlignmentOptions.Center);
-            UIKit.Stretch(_status.rectTransform, _body * 8f, 650, 0, 0);
+            UIKit.Stretch(_status.rectTransform, _body * 8f, 650 * K, 0, 0);
             _status.enableAutoSizing = true;
+            _status.textWrappingMode = TextWrappingModes.NoWrap; // one line: shrink rather than wrap into the title
             _status.fontSizeMin = 12;
             _status.fontSizeMax = _body * 0.85f;
             RefreshStatus();
             var giveUp = SmallButton(bar, "Desistir", Hex("#7F1D1D"), Text, () => AskGiveUp());
-            PlaceRight(giveUp, 12, 170, barH - 14);
+            // Widths grow with the text (K) and buttons are never narrower than a finger.
+            float bh = barH - 14, sq = Mathf.Max(64 * K, _touch);
+            float x = 12; PlaceRight(giveUp, x, 170 * K, bh); x += 170 * K + 14;
             var plus = SmallButton(bar, "A+", Line, Text, () => SetZoom(Zoom + 0.1f));
-            PlaceRight(plus, 196, 64, barH - 14);
+            PlaceRight(plus, x, sq, bh); x += sq + 8;
             _zoomLabel = UIKit.Label(bar, $"{Mathf.RoundToInt(Zoom * 100)}%", _body * 0.85f, Text, TextAlignmentOptions.Center, FontStyles.Bold);
-            UIKit.Place(_zoomLabel.rectTransform, new Vector2(1f, 0.5f), new Vector2(-268, 0), new Vector2(84, barH), new Vector2(1f, 0.5f));
+            UIKit.Place(_zoomLabel.rectTransform, new Vector2(1f, 0.5f), new Vector2(-x, 0), new Vector2(84 * K, barH), new Vector2(1f, 0.5f)); x += 84 * K + 8;
             var minus = SmallButton(bar, "A-", Line, Text, () => SetZoom(Zoom - 0.1f));
-            PlaceRight(minus, 360, 64, barH - 14);
+            PlaceRight(minus, x, sq, bh); x += sq + 12;
             var search = SmallButton(bar, "<color=#56E2EA>?</color> Cardume", Line, Text, () => OpenBrowser());
-            PlaceRight(search, 436, 200, barH - 14);
+            PlaceRight(search, x, 200 * K, bh); x += 200 * K + 12;
             if (Progress.D.duck)
             {
                 var duck = SmallButton(bar, "<color=#FBBF6A>●</color> Pato", Line, Text, TalkToDuck);
-                PlaceRight(duck, 648, 150, barH - 14);
-                _status.rectTransform.offsetMax = new Vector2(-810f, _status.rectTransform.offsetMax.y);
+                PlaceRight(duck, x, 150 * K, bh); x += 150 * K + 12;
+                _status.rectTransform.offsetMax = new Vector2(-x, _status.rectTransform.offsetMax.y);
             }
 
             // Mission header: client, language, objective.
@@ -255,6 +263,10 @@ namespace ElGato
             var brief = $"<size={_body * 1.25f:0}><b>{_p.Client}</b></size>   <color=#56E2EA><b>[{_p.Language}]</b></color>\n" +
                         $"<color=#A8B5C8>Objetivo:</color> {_p.Brief}";
             var head = UIKit.Label(header, brief, _body, Text, TextAlignmentOptions.TopLeft);
+            // A long request shrinks a little instead of being cut off at the bottom.
+            head.enableAutoSizing = true;
+            head.fontSizeMin = _body * 0.7f;
+            head.fontSizeMax = _body;
             // Room on the right for the surprise (kept even before it arrives, so the brief never jumps).
             float surW = _surprise != Surprise.None ? _body * 10f : 0f;
             UIKit.Stretch(head.rectTransform, 24, 24 + surW, 10, 0);
@@ -270,7 +282,8 @@ namespace ElGato
             float headH = _body * 3.6f;
             UIKit.TopStretch(header, headH, barH);
 
-            float termH = _body * 1.4f * 5f + 20f;
+            // A phone has little height to spare: three terminal lines instead of five.
+            float termH = _body * 1.4f * (UIKit.Phone ? 3f : 5f) + 20f;
             float top = barH + headH;
 
             // Side panel (task, steps, fixes, hint, deliver). Collapsible so the code gets the room.
@@ -279,7 +292,8 @@ namespace ElGato
             _side.anchorMin = new Vector2(1f, 0f);
             _side.anchorMax = new Vector2(1f, 1f);
             _side.pivot = new Vector2(1f, 1f);
-            _side.offsetMin = new Vector2(-sideW - 16f, termH + 16f);
+            // Phone: the task panel runs down to the bottom (the terminal sits under the code only) so the choices fit.
+            _side.offsetMin = new Vector2(-sideW - 16f, UIKit.Phone ? 12f : termH + 16f);
             _side.offsetMax = new Vector2(-16f, -top);
             BuildSide(sideW);
 
@@ -303,7 +317,7 @@ namespace ElGato
             term.anchorMax = new Vector2(1f, 0f);
             term.pivot = new Vector2(0.5f, 0f);
             term.offsetMin = new Vector2(16f, 12f);
-            term.offsetMax = new Vector2(-16f, termH);
+            term.offsetMax = new Vector2(UIKit.Phone ? -sideW - 32f : -16f, termH);
             var termTitle = UIKit.Label(term, ">_ Terminal", _body * 0.8f, Comment, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             termTitle.font = Mono;
             UIKit.TopStretch(termTitle.rectTransform, _body * 1.3f, 8, 18, 18);
@@ -346,7 +360,10 @@ namespace ElGato
             var title = UIKit.Label(_sideBody, "TAREFA", _body * 0.85f, Cyan, TextAlignmentOptions.TopLeft, FontStyles.Bold);
             UIKit.TopStretch(title.rectTransform, _body * 1.3f, 0, 0, 50);
             _stepsText = UIKit.Label(_sideBody, "", _body * 0.9f, Text, TextAlignmentOptions.TopLeft);
-            float stepsH = HasTests ? _body * (4.6f + 1.15f * (_p.Tests.Length + 1)) : IsReview ? _body * 5.8f : _body * 4.6f;
+            float testsH = HasTests ? _body * 1.15f * (_p.Tests.Length + 1) : 0f;
+            float stepsH = UIKit.Phone
+                ? _body * (1.7f + (IsReview || Kind == PuzzleKind.OrderLines ? 1f : 0f)) + testsH
+                : (HasTests ? _body * 4.6f + testsH : IsReview ? _body * 5.8f : _body * 4.6f);
             UIKit.TopStretch(_stepsText.rectTransform, stepsH, _body * 1.5f);
 
             // Fix choices scroll when the screen is small (text is never shrunk to fit).
@@ -399,7 +416,7 @@ namespace ElGato
             _rowsRoot.anchorMin = _rowsRoot.anchorMax = new Vector2(0f, 1f);
             _rowsRoot.pivot = new Vector2(0f, 1f);
 
-            float rowH = _code * 1.55f, gutter = _code * 2.6f;
+            float rowH = _rowH, gutter = _code * 2.6f;
             int longest = 0;
             foreach (var l in _lines) longest = Mathf.Max(longest, l.Length);
             if (IsReview) foreach (var issue in _p.Issues) longest = Mathf.Max(longest, Mathf.Max(_lines[issue.Line].Length, issue.Fix?.Length ?? 0) + issue.Tag.Length + 8);
@@ -808,7 +825,7 @@ namespace ElGato
 
         void BuildTypedPanel(float top)
         {
-            float pad = 10f, btnH = _body * 1.9f, gap = 8f;
+            float pad = 10f, btnH = Mathf.Max(_body * 1.9f, _touch * 0.9f), gap = 8f;
             var info = UIKit.Label(_options, Kind == PuzzleKind.WriteCode
                     ? "Escreva o corpo da função no editor. Enter pula linha e mantém o recuo. Qualquer jeito que passe nos testes vale."
                     : Kind == PuzzleKind.CompleteLine
@@ -1180,6 +1197,7 @@ namespace ElGato
             float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
             if (Mathf.Abs(scale - _builtScale) > 0.01f) { Build(); if (_focusRow >= 0) Focus(_focusRow, true); }
             TickSurprise();
+            FollowKeyboard(scale);
             if (_pendingInsert != null && _input != null)
             {
                 var ins = _pendingInsert;
@@ -1207,6 +1225,60 @@ namespace ElGato
             else if (_step >= 3 && k.enterKey.wasPressedThisFrame && Time.frameCount > _solvedFrame + 2) Deliver();
             if (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame) SetZoom(Zoom + 0.1f);
             if (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame) SetZoom(Zoom - 0.1f);
+        }
+
+        // ---------------- Phone keyboard ----------------
+        // The on-screen keyboard covers the bottom half of a landscape phone, where the line being typed and Testar live.
+        // While it is open the whole app slides up so the line sits just above it, with a strip saying how to test/close.
+        public static float KeyboardPreviewPx; // > 0: pretend a keyboard this tall is open (Editor previews)
+        float _kbShift;
+        RectTransform _kbStrip;
+
+        float KeyboardPx()
+        {
+            if (KeyboardPreviewPx > 0f) return _input != null ? KeyboardPreviewPx : 0f;
+            if (!TouchScreenKeyboard.isSupported || _input == null || !_input.isFocused || !TouchScreenKeyboard.visible) return 0f;
+            float h = TouchScreenKeyboard.area.height;
+            return h > 1f ? h : Screen.height * 0.5f; // some keyboards don't report their size: assume half the screen
+        }
+
+        void FollowKeyboard(float scale)
+        {
+            float s = Mathf.Max(0.1f, scale);
+            float kb = KeyboardPx() / s; // canvas units
+            float want = 0f;
+            if (kb > 0f && _input != null)
+            {
+                // Where the line (or the top rows of a function body) is on screen, without the current shift.
+                var c = new Vector3[4];
+                ((RectTransform)_input.transform).GetWorldCorners(c);
+                float bottom = c[0].y / s, top = c[1].y / s;
+                if (Kind == PuzzleKind.WriteCode) bottom = Mathf.Max(bottom, top - _rowH * 4f);
+                float stripH = _body * 1.6f;
+                want = Mathf.Max(0f, kb + stripH + 12f - (bottom - _kbShift));
+            }
+            _kbShift = Mathf.Abs(want - _kbShift) < 1f ? want : Mathf.Lerp(_kbShift, want, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+            _root.offsetMin = new Vector2(_root.offsetMin.x, _kbShift);
+            _root.offsetMax = new Vector2(_root.offsetMax.x, _kbShift);
+
+            if (kb > 0f && _kbStrip == null)
+            {
+                _kbStrip = UIKit.Panel(_root, "KeyboardStrip", PanelBg, 0).rectTransform;
+                _kbStrip.gameObject.GetComponent<Image>().raycastTarget = false;
+                var t = UIKit.Label(_kbStrip, Kind == PuzzleKind.WriteCode
+                        ? "<color=#56E2EA>Enter</color> pula linha  ·  feche o teclado para <color=#6EE7A3>Testar ▶</color>"
+                        : "<color=#56E2EA>Enter</color> (ou Concluir) roda os testes  ·  toque fora para fechar o teclado",
+                    _body * 0.8f, Comment, TextAlignmentOptions.Center);
+                UIKit.Stretch(t.rectTransform, 12, 12, 0, 0);
+            }
+            if (_kbStrip != null)
+            {
+                _kbStrip.gameObject.SetActive(kb > 0f);
+                _kbStrip.SetAsLastSibling();
+                _kbStrip.anchorMin = new Vector2(0f, 0f); _kbStrip.anchorMax = new Vector2(1f, 0f); _kbStrip.pivot = new Vector2(0.5f, 0f);
+                _kbStrip.offsetMin = new Vector2(0f, kb - _kbShift);
+                _kbStrip.offsetMax = new Vector2(0f, kb - _kbShift + _body * 1.6f);
+            }
         }
 
         // The clock only runs while the player is in the editor (not paused, not reading the Cardume, not in a dialog)
@@ -1287,7 +1359,7 @@ namespace ElGato
             _focusRow = index;
             RefreshRows();
             if (!scroll || _scroll == null) return;
-            float rowH = _code * 1.55f, viewH = _viewport.rect.height, y = 8f + index * rowH;
+            float rowH = _rowH, viewH = _viewport.rect.height, y = 8f + index * rowH;
             var pos = _rowsRoot.anchoredPosition;
             if (y < pos.y) pos.y = y;
             else if (y + rowH > pos.y + viewH) pos.y = y + rowH - viewH;
@@ -1331,8 +1403,11 @@ namespace ElGato
         {
             if (_stepsText == null) return;
             string S(int n, string text) => _step > n ? $"<color=#6EE7A3>✓ {text}</color>" : _step == n ? $"<b><color=#56E2EA>► {text}</color></b>" : $"<color=#A8B5C8>• {text}</color>";
-            _stepsText.text = S(1, StepText(1)) + "\n" + S(2, StepText(2)) + "\n" + S(3, StepText(3)) +
-                              (_step == 2 && !Typing ? "\n<size=80%><color=#A8B5C8>Teclas 1, 2, 3 escolhem.</color></size>" : "") +
+            // On a phone only the current step shows, so the choices below get the room.
+            int cur = Mathf.Clamp(_step, 1, 3);
+            _stepsText.text = (UIKit.Phone ? $"<b><color=#56E2EA>► {StepText(cur)}</color></b>  <size=80%><color=#A8B5C8>(passo {cur} de 3)</color></size>"
+                                           : S(1, StepText(1)) + "\n" + S(2, StepText(2)) + "\n" + S(3, StepText(3))) +
+                              (_step == 2 && !Typing && !UIKit.Phone ? "\n<size=80%><color=#A8B5C8>Teclas 1, 2, 3 escolhem.</color></size>" : "") +
                               (Kind == PuzzleKind.OrderLines && _step == 1 ? $"\n<size=80%><color=#A8B5C8>{_placed}/{_lines.Length} no lugar.</color></size>" : "") +
                               (IsReview ? $"\n<size=80%><color=#A8B5C8>{_reviewed.Count}/{_p.Issues.Length} problemas comentados.</color></size>" : "");
             if (HasTests)
@@ -1352,7 +1427,9 @@ namespace ElGato
         {
             if (_status == null) return;
             var d = Progress.D;
-            _status.text = $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}  ·  {GameData.TierNames[Progress.Tier]}  ·  Rep. {d.reputation:0.#}";
+            _status.text = UIKit.Phone // little room next to the bigger buttons: the essentials only
+                ? $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}"
+                : $"Dia {d.day}  ·  R$ {d.money}  ·  Energia {d.energy}  ·  {GameData.TierNames[Progress.Tier]}  ·  Rep. {d.reputation:0.#}";
         }
 
         void OnEnable() => Progress.Changed += RefreshStatus;

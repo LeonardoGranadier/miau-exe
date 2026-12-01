@@ -52,7 +52,7 @@ namespace ElGato
             var canvas = GetComponentInParent<Canvas>();
             float s = canvas != null ? Mathf.Max(0.1f, canvas.rootCanvas.scaleFactor) : 1f;
             _builtScale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
-            _body = Mathf.Max(26f, 13.5f / s);
+            _body = Mathf.Max(26f, UIKit.MinPx(13.5f, 16f) / s);
             for (int i = _root.childCount - 1; i >= 0; i--) Destroy(_root.GetChild(i).gameObject);
 
             float barH = _body * 2f;

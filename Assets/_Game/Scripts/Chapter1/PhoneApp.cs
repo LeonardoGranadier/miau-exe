@@ -66,7 +66,7 @@ namespace ElGato
             var canvas = GetComponentInParent<Canvas>();
             float s = canvas != null ? Mathf.Max(0.1f, canvas.rootCanvas.scaleFactor) : 1f;
             _builtScale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
-            _k = Mathf.Clamp(12.5f / (19f * s), 1f, 1.5f);
+            _k = Mathf.Clamp(UIKit.MinPx(12.5f, 15f) / (19f * s), 1f, 1.5f);
             _cardCount = _k > 1.2f ? 2 : 3;
             _cardH = CardH * Mathf.Lerp(1f, 1.45f, (_k - 1f) / 0.5f);
             for (int i = transform.childCount - 1; i >= 0; i--) DestroyImmediate(transform.GetChild(i).gameObject);

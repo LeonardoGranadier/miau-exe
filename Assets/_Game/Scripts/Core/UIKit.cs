@@ -8,6 +8,16 @@ namespace ElGato
     // Small helpers to build uGUI + TextMeshPro screens in code, styled from the Palette.
     public static class UIKit
     {
+        // ---- Screen density. A monitor is ~96 dpi, a phone ~400: "13.5 px" reads fine on the first and is tiny on the
+        // second. Dp(x) is x density-independent points (Android's dp, 160 per inch) in real screen pixels, so sizes built
+        // with MinPx(px, dp) stay as they were on a PC and grow on a phone.
+        public static float DpiOverride;   // > 0: pretend this density (Editor previews of the phone layout)
+        public static float Dpi => DpiOverride > 0f ? DpiOverride : Screen.dpi;
+        public static float Dp(float dp) => Dpi > 0f ? dp * Dpi / 160f : dp;
+        public static float MinPx(float px, float dp) => Mathf.Max(px, Dp(dp));
+        // A dense, small screen (a phone, not a tablet or monitor): its short side is under ~4 inches.
+        public static bool Phone => Dpi >= 200f && Mathf.Min(Screen.width, Screen.height) / Dpi < 4f;
+
         public static Canvas CreateCanvas(string name, int order)
         {
             var go = new GameObject(name, typeof(RectTransform));

@@ -24,7 +24,7 @@ namespace ElGato
         {
             var c = GetComponentInParent<Canvas>();
             float s = c != null ? Mathf.Max(0.1f, c.rootCanvas.scaleFactor) : 1f;
-            return Mathf.Max(size, px / s);
+            return Mathf.Max(size, UIKit.MinPx(px, px * 1.2f) / s); // on a phone: ~15 dp for 12.5 px
         }
         CanvasGroup _group;
         TextMeshProUGUI _status, _toastText;
