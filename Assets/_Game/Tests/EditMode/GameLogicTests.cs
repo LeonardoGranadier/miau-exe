@@ -757,7 +757,7 @@ namespace ElGato.Tests
         [Test]
         public void Cardume_EveryTypedJobHasAThreadFoundByItsHint()
         {
-            foreach (var p in TypeablePuzzles())
+            foreach (var p in WithTwists(TypeablePuzzles())) // pedidos extras ("id+extra") too
             {
                 var t = ForumData.ForPuzzle(p.Id);
                 Assert.IsNotNull(t, $"{p.Id}: tem pergunta no Cardume");

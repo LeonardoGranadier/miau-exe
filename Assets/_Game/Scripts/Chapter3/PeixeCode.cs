@@ -916,6 +916,7 @@ namespace ElGato
             if (tw == null || _twistDone) return false;
             _twistDone = true;
             _typedSolve = false;
+            _typedHints = 0; // the extra gets its own Cardume hint first
             var lines = (string[])(tw.Lines ?? _p.Lines).Clone();
             lines[_p.BugLine] = solvedLine;
             _p = new CodePuzzle
@@ -1007,7 +1008,7 @@ namespace ElGato
             else if (Typing)
             {
                 _typedHints++;
-                var thread = ForumData.ForPuzzle(_p.Id);
+                var thread = ForumData.ForPuzzle(_twistDone ? _p.Id + "+extra" : _p.Id); // pedidos extras have their own thread
                 string fix = _p.Fixes[0].Trim();
                 var fixLines = _p.Fixes[0].Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToArray();
                 if (Kind == PuzzleKind.WriteCode && !(_typedHints == 1 && thread != null))
