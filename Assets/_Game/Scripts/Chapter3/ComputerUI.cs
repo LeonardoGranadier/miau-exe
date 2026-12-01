@@ -283,15 +283,17 @@ namespace ElGato
         {
             Clear();
             bool urgent = _mission == null && IsUrgent(p);
+            // Pedido-surpresa: only on regular jobs, never on top of today's urgent one.
+            var surprise = _mission == null && !urgent ? PeixeCode.Roll(UnityEngine.Random.value, UnityEngine.Random.value) : PeixeCode.Surprise.None;
             _codeView = PeixeCode.Open(_screen, p,
                 m => _mission != null ? Pay(p, m) : FinalPay(p, m, urgent),
-                (m, bonus) => { CloseCode(); Deliver(p, m, urgent, bonus); },
+                (m, bonus) => { var note = _codeView != null ? _codeView.BonusNote : ""; CloseCode(); Deliver(p, m, urgent, bonus, note); },
                 () =>
                 {
                     CloseCode();
                     if (_mission != null) { _mission = null; Close(); }
                     else ShowFreelas();
-                });
+                }, surprise);
             _toast.SetAsLastSibling();
         }
 
@@ -301,7 +303,7 @@ namespace ElGato
             _codeView = null;
         }
 
-        void Deliver(CodePuzzle p, int mistakes, bool urgent, float bonus)
+        void Deliver(CodePuzzle p, int mistakes, bool urgent, float bonus, string note)
         {
             int pay = _mission != null ? Pay(p, mistakes) : FinalPay(p, mistakes, urgent);
             pay = Mathf.RoundToInt(pay * bonus / 5f) * 5;
@@ -321,7 +323,7 @@ namespace ElGato
             JobDone?.Invoke(p, pay);
             ShowFreelas();
             string rep = repDelta > 0 ? "  Reputação subiu!" : repDelta < 0 ? "  Reputação caiu (muitos erros)." : "";
-            Toast($"+R$ {pay}{(urgent ? " (urgente!)" : "")}{(bonus > 1f ? " (código seu: +25%)" : "")}.{rep}", repDelta < 0 ? Palette.Warn : Palette.Success);
+            Toast($"+R$ {pay}{(urgent ? " (urgente!)" : "")}{(bonus > 1f && note != "" ? $" ({note})" : "")}.{rep}", repDelta < 0 ? Palette.Warn : Palette.Success);
         }
 
         // Pay for a finished job, rounded to R$ 5.

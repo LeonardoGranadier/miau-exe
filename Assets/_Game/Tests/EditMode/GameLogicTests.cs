@@ -917,5 +917,27 @@ namespace ElGato.Tests
             Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(login, "if (digitada.compareTo(salva) == 0) {", login.Lines[2]).Verdict);
             Assert.GreaterOrEqual(GameData.Puzzles.Count(p => p.Twist != null), 10, "vários clientes pedem um extra");
         }
+
+        [Test]
+        public void Surprise_RollsSometimesAndOnlyAddsABonus()
+        {
+            Assert.AreEqual(PeixeCode.Surprise.None, PeixeCode.Roll(PeixeCode.SurpriseChance, 0f), "acima da chance: sem surpresa");
+            Assert.AreEqual(PeixeCode.Surprise.Rush, PeixeCode.Roll(0f, 0.2f));
+            Assert.AreEqual(PeixeCode.Surprise.Neat, PeixeCode.Roll(0f, 0.8f));
+            Assert.Greater(PeixeCode.SurpriseChance, 0.2f); Assert.Less(PeixeCode.SurpriseChance, 0.6f);
+            // Never a penalty: missing the deadline or making a mistake just drops the bonus.
+            Assert.AreEqual(1.15f, PeixeCode.SurpriseBonus(PeixeCode.Surprise.Rush, true, 3), 1e-5f);
+            Assert.AreEqual(1f, PeixeCode.SurpriseBonus(PeixeCode.Surprise.Rush, false, 0), 1e-5f);
+            Assert.AreEqual(1.15f, PeixeCode.SurpriseBonus(PeixeCode.Surprise.Neat, false, 0), 1e-5f);
+            Assert.AreEqual(1f, PeixeCode.SurpriseBonus(PeixeCode.Surprise.Neat, true, 1), 1e-5f);
+            Assert.AreEqual(1f, PeixeCode.SurpriseBonus(PeixeCode.Surprise.None, true, 0), 1e-5f);
+            // Easy: every job gets well over a minute and a half; whole functions and long reviews get more.
+            foreach (var p in GameData.Puzzles)
+            {
+                Assert.GreaterOrEqual(PeixeCode.RushSeconds(p), 100, p.Id);
+                Assert.LessOrEqual(PeixeCode.RushSeconds(p), 600, p.Id);
+                if (p.Kind == PuzzleKind.WriteCode) Assert.GreaterOrEqual(PeixeCode.RushSeconds(p), 200, p.Id);
+            }
+        }
     }
 }

@@ -50,6 +50,35 @@ namespace ElGato
         bool _typedSolve, _twistDone, _duckUsed;
         List<CodeEval.CaseResult> _lastCases;
         public const float TwistBonus = 1.2f;
+
+        // ---- Pedidos-surpresa: a few seconds into a regular freela the client sends a message. ----
+        public enum Surprise { None, Rush, Neat }
+        public const float SurpriseChance = 0.4f, RushBonus = 1.15f, NeatBonus = 1.15f, SurpriseDelay = 4f, TwistExtraSeconds = 45f;
+        public static Surprise Roll(float r1, float r2) => r1 >= SurpriseChance ? Surprise.None : r2 < 0.5f ? Surprise.Rush : Surprise.Neat;
+        // Generous on purpose (Easy): longer code, typing, reviews and whole functions all get more time.
+        public static int RushSeconds(CodePuzzle p) =>
+            90 + 8 * p.Lines.Length + (TypeMode ? 30 : 0) + (p.Kind == PuzzleKind.WriteCode ? 90 : 0) + (p.Kind == PuzzleKind.Review && p.Issues != null ? 30 * p.Issues.Length : 0);
+        public static float SurpriseBonus(Surprise s, bool inTime, int mistakes) =>
+            s == Surprise.Rush ? (inTime ? RushBonus : 1f) : s == Surprise.Neat ? (mistakes == 0 ? NeatBonus : 1f) : 1f;
+        Surprise _surprise;
+        bool _surpriseShown, _neatLost, _doneShown;
+        float _surpriseIn = SurpriseDelay, _rushLeft;
+        int _rushShown = -1;
+        TextMeshProUGUI _surpriseLabel;
+        Surprise ActiveSurprise => _surpriseShown ? _surprise : Surprise.None;
+        // What the delivery toast lists, e.g. "código seu +25%, no prazo +15%".
+        public string BonusNote
+        {
+            get
+            {
+                var parts = new List<string>();
+                if (_typedSolve) parts.Add("código seu +25%");
+                if (_twistDone) parts.Add("extra +20%");
+                if (ActiveSurprise == Surprise.Rush && _rushLeft > 0f) parts.Add("no prazo +15%");
+                if (ActiveSurprise == Surprise.Neat && _mistakes == 0) parts.Add("capricho +15%");
+                return string.Join(", ", parts);
+            }
+        }
         CardumeBrowser _browser;
         Action _giveUp;
         RectTransform _root, _side, _sideBody, _options, _rowsRoot, _viewport;
@@ -111,11 +140,13 @@ namespace ElGato
 
         int EditRows => Mathf.Max(_p.BodyLines + 5, (_draft ?? "").Split('\n').Length + 3, 8);
 
-        public static PeixeCode Open(RectTransform screen, CodePuzzle p, Func<int, int> payFor, Action<int, float> deliver, Action giveUp)
+        public static PeixeCode Open(RectTransform screen, CodePuzzle p, Func<int, int> payFor, Action<int, float> deliver, Action giveUp, Surprise surprise = Surprise.None)
         {
             var go = UIKit.Stretch(UIKit.Node("PeixeCode", screen)).gameObject;
             var v = go.AddComponent<PeixeCode>();
             v._p = p; v._payFor = payFor; v._deliver = deliver; v._giveUp = giveUp;
+            v._surprise = surprise;
+            v._rushLeft = RushSeconds(p);
             v._root = (RectTransform)go.transform;
             go.AddComponent<Image>().color = Bar;
             v.Prepare();
@@ -150,7 +181,7 @@ namespace ElGato
         int EditingRow => !Typing ? -1 : _fixIssue >= 0 ? _p.Issues[_fixIssue].Line : _p.BugLine;
         // What "Restaurar linha" puts back: the line as the job started.
         string StartLine => _fixIssue >= 0 ? _p.Lines[_p.Issues[_fixIssue].Line] : Kind == PuzzleKind.CompleteLine ? _p.Lines[_p.BugLine].Replace("____", "") : CodeAnswer.Original(_p);
-        float Bonus => (_typedSolve ? TypedBonus : 1f) * (_twistDone ? TwistBonus : 1f);
+        float Bonus => (_typedSolve ? TypedBonus : 1f) * (_twistDone ? TwistBonus : 1f) * SurpriseBonus(ActiveSurprise, _rushLeft > 0f, _mistakes);
         int PayNow => Mathf.RoundToInt(_payFor(_mistakes) * Bonus / 5f) * 5;
 
         // Shared by the task panel and the terminal.
@@ -224,7 +255,18 @@ namespace ElGato
             var brief = $"<size={_body * 1.25f:0}><b>{_p.Client}</b></size>   <color=#56E2EA><b>[{_p.Language}]</b></color>\n" +
                         $"<color=#A8B5C8>Objetivo:</color> {_p.Brief}";
             var head = UIKit.Label(header, brief, _body, Text, TextAlignmentOptions.TopLeft);
-            UIKit.Stretch(head.rectTransform, 24, 24, 10, 0);
+            // Room on the right for the surprise (kept even before it arrives, so the brief never jumps).
+            float surW = _surprise != Surprise.None ? _body * 10f : 0f;
+            UIKit.Stretch(head.rectTransform, 24, 24 + surW, 10, 0);
+            _surpriseLabel = null;
+            if (surW > 0f)
+            {
+                _surpriseLabel = UIKit.Label(header, "", _body * 0.9f, Number, TextAlignmentOptions.TopRight);
+                UIKit.Stretch(_surpriseLabel.rectTransform, 24, 24, 10, 0);
+                _surpriseLabel.rectTransform.offsetMin = new Vector2(-surW - 24f, 0f);
+                _surpriseLabel.rectTransform.anchorMin = new Vector2(1f, 0f);
+                RefreshSurprise();
+            }
             float headH = _body * 3.6f;
             UIKit.TopStretch(header, headH, barH);
 
@@ -992,6 +1034,7 @@ namespace ElGato
             if (tw == null || _twistDone) return false;
             _twistDone = true;
             _typedSolve = false;
+            if (ActiveSurprise == Surprise.Rush && _rushLeft > 0f) _rushLeft += TwistExtraSeconds;
             _typedHints = 0; // the extra gets its own Cardume hint first
             var lines = (string[])(tw.Lines ?? _p.Lines).Clone();
             lines[_p.BugLine] = solvedLine;
@@ -1136,6 +1179,7 @@ namespace ElGato
             var canvas = GetComponentInParent<Canvas>();
             float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
             if (Mathf.Abs(scale - _builtScale) > 0.01f) { Build(); if (_focusRow >= 0) Focus(_focusRow, true); }
+            TickSurprise();
             if (_pendingInsert != null && _input != null)
             {
                 var ins = _pendingInsert;
@@ -1163,6 +1207,68 @@ namespace ElGato
             else if (_step >= 3 && k.enterKey.wasPressedThisFrame && Time.frameCount > _solvedFrame + 2) Deliver();
             if (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame) SetZoom(Zoom + 0.1f);
             if (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame) SetZoom(Zoom - 0.1f);
+        }
+
+        // The clock only runs while the player is in the editor (not paused, not reading the Cardume, not in a dialog)
+        // and stops for good once the job is solved.
+        void TickSurprise()
+        {
+            if (_surprise == Surprise.None) return;
+            // Solved: the clock stops and the label turns green (once; the client's extra puts the job back to work).
+            if (_step >= 3) { if (_surpriseShown && !_doneShown) { _doneShown = true; RefreshSurprise(); } return; }
+            _doneShown = false;
+            if (PauseMenu.IsPaused || transform.Find("Confirm") != null || _browser != null) return;
+            float dt = Mathf.Min(Time.unscaledDeltaTime, 0.25f);
+            if (!_surpriseShown)
+            {
+                _surpriseIn -= dt;
+                if (_surpriseIn > 0f) return;
+                // Already made a mistake? A "no mistakes" tip would be lost on arrival: the client just doesn't ask.
+                if (_surprise == Surprise.Neat && _mistakes > 0) { _surprise = Surprise.None; return; }
+                _surpriseShown = true;
+                Sfx.Play("chime", 0.4f);
+                int sec = Mathf.CeilToInt(_rushLeft);
+                Log(_surprise == Surprise.Rush
+                    ? $"<color=#FBBF6A>✉ {_p.Client}:</color> Surgiu uma reunião! Se ficar pronto em {sec / 60}:{sec % 60:00}, pago +15%."
+                    : $"<color=#FBBF6A>✉ {_p.Client}:</color> O último dev quebrou tudo... Se vier sem nenhum erro, dou +15% de gorjeta.",
+                    "<color=#A8B5C8>Pedido-surpresa: é só um bônus. Sem ele, o pagamento normal continua.</color>");
+                RefreshSurprise();
+                return;
+            }
+            if (_surprise == Surprise.Rush && _rushLeft > 0f)
+            {
+                _rushLeft = Mathf.Max(0f, _rushLeft - dt);
+                if (_rushLeft <= 0f)
+                    Log($"<color=#FBBF6A>✉ {_p.Client}:</color> A reunião começou, mas tudo bem. Pode terminar com calma.");
+                if (Mathf.CeilToInt(_rushLeft) != _rushShown) RefreshSurprise();
+            }
+            if (_surprise == Surprise.Neat && _mistakes > 0 && !_neatLost)
+            {
+                _neatLost = true;
+                Log($"<color=#FBBF6A>✉ {_p.Client}:</color> Hmm, vi um erro. A gorjeta fica para a próxima.");
+                RefreshSurprise();
+            }
+        }
+
+        void RefreshSurprise()
+        {
+            if (_surpriseLabel == null) return;
+            _rushShown = Mathf.CeilToInt(_rushLeft);
+            if (!_surpriseShown) { _surpriseLabel.text = ""; return; }
+            bool done = _step >= 3;
+            if (_surprise == Surprise.Rush)
+            {
+                int sec = _rushShown;
+                _surpriseLabel.text = _rushLeft <= 0f ? "<color=#A8B5C8><b>PRAZO</b> passou\n<s>+15%</s></color>"
+                    : done ? "<color=#6EE7A3><b>PRAZO</b> ✓\nno prazo: +15%</color>"
+                    : $"<color={(sec <= 20 ? "#FF747C" : "#FBBF6A")}><b>PRAZO</b> {sec / 60}:{sec % 60:00}</color>\n<color=#A8B5C8>no prazo: +15%</color>";
+            }
+            else
+            {
+                _surpriseLabel.text = _mistakes > 0 ? "<color=#A8B5C8><b>CAPRICHO</b>\n<s>sem erros: +15%</s></color>"
+                    : done ? "<color=#6EE7A3><b>CAPRICHO</b> ✓\nsem erros: +15%</color>"
+                    : "<b>CAPRICHO</b>\n<color=#A8B5C8>sem erros: +15%</color>";
+            }
         }
 
         void MoveFocus(int dir)
