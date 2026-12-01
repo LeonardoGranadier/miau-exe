@@ -127,6 +127,16 @@ namespace ElGato
                 Accept = new[] { "return soma / len(pesos) if len(pesos) > 0 else 0", "return soma / len(pesos) if len(pesos) else 0", "return 0 if not pesos else soma / len(pesos)", "return soma / len(pesos) if pesos else 0.0", "return soma / len(pesos) if len(pesos) != 0 else 0", "return 0 if len(pesos) == 0 else soma / len(pesos)" },
                 Harness = "soma = sum(pesos)\n{line}\n= __ret",
                 Cases = new[] { "media_peso([]) | pesos = [] | 0", "media_peso([60, 80]) | pesos = [60, 80] | 70", "media_peso([75]) | pesos = [75] | 75" },
+                Twist = new Twist
+                {
+                    Message = "Valeu, monstro! Só que a tela mostra média 71.66666666667 kg. Os alunos acham que é bug. Deixa com UMA casa depois da vírgula, tipo 71.7!",
+                    Brief = "\"Média com 1 casa decimal (e lista vazia continua dando 0).\"",
+                    Fixes = new[] { "    return round(soma / len(pesos), 1) if pesos else 0", "    return round(soma / len(pesos)) if pesos else 0", "    return round(soma, 1) / len(pesos) if pesos else 0" },
+                    Accept = new[] { "    return round(soma / len(pesos), 1) if len(pesos) > 0 else 0", "    return 0 if not pesos else round(soma / len(pesos), 1)" },
+                    Harness = "soma = sum(pesos)\n{line}\n= __ret",
+                    Cases = new[] { "media_peso([]) | pesos = [] | 0", "media_peso([60, 75, 80]) | pesos = [60, 75, 80] | 71.7", "media_peso([70, 71]) | pesos = [70, 71] | 70.5" },
+                    Explanation = "round(valor, 1) arredonda para 1 casa decimal. Sem o 1, round() arredonda para inteiro, e 70.5 vira 70 (o Python arredonda o .5 para o número par).",
+                },
                 Explanation = "Lista vazia tem tamanho 0, e dividir por zero dá erro. Antes de dividir, confira se a lista tem itens.",
             },
             new CodePuzzle
@@ -146,6 +156,8 @@ namespace ElGato
                 BugLine = 4,
                 Fixes = new[] { "    vidas--;", "    vidas = 3;", "    vidas *= 2;" },
                 Accept = new[] { "vidas = vidas - 1;" },
+                Harness = "{line}\n= vidas",
+                Cases = new[] { "1 volta com 3 vidas → sobram 2 | vidas = 3 | 2", "1 volta com 1 vida → 0, GAME OVER | vidas = 1 | 0" },
                 Explanation = "O loop só termina quando vidas chega a 0, mas o código AUMENTAVA as vidas. Loop infinito! vidas-- diminui uma vida por volta.",
             },
             new CodePuzzle
@@ -162,6 +174,18 @@ namespace ElGato
                 BugLine = 1,
                 Fixes = new[] { "for (let i = 0; i < produtos.length; i++) {", "for (let i = 1; i <= produtos.length; i++) {", "for (let i = 0; i <= produtos.length + 1; i++) {" },
                 Accept = new[] { "for (let i = 0; i <= produtos.length - 1; i++) {" },
+                Harness = "vistos = []\n{line}\neach: vistos.push(produtos[i])\n= vistos",
+                Cases = new[] { "3 produtos | produtos = [\"Capinha\", \"Película\", \"Carregador\"] | [\"Capinha\", \"Película\", \"Carregador\"]", "1 produto | produtos = [\"Fone\"] | [\"Fone\"]" },
+                Twist = new Twist
+                {
+                    Message = "Ficou ótimo! Agora a vitrine da página inicial: mostra só os 2 PRIMEIROS produtos. Mas cuidado, tem loja parceira com 1 produto só!",
+                    Brief = "\"Mostrar no máximo 2 produtos (e não quebrar se tiver menos).\"",
+                    Fixes = new[] { "for (let i = 0; i < Math.min(2, produtos.length); i++) {", "for (let i = 0; i < 2; i++) {", "for (let i = 0; i <= 2; i++) {" },
+                    Accept = new[] { "for (let i = 0; i < 2 && i < produtos.length; i++) {", "for (let i = 0; i < produtos.length && i < 2; i++) {", "for (let i = 0; i < Math.min(produtos.length, 2); i++) {" },
+                    Harness = "vistos = []\n{line}\neach: vistos.push(produtos[i])\n= vistos",
+                    Cases = new[] { "3 produtos → 2 | produtos = [\"Capinha\", \"Película\", \"Carregador\"] | [\"Capinha\", \"Película\"]", "1 produto → 1 | produtos = [\"Fone\"] | [\"Fone\"]", "4 produtos → 2 | produtos = [\"A\", \"B\", \"C\", \"D\"] | [\"A\", \"B\"]" },
+                    Explanation = "Só 'i < 2' quebra quando a loja tem 1 produto (aparece undefined de novo). Math.min(2, produtos.length) pega o menor: 2, ou menos se não tiver 2.",
+                },
                 Explanation = "Um array de 3 itens tem índices 0, 1 e 2. Com <= o loop tenta ler o índice 3, que não existe (undefined). Use < length.",
             },
             new CodePuzzle
@@ -180,6 +204,16 @@ namespace ElGato
                 Accept = new[] { "if (\"pago\" === status) {", "if (status == \"pago\") {" },
                 Harness = "{line}\n= __cond",
                 Cases = new[] { "status \"pendente\" → não libera | status = \"pendente\" | false", "status \"pago\" → libera | status = \"pago\" | true" },
+                Twist = new Twist
+                {
+                    Message = "Doutora aqui! Esqueci: quem tem CONVÊNIO também é atendido sem pagar na hora. O status vem \"convenio\".",
+                    Brief = "\"Liberar se o status for 'pago' OU 'convenio'.\"",
+                    Fixes = new[] { "if (status === \"pago\" || status === \"convenio\") {", "if (status === \"pago\" || \"convenio\") {", "if (status === \"pago\" && status === \"convenio\") {" },
+                    Accept = new[] { "if (status === \"convenio\" || status === \"pago\") {", "if ([\"pago\", \"convenio\"].includes(status)) {", "if (status == \"pago\" || status == \"convenio\") {" },
+                    Harness = "{line}\n= __cond",
+                    Cases = new[] { "status \"pendente\" → não libera | status = \"pendente\" | false", "status \"pago\" → libera | status = \"pago\" | true", "status \"convenio\" → libera | status = \"convenio\" | true" },
+                    Explanation = "Cada lado do || é uma condição inteira. 'status === \"pago\" || \"convenio\"' deixa passar TODO MUNDO: o texto \"convenio\" sozinho já conta como verdadeiro.",
+                },
                 Explanation = "Um = só ATRIBUI (troca o status para \"pago\"), e o if sempre passa. Para COMPARAR use === .",
             },
 
@@ -226,6 +260,8 @@ namespace ElGato
                 BugLine = 1,
                 Fixes = new[] { "string nome = cliente?.Nome?.ToUpper() ?? \"VISITANTE\";", "string nome = cliente.Nome.ToLower();", "string nome = (string)cliente;" },
                 Accept = new[] { "string nome = cliente?.Nome?.ToUpper() ?? \"*\";", "var nome = cliente?.Nome?.ToUpper() ?? \"*\";", "string nome = cliente == null ? \"*\" : cliente.Nome.ToUpper();", "string nome = cliente != null ? cliente.Nome.ToUpper() : \"*\";", "string nome = (cliente?.Nome ?? \"*\").ToUpper();" },
+                Harness = "{line}\n= cliente == null ? nome != null && nome != \"\" : nome",
+                Cases = new[] { "cliente Ana → \"ANA\" | cliente = {Nome: \"Ana\"} | \"ANA\"", "sem cadastro (null) → um nome padrão, sem fechar | cliente = null | true" },
                 Explanation = "Se não acha o cliente, BuscarCliente devolve null, e ler .Nome de null quebra (NullReferenceException). ?. para quando é null e ?? dá um valor padrão.",
             },
             new CodePuzzle
@@ -390,6 +426,18 @@ namespace ElGato
                 BugLine = 2,
                 Fixes = new[] { "if (digitada.equals(salva)) {", "if (digitada = salva) {", "if (digitada.length() == 0) {" },
                 Accept = new[] { "if (salva.equals(digitada)) {", "if (Objects.equals(digitada, salva)) {" },
+                Harness = "{line}\n= __cond",
+                Cases = new[] { "senha certa → entra | digitada = new String(\"gato123\"); salva = \"gato123\" | true", "senha errada → não entra | digitada = new String(\"gato12\"); salva = \"gato123\" | false", "outra senha certa → entra | digitada = new String(\"miau\"); salva = \"miau\" | true" },
+                Twist = new Twist
+                {
+                    Message = "Bibliotecária aqui. Os idosos digitam a senha com o CAPS LOCK ligado e não conseguem entrar. Pode aceitar maiúscula e minúscula igual?",
+                    Brief = "\"GATO123 e gato123 valem como a mesma senha.\"",
+                    Fixes = new[] { "if (digitada.equalsIgnoreCase(salva)) {", "if (digitada.toUpperCase() == salva.toUpperCase()) {", "if (digitada.equals(salva.toUpperCase())) {" },
+                    Accept = new[] { "if (salva.equalsIgnoreCase(digitada)) {", "if (digitada.toLowerCase().equals(salva.toLowerCase())) {", "if (digitada.toUpperCase().equals(salva.toUpperCase())) {" },
+                    Harness = "{line}\n= __cond",
+                    Cases = new[] { "GATO123 (caps lock) → entra | digitada = new String(\"GATO123\"); salva = \"gato123\" | true", "gato123 → entra | digitada = new String(\"gato123\"); salva = \"gato123\" | true", "gato12 → não entra | digitada = new String(\"gato12\"); salva = \"gato123\" | false" },
+                    Explanation = "equalsIgnoreCase compara o texto ignorando maiúsculas. Repare na pegadinha: toUpperCase() == toUpperCase() volta a comparar OBJETOS com ==, e falha. (Para senha de verdade, o certo é guardar um hash, mas isso é outro freela!)",
+                },
                 Explanation = "Em Java, == compara se é o MESMO objeto na memória, não o texto. Para comparar o conteúdo de Strings, use .equals().",
             },
             new CodePuzzle
@@ -408,6 +456,16 @@ namespace ElGato
                 Accept = new[] { "double media = (nota1 + nota2) / 2d;", "double media = (double)(nota1 + nota2) / 2;", "double media = (nota1 + nota2) / 2.0d;", "double media = (nota1 + nota2) / 2f;", "double media = (double) (nota1 + nota2) / 2;", "double media = (nota1 + nota2) * 0.5;" },
                 Harness = "{line}\n= media",
                 Cases = new[] { "média de 7 e 8 | nota1 = 7; nota2 = 8 | 7.5", "média de 10 e 9 | nota1 = 10; nota2 = 9 | 9.5", "média de 6 e 6 | nota1 = 6; nota2 = 6 | 6" },
+                Twist = new Twist
+                {
+                    Message = "Maestro falando! A nota2 é a prova final e vale PESO 2. Então é (nota1 + nota2 + nota2) dividido por 3.",
+                    Brief = "\"Média ponderada: nota1 peso 1, nota2 peso 2.\"",
+                    Fixes = new[] { "double media = (nota1 + nota2 * 2) / 3.0;", "double media = (nota1 + nota2 * 2) / 3;", "double media = (nota1 + nota2) * 2 / 3.0;" },
+                    Accept = new[] { "double media = (nota1 + 2 * nota2) / 3.0;", "double media = (nota1 + nota2 + nota2) / 3.0;", "double media = (nota1 + nota2 * 2) / 3d;", "double media = (double)(nota1 + nota2 * 2) / 3;" },
+                    Harness = "{line}\n= media",
+                    Cases = new[] { "notas 7 e 8 | nota1 = 7; nota2 = 8 | 23 / 3.0", "notas 10 e 9 | nota1 = 10; nota2 = 9 | 28 / 3.0", "notas 6 e 6 | nota1 = 6; nota2 = 6 | 6" },
+                    Explanation = "Na média ponderada, cada nota é multiplicada pelo peso e a soma é dividida pela soma dos pesos (1 + 2 = 3). E continua valendo: divida por 3.0, senão o Java joga fora a parte quebrada.",
+                },
                 Explanation = "int dividido por int dá int: 15 / 2 = 7 (a parte quebrada é jogada fora). Dividindo por 2.0, a conta vira decimal: 7.5.",
             },
             new CodePuzzle
@@ -423,6 +481,8 @@ namespace ElGato
                 BugLine = 1,
                 Fixes = new[] { "SET telefone = '99999-0000' WHERE id = 42;", "SET telefone = '99999-0000' LIMIT ALL;", "SET telefone = NULL;" },
                 Accept = new[] { "SET telefone = \"99999-0000\" WHERE id = 42;" },
+                Harness = "UPDATE clientes {line}",
+                Cases = new[] { "telefones depois do UPDATE | clientes = [{id: 41, telefone: \"1111-1111\"}, {id: 42, telefone: \"2222-2222\"}, {id: 43, telefone: \"3333-3333\"}] | [\"1111-1111\", \"99999-0000\", \"3333-3333\"]" },
                 Explanation = "UPDATE sem WHERE muda TODAS as linhas da tabela. O WHERE diz exatamente qual linha alterar.",
             },
             new CodePuzzle
@@ -437,6 +497,18 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "WHERE email IS NULL;", "WHERE email == NULL;", "WHERE email = '';" },
+                Harness = "SELECT nome FROM pacientes {line}",
+                Cases = new[] { "pacientes sem e-mail | pacientes = [{nome: \"Ana\", email: null}, {nome: \"Bia\", email: \"bia@miau.com\"}, {nome: \"Caio\", email: null}] | [\"Ana\", \"Caio\"]", "todos têm e-mail | pacientes = [{nome: \"Duda\", email: \"duda@miau.com\"}] | []" },
+                Twist = new Twist
+                {
+                    Message = "Doutor, a recepção às vezes salva o e-mail EM BRANCO ('') em vez de deixar vazio. Esses também não têm e-mail!",
+                    Brief = "\"Sem e-mail = NULL ou texto vazio ''.\"",
+                    Fixes = new[] { "WHERE email IS NULL OR email = '';", "WHERE email = '';", "WHERE email IS NULL AND email = '';" },
+                    Accept = new[] { "WHERE email = '' OR email IS NULL;" },
+                    Harness = "SELECT nome FROM pacientes {line}",
+                    Cases = new[] { "NULL e vazio | pacientes = [{nome: \"Ana\", email: null}, {nome: \"Bia\", email: \"bia@miau.com\"}, {nome: \"Caio\", email: \"\"}] | [\"Ana\", \"Caio\"]", "todos têm e-mail | pacientes = [{nome: \"Duda\", email: \"duda@miau.com\"}] | []" },
+                    Explanation = "NULL (sem valor) e '' (texto vazio) são coisas diferentes no banco. OR junta as duas: serve qualquer uma. Com AND, o e-mail teria que ser as duas coisas ao mesmo tempo, o que nunca acontece.",
+                },
                 Explanation = "NULL significa 'sem valor'. Nada é igual a NULL, nem o próprio NULL. Para testar, use IS NULL.",
             },
             new CodePuzzle
@@ -547,6 +619,16 @@ namespace ElGato
                 Accept = new[] { "return preco - preco * porcento / 100;" },
                 Harness = "desconto = preco * porcento / 100\n{line}\n= __ret",
                 Cases = new[] { "precoComDesconto(200, 10) | preco = 200; porcento = 10 | 180", "precoComDesconto(50, 20) | preco = 50; porcento = 20 | 40" },
+                Twist = new Twist
+                {
+                    Message = "Querido, a Vó Lurdes de novo. Alguém pôs 10% num casaco de pele de R$ 1000 e eu perdi R$ 100! Desconto nunca passa de R$ 50, tá?",
+                    Brief = "\"O desconto em reais nunca passa de R$ 50.\"",
+                    Fixes = new[] { "  return preco - Math.min(desconto, 50);", "  return Math.min(preco - desconto, 50);", "  return preco - desconto - 50;" },
+                    Accept = new[] { "  return preco - Math.min(50, desconto);", "  return desconto > 50 ? preco - 50 : preco - desconto;", "  return preco - (desconto > 50 ? 50 : desconto);" },
+                    Harness = "desconto = preco * porcento / 100\n{line}\n= __ret",
+                    Cases = new[] { "precoComDesconto(200, 10) | preco = 200; porcento = 10 | 180", "precoComDesconto(1000, 10) | preco = 1000; porcento = 10 | 950", "precoComDesconto(100, 100) | preco = 100; porcento = 100 | 50" },
+                    Explanation = "Math.min(desconto, 50) é o teto: até 50 o desconto passa inteiro, acima disso vira 50. Cuidado para pôr o teto no DESCONTO, não no preço final.",
+                },
                 Explanation = "O desconto de 10% de 200 é 20. O cliente paga o preço MENOS o desconto: 200 - 20 = 180. Devolver só o desconto daria 20, e somar daria 220.",
             },
             new CodePuzzle
@@ -883,6 +965,8 @@ namespace ElGato
                     BugLine = 2,
                     Fixes = new[] { "    for i in range(len(itens)):", "    for i in range(1, len(itens) + 1):", "    for i in range(0, len(itens), 2):" },
                     Accept = new[] { "for i in range(0, len(itens)):" },
+                    Harness = "total = 0\n{line}\neach: total += itens[i]\n= total",
+                    Cases = new[] { "total_da_conta([5, 3, 2]) | itens = [5, 3, 2] | 10", "total_da_conta([7]) | itens = [7] | 7", "total_da_conta([]) | itens = [] | 0" },
                     Explanation = "range(1, n) começa no índice 1 e pula o item 0. range(len(itens)) passa por todos, do 0 até o último.",
                 },
             },
@@ -905,6 +989,8 @@ namespace ElGato
                     BugLine = 2,
                     Fixes = new[] { "  AND (estoque > 0 OR preco < 500);", "  OR estoque > 0 AND preco < 500;", "  AND estoque > 0, preco < 500;" },
                     Accept = new[] { "AND (preco < 500 OR estoque > 0);" },
+                    Harness = "SELECT nome, preco FROM pecas WHERE categoria = 'GPU' {line}",
+                    Cases = new[] { "estoque da PeçaCerta | pecas = [{nome: \"RTX 4060\", categoria: \"GPU\", estoque: 2, preco: 2000}, {nome: \"GTX 1050 usada\", categoria: \"GPU\", estoque: 0, preco: 300}, {nome: \"RTX 4090\", categoria: \"GPU\", estoque: 0, preco: 9000}, {nome: \"Ryzen 5\", categoria: \"CPU\", estoque: 5, preco: 450}] | [\"RTX 4060\", \"GTX 1050 usada\"]", "outra prateleira | pecas = [{nome: \"GT 710\", categoria: \"GPU\", estoque: 3, preco: 250}, {nome: \"Pente RAM\", categoria: \"RAM\", estoque: 10, preco: 200}] | [\"GT 710\"]" },
                     Explanation = "AND é resolvido antes de OR. Sem parênteses, 'preco < 500' vale sozinho e traz qualquer peça barata. Os parênteses agrupam a condição.",
                 },
             },

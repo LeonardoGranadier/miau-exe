@@ -39,11 +39,19 @@ namespace ElGato
                     var ctx = new Ctx(p.Language);
                     foreach (var s in SplitTop(setup, ';')) if (s.Trim().Length > 0) ctx.Exec(s);
                     object result = null;
-                    foreach (var raw in p.Harness.Split('\n'))
+                    if (p.Language == "SQL") result = ctx.RunSql(p.Harness.Replace("{line}", typedLine.Trim()));
+                    else foreach (var raw in p.Harness.Split('\n'))
                     {
                         var line = raw.Trim();
                         if (line.Length == 0) continue;
                         if (line == "{line}") { ctx.Exec(typedLine); continue; }
+                        // "each: stmt" runs stmt once per value the typed for-loop header visited (the loop's body).
+                        if (line.StartsWith("each:"))
+                        {
+                            if (!(ctx.Vars.TryGetValue("__for", out var seen) && seen is List<object> values)) throw new EvalError("SyntaxError: essa linha precisa ser um laço for");
+                            foreach (var v in values) { ctx.Vars[(string)ctx.Vars["__forvar"]] = v; ctx.Exec(line.Substring(5)); }
+                            continue;
+                        }
                         if (line.StartsWith("=")) { result = ctx.Eval(line.Substring(1)); continue; }
                         ctx.Exec(line);
                     }
@@ -65,7 +73,7 @@ namespace ElGato
         static bool IsNum(object o) => o is long || o is double;
         static double D(object o) => o is long l ? l : o is double d ? d : o is bool b ? (b ? 1 : 0) : throw new EvalError($"TypeError: '{TypeName(o)}' não é número");
 
-        static string TypeName(object o) => o == null ? "null" : o is string ? "texto" : o is bool ? "bool" : IsNum(o) ? "número" : o is List<object> ? "lista" : o is Fn ? "função" : o.GetType().Name;
+        static string TypeName(object o) => o == null ? "null" : o is string ? "texto" : o is bool ? "bool" : IsNum(o) ? "número" : o is List<object> ? "lista" : o is Dictionary<string, object> ? "objeto" : o is Fn ? "função" : o.GetType().Name;
 
         public static bool Truthy(object o) => o is bool b ? b : o == null ? false : o is long l ? l != 0 : o is double d ? d != 0 : o is string s ? s.Length > 0 : o is List<object> li ? li.Count > 0 : true;
 
@@ -86,12 +94,13 @@ namespace ElGato
             bool py = language == "Python";
             switch (o)
             {
-                case null: return py ? "None" : "null";
+                case null: return py ? "None" : language == "JavaScript" ? "undefined" : "null";
                 case bool b: return py ? (b ? "True" : "False") : (b ? "true" : "false");
                 case long l: return l.ToString(Inv);
                 case double d: return double.IsInfinity(d) ? (d > 0 ? "Infinity" : "-Infinity") : d == Math.Floor(d) && Math.Abs(d) < 1e15 && py ? d.ToString("0.0", Inv) : d.ToString("R", Inv);
                 case string s: return "\"" + s + "\"";
                 case List<object> li: return "[" + string.Join(", ", li.Select(x => Show(x, language))) + "]";
+                case Dictionary<string, object> ob: return "{" + string.Join(", ", ob.Select(kv => kv.Key + ": " + Show(kv.Value, language))) + "}";
                 default: return o.ToString();
             }
         }
@@ -208,7 +217,7 @@ namespace ElGato
         class Ctx
         {
             readonly string _lang;
-            readonly bool _intDiv, _py, _js;
+            readonly bool _intDiv, _py, _js, _java, _sql;
             public readonly Dictionary<string, object> Vars = new Dictionary<string, object>();
             List<Tok> _t;
             int _p;
@@ -219,6 +228,8 @@ namespace ElGato
                 _intDiv = _lang == "C#" || _lang == "Java";
                 _py = _lang == "Python";
                 _js = _lang == "JavaScript";
+                _java = _lang == "Java";
+                _sql = _lang == "SQL";
             }
 
             Tok Peek(int ahead = 0) => _t[Math.Min(_p + ahead, _t.Count - 1)];
@@ -258,6 +269,7 @@ namespace ElGato
                 if (Peek().Kind == K.End) return;
                 if (IsOp("{") || IsOp("}")) { _p++; if (Peek().Kind == K.End) return; }
                 if (IsId("await")) _p++;
+                if (IsId("for")) { ForHeader(); return; }
                 if (IsId("if"))
                 {
                     _p++;
@@ -274,6 +286,145 @@ namespace ElGato
                     Statement();
                     if (Peek().Kind != K.End && !IsOp(";") && !IsOp("}")) throw new EvalError($"SyntaxError: '{Peek().Text}' inesperado");
                 }
+            }
+
+            // A for-loop header: runs the loop and records the values its variable takes (__for) for the
+            // harness's "each:" line, which plays the loop's body.
+            void ForHeader()
+            {
+                _p++;
+                var seen = new List<object>();
+                string name;
+                if (Accept("("))
+                {
+                    int q = _p;
+                    while (Types.Contains(_t[q].Text) && _t[q + 1].Kind == K.Id) q++;
+                    if (_t[q].Kind == K.Id && (_t[q + 1].Text == "of" || _t[q + 1].Text == ":" || _t[q + 1].Text == "in"))
+                    {
+                        // for (const x of lista) / for (Tipo x : lista)
+                        name = _t[q].Text;
+                        _p = q + 2;
+                        seen.AddRange(Items(Expr()(Vars)));
+                        Expect(")");
+                    }
+                    else
+                    {
+                        name = _t[q].Text;
+                        if (!IsOp(";")) Statement();
+                        Expect(";");
+                        Node cond = IsOp(";") ? (Node)(env => true) : Expr();
+                        Expect(";");
+                        int stepStart = _p, depth = 0, end = _p;
+                        for (; end < _t.Count && _t[end].Kind != K.End; end++)
+                        {
+                            if (_t[end].Kind != K.Op) continue;
+                            if (_t[end].Text == "(") depth++;
+                            else if (_t[end].Text == ")") { if (depth == 0) break; depth--; }
+                        }
+                        if (end >= _t.Count || _t[end].Kind == K.End) throw new EvalError("SyntaxError: faltou fechar o '(' do for");
+                        while (Truthy(cond(Vars)))
+                        {
+                            if (seen.Count >= 1000) throw new EvalError("Loop infinito: o for passou de 1000 voltas");
+                            seen.Add(Get(name));
+                            if (stepStart == end) continue;
+                            _p = stepStart;
+                            Statement();
+                            if (_p != end) throw new EvalError($"SyntaxError: '{Peek().Text}' inesperado no for");
+                        }
+                        _p = end + 1;
+                    }
+                }
+                else
+                {
+                    // Python: for x in iteravel:
+                    if (Peek().Kind != K.Id) throw new EvalError("SyntaxError: nome da variável depois do for");
+                    name = Next().Text;
+                    if (!IsId("in")) throw new EvalError("SyntaxError: faltou o 'in' no for");
+                    _p++;
+                    seen.AddRange(Items(Expr()(Vars)));
+                    Expect(":");
+                }
+                Accept("{");
+                if (Peek().Kind != K.End) throw new EvalError($"SyntaxError: '{Peek().Text}' inesperado depois do for");
+                Vars["__for"] = seen;
+                Vars["__forvar"] = name;
+            }
+
+            // ---------------- SQL ----------------
+            // SELECT col FROM tabela [WHERE cond] and UPDATE tabela SET col = valor [WHERE cond], over a table
+            // given as a list of objects. NULL compares as unknown (never equal), like a real database.
+            public object RunSql(string stmt)
+            {
+                stmt = stmt.Trim().TrimEnd(';', ' ');
+                var opts = System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Singleline;
+                var sel = System.Text.RegularExpressions.Regex.Match(stmt, @"^SELECT\s+(.+?)\s+FROM\s+(\w+)(?:\s+(?!WHERE\b)\w+)?(?:\s+WHERE\s+(.+))?$", opts);
+                if (sel.Success)
+                {
+                    var col = sel.Groups[1].Value.Split(',')[0].Trim();
+                    if (col.Contains(".")) col = col.Substring(col.IndexOf('.') + 1);
+                    var outRows = new List<object>();
+                    foreach (var row in Table(sel.Groups[2].Value))
+                        if (!sel.Groups[3].Success || Truthy(SqlEval(sel.Groups[3].Value, row)))
+                            outRows.Add(col == "*" ? row : row.TryGetValue(col, out var v) ? v : throw new EvalError($"Erro SQL: coluna '{col}' não existe"));
+                    return outRows;
+                }
+                var upd = System.Text.RegularExpressions.Regex.Match(stmt, @"^UPDATE\s+(\w+)\s+SET\s+(\w+)\s*=\s*(.+?)(?:\s+WHERE\s+(.+))?$", opts);
+                if (upd.Success)
+                {
+                    var rows = Table(upd.Groups[1].Value);
+                    string col = upd.Groups[2].Value;
+                    if (rows.Count > 0 && !rows[0].ContainsKey(col)) throw new EvalError($"Erro SQL: coluna '{col}' não existe");
+                    foreach (var row in rows)
+                        if (!upd.Groups[4].Success || Truthy(SqlEval(upd.Groups[4].Value, row)))
+                            row[col] = SqlEval(upd.Groups[3].Value, row);
+                    return rows.Select(r => r[col]).ToList();
+                }
+                throw new EvalError("SyntaxError: comando SQL incompleto ou fora de ordem");
+            }
+
+            List<Dictionary<string, object>> Table(string name)
+            {
+                if (Vars.TryGetValue(name, out var t) && t is List<object> l) return l.Cast<Dictionary<string, object>>().ToList();
+                throw new EvalError($"Erro SQL: tabela '{name}' não existe");
+            }
+
+            object SqlEval(string expr, Dictionary<string, object> row)
+            {
+                var c = new Ctx("SQL");
+                foreach (var kv in row) c.Vars[kv.Key] = kv.Value;
+                return c.Eval(SqlToExpr(expr));
+            }
+
+            // SQL condition → this interpreter's syntax: AND/OR/NOT/NULL/IS in lower case, = → ==, <> → !=.
+            static string SqlToExpr(string sql)
+            {
+                var sb = new StringBuilder();
+                for (int i = 0; i < sql.Length; i++)
+                {
+                    char ch = sql[i];
+                    if (ch == '\'' || ch == '"')
+                    {
+                        int j = sql.IndexOf(ch, i + 1);
+                        if (j < 0) j = sql.Length - 1;
+                        sb.Append(sql, i, j - i + 1);
+                        i = j;
+                        continue;
+                    }
+                    if (char.IsLetter(ch))
+                    {
+                        int j = i;
+                        while (j < sql.Length && (char.IsLetterOrDigit(sql[j]) || sql[j] == '_')) j++;
+                        var w = sql.Substring(i, j - i);
+                        var up = w.ToUpperInvariant();
+                        sb.Append(up == "AND" || up == "OR" || up == "NOT" || up == "NULL" || up == "IS" || up == "TRUE" || up == "FALSE" ? w.ToLowerInvariant() : w);
+                        i = j - 1;
+                        continue;
+                    }
+                    if (ch == '<' && i + 1 < sql.Length && sql[i + 1] == '>') { sb.Append("!="); i++; continue; }
+                    if (ch == '=' && (i == 0 || "<>!=".IndexOf(sql[i - 1]) < 0) && (i + 1 >= sql.Length || sql[i + 1] != '=')) { sb.Append("=="); continue; }
+                    sb.Append(ch);
+                }
+                return sb.ToString();
             }
 
             void Statement()
@@ -435,7 +586,7 @@ namespace ElGato
                     string op = null;
                     if (Peek().Kind == K.Op && (Peek().Text == "==" || Peek().Text == "===" || Peek().Text == "!=" || Peek().Text == "!==" ||
                                                 Peek().Text == "<" || Peek().Text == ">" || Peek().Text == "<=" || Peek().Text == ">=")) op = Next().Text;
-                    else if (IsId("is")) { _p++; op = IsId("not") ? "!=" : "=="; if (op == "!=") _p++; }
+                    else if (IsId("is")) { _p++; bool neg = IsId("not"); if (neg) _p++; op = _sql ? (neg ? "isnot" : "is") : neg ? "!=" : "=="; }
                     else if (IsId("in")) { _p++; op = "in"; }
                     else if (IsId("not") && IsId("in", 1)) { _p += 2; op = "notin"; }
                     if (op == null) return a;
@@ -449,6 +600,11 @@ namespace ElGato
 
             object CompareOp(string op, object x, object y)
             {
+                if (op == "is") return Same(x, y);
+                if (op == "isnot") return !Same(x, y);
+                if (_sql && (x == null || y == null) && op != "in" && op != "notin") return false; // NULL is never equal (nor different)
+                // Java: == on Strings compares the objects, not the text.
+                if (_java && (op == "==" || op == "!=") && x is string && y is string) return op == "==" ? ReferenceEquals(x, y) : !ReferenceEquals(x, y);
                 switch (op)
                 {
                     case "==": case "===": return (IsNum(x) && IsNum(y) ? D(x) == D(y) : Same(x, y)) || (_js && op == "==" && x != null && y != null && x.GetType() != y.GetType() && LooseEq(x, y));
@@ -676,6 +832,29 @@ namespace ElGato
                     Expect(")");
                     return first;
                 }
+                if (t.Kind == K.Op && t.Text == "{")
+                {
+                    // Object literal: {nome: "Ana", idade: 3}
+                    _p++;
+                    var keys = new List<string>();
+                    var vals = new List<Node>();
+                    while (!IsOp("}"))
+                    {
+                        var k = Next();
+                        if (k.Kind != K.Id && k.Kind != K.Str) throw new EvalError("SyntaxError: nome do campo no objeto");
+                        Expect(":");
+                        keys.Add(k.Kind == K.Str ? (string)k.Value : k.Text);
+                        vals.Add(Expr());
+                        if (!Accept(",")) break;
+                    }
+                    Expect("}");
+                    return env =>
+                    {
+                        var o = new Dictionary<string, object>();
+                        for (int i = 0; i < keys.Count; i++) o[keys[i]] = vals[i](env);
+                        return o;
+                    };
+                }
                 if (t.Kind == K.Op && t.Text == "[")
                 {
                     var items = Args("[", "]");
@@ -694,7 +873,12 @@ namespace ElGato
                             {
                                 _p++;
                                 var args = Args("(", ")");
-                                return env => args.Count == 1 && args[0](env) is List<object> chars ? string.Concat(chars.Select(c => c as string ?? Str(c))) : (object)"";
+                                return env =>
+                                {
+                                    var arg = args.Count == 1 ? args[0](env) : null;
+                                    if (arg is List<object> chars) return string.Concat(chars.Select(c => c as string ?? Str(c)));
+                                    return arg is string src ? new string(src.ToCharArray()) : (object)""; // a NEW object, as in Java
+                                };
                             }
                             throw new EvalError("SyntaxError: 'new' não suportado aqui");
                         case "await": { var inner = Unary(); return inner; }
@@ -713,7 +897,7 @@ namespace ElGato
             {
                 switch (name)
                 {
-                    case "Math": case "string": case "String": case "Objects": case "System": case "Number": case "str": case "int": case "float": case "list": case "len": case "sum": case "abs": case "min": case "max": case "round": case "parseFloat": case "parseInt": case "input": case "print": case "sorted":
+                    case "Math": case "string": case "String": case "Objects": case "System": case "Number": case "str": case "int": case "float": case "list": case "len": case "sum": case "abs": case "min": case "max": case "round": case "parseFloat": case "parseInt": case "input": case "print": case "sorted": case "range":
                         return new Ns { Name = name };
                 }
                 throw new EvalError($"NameError: '{name}' não existe");
@@ -755,6 +939,14 @@ namespace ElGato
                     case "sorted": return Items(A(0)).OrderBy(x => x, Comparer<object>.Create((x, y) => (bool)CompareOp("<", x, y) ? -1 : Same(x, y) ? 0 : 1)).ToList();
                     case "input": return Vars.TryGetValue("__input", out var inp) ? inp : "";
                     case "print": return null;
+                    case "range":
+                        {
+                            long from = args.Length > 1 ? (long)D(A(0)) : 0, to = (long)D(args.Length > 1 ? A(1) : A(0)), by = args.Length > 2 ? (long)D(A(2)) : 1;
+                            if (by == 0) throw new EvalError("ValueError: range() com passo zero");
+                            var r = new List<object>();
+                            for (long i = from; by > 0 ? i < to : i > to; i += by) { r.Add(i); if (r.Count > 10000) throw new EvalError("MemoryError: range grande demais"); }
+                            return r;
+                        }
                 }
                 throw new EvalError($"TypeError: {ns.Name} não é uma função");
             }
@@ -783,6 +975,11 @@ namespace ElGato
                     case "length": case "Length": case "Count": return (long)Len(t);
                 }
                 if (t == null) throw new EvalError($"NullReferenceException: '.{name}' em null");
+                if (t is Dictionary<string, object> o)
+                {
+                    if (o.TryGetValue(name, out var v)) return v;
+                    if (_js) return null;
+                }
                 throw new EvalError($"AttributeError: {TypeName(t)} não tem '{name}'");
             }
 
@@ -836,6 +1033,9 @@ namespace ElGato
                             return s.Split(new[] { Str(A(0)) }, StringSplitOptions.None).Select(x => (object)x).ToList();
                         case "join": return string.Join(s, Items(A(0)).Select(x => x as string ?? Str(x)));
                         case "equals": case "Equals": return Same(s, A(0));
+                        case "equalsIgnoreCase": return A(0) is string other && string.Equals(s, other, StringComparison.OrdinalIgnoreCase);
+                        case "compareTo": case "CompareTo": return (long)Math.Sign(string.CompareOrdinal(s, Str(A(0))));
+                        case "isEmpty": return s.Length == 0;
                         case "Contains": case "includes": case "contains": return s.Contains(Str(A(0)));
                         case "startswith": case "StartsWith": case "startsWith": return s.StartsWith(Str(A(0)), StringComparison.Ordinal);
                         case "endswith": case "EndsWith": case "endsWith": return s.EndsWith(Str(A(0)), StringComparison.Ordinal);
@@ -862,6 +1062,7 @@ namespace ElGato
                         case "Contains": case "includes": case "contains": return list.Any(x => Same(x, A(0)));
                         case "Reverse": case "reverse": { var r = list.ToList(); r.Reverse(); return r; }
                         case "First": return list.Count > 0 ? list[0] : throw new EvalError("InvalidOperationException: lista vazia");
+                        case "push": case "append": case "add": case "Add": list.Add(A(0)); return null;
                     }
                 }
                 if (IsNum(t) && (name == "ToString" || name == "toString")) return Str(t);

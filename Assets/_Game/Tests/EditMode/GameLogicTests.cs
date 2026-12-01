@@ -786,7 +786,7 @@ namespace ElGato.Tests
                 if (p.Tests != null) Assert.AreEqual(p.Tests.Length, p.Cases.Length, $"{p.Id}: um teste mostrado para cada teste rodado");
                 Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(p, p.Fixes[0], p.Lines[p.BugLine]).Verdict, p.Id);
             }
-            Assert.GreaterOrEqual(withCases, 15, "boa parte dos freelas roda os testes de verdade");
+            Assert.GreaterOrEqual(withCases, 28, "boa parte dos freelas (e pedidos extras) roda os testes de verdade");
         }
 
         [Test]
@@ -806,6 +806,40 @@ namespace ElGato.Tests
             var vet = GameData.Puzzles.First(p => p.Id == "veterinario");
             Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(vet, "if (status.startsWith(\"pa\") && status.length == 4) {", vet.Lines[1]).Verdict);
             Assert.IsTrue(Progress.D != null && !new Progress.Data().duck, "pato começa sem dono");
+        }
+
+        [Test]
+        public void TypedFix_LoopsSqlObjectsAndJavaStringsRunForReal()
+        {
+            CodePuzzle P(string id) => GameData.Puzzles.Concat(GameData.Missions.Select(m => m.Puzzle)).First(p => p.Id == id);
+            // for: the header really runs, and reading past the end shows up as undefined.
+            var cap = P("capinhas");
+            var r = CodeAnswer.Check(cap, "for (let i = 0; i <= produtos.length; i++) {", cap.Lines[1]);
+            Assert.AreEqual(CodeAnswer.Verdict.Unchanged, r.Verdict);
+            r = CodeAnswer.Check(cap, "for (let i = 1; i < produtos.length; i++) {", cap.Lines[1]);
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, r.Verdict);
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(cap, "for (let i = 0; produtos.length > i; i += 1) {", cap.Lines[1]).Verdict);
+            StringAssert.Contains("undefined", string.Join(" ", CodeEval.RunCases(cap, "for (let i = 0; i <= produtos.length + 1; i++) {").Select(c => c.Got)));
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, CodeAnswer.Check(cap, "for (let i = 0; i >= 0; i++) {", cap.Lines[1]).Verdict, "loop infinito para em 1000 voltas");
+            var tart = P("missao_tartaruga");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(tart, "for i in range(len(itens) - 1, -1, -1):", tart.Lines[2]).Verdict, "de trás pra frente também soma tudo");
+            // SQL: NULL is never equal, IS NULL is.
+            var nul = P("null_sql");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(nul, "where email is null", nul.Lines[2]).Verdict, "minúsculas e sem ; valem");
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, CodeAnswer.Check(nul, "WHERE email <> NULL;", nul.Lines[2]).Verdict);
+            var pap = P("missao_papagaio");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(pap, "  AND NOT (estoque = 0 AND preco >= 500);", pap.Lines[2]).Verdict, "De Morgan também vale");
+            var upd = P("update_sql");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(upd, "SET telefone = '99999-0000' WHERE id >= 42 AND id < 43;", upd.Lines[1]).Verdict);
+            // Objects and null-safety.
+            var del = P("delivery");
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(del, "string nome = cliente != null ? cliente.Nome.ToUpper() : \"CONVIDADO\";", del.Lines[1]).Verdict);
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, CodeAnswer.Check(del, "string nome = cliente?.Nome.ToUpper();", del.Lines[1]).Verdict, "nome null não serve");
+            // Java: == compares objects, not text.
+            var login = P("login_java");
+            Assert.AreEqual(CodeAnswer.Verdict.Fail, CodeAnswer.Check(login, "if (salva == digitada) {", login.Lines[2]).Verdict);
+            Assert.AreEqual(CodeAnswer.Verdict.Pass, CodeAnswer.Check(login, "if (digitada.compareTo(salva) == 0) {", login.Lines[2]).Verdict);
+            Assert.GreaterOrEqual(GameData.Puzzles.Count(p => p.Twist != null), 10, "vários clientes pedem um extra");
         }
     }
 }
