@@ -25,6 +25,7 @@ namespace ElGato
         public Twist Twist;
         public string[] Accept; // other correct ways to write the line when the player types it (see CodeAnswer)
         public string Explanation;
+        public string[] Wrong; // Wrong[i - 1]: why Fixes[i] fails, for jobs whose tests can't run it (shown after a wrong pick)
         public ReviewIssue[] Issues; // Review: the lines with problems, in reading order
     }
 
@@ -34,6 +35,7 @@ namespace ElGato
         public int Line;
         public string Tag;        // short note shown next to the line once commented
         public string[] Comments; // Comments[0] is the right review comment (shuffled on screen)
+        public string[] Wrong;    // Wrong[i - 1]: why Comments[i] misses the problem
         // Optional typed fix (Digitar mode): the corrected line, run against Cases like a FixBug job.
         public string Fix, Harness;
         public string[] Accept, Cases;
@@ -43,7 +45,7 @@ namespace ElGato
     public class Twist
     {
         public string Message, Brief, Explanation, Harness;
-        public string[] Lines, Fixes, Accept, Cases, Tests;
+        public string[] Lines, Fixes, Accept, Cases, Tests, Wrong;
     }
 
     public class Question
@@ -310,6 +312,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "  const resposta = await fetch(\"/api/sorteio\");", "  const resposta = fetch(\"/api/sorteio\").then();", "  const resposta = fetch(\"/api/sorteio\") + 1;" },
+                Wrong = new[] { "Um .then() vazio ainda devolve uma Promise: o código segue sem esperar a resposta.", "Somar 1 a uma Promise vira o texto \"[object Promise]1\". Não espera nada e ainda estraga o valor." },
                 Accept = new[] { "const resposta = await fetch(\"*\");" },
                 Explanation = "fetch() devolve uma Promise (uma promessa de resposta), não a resposta. Sem await, resposta.json() não existe. await espera a resposta chegar.",
             },
@@ -327,6 +330,7 @@ namespace ElGato
                 },
                 BugLine = 3,
                 Fixes = new[] { "    transform.position += Vector3.right * velocidade * Time.deltaTime;", "    transform.position += Vector3.right * velocidade * 60;", "    transform.position = Vector3.right * velocidade;" },
+                Wrong = new[] { "* 60 chuta que todo PC roda a 60 quadros por segundo. No PC gamer, a 144, o herói continua voando.", "Sem o +, o herói vai sempre para o mesmo lugar (5, 0) e para de andar." },
                 Accept = new[] { "transform.position += Vector3.right * Time.deltaTime * velocidade;", "transform.position += velocidade * Time.deltaTime * Vector3.right;", "transform.position += Vector3.right * (velocidade * Time.deltaTime);", "transform.Translate(Vector3.right * velocidade * Time.deltaTime);", "transform.position += velocidade * Vector3.right * Time.deltaTime;" },
                 Explanation = "Update roda uma vez por quadro. PC rápido = mais quadros = anda mais. Multiplicar por Time.deltaTime (tempo do quadro) deixa a velocidade igual em qualquer PC.",
             },
@@ -349,6 +353,7 @@ namespace ElGato
                     "        \"SELECT * FROM usuarios WHERE nome = '\" + nome.upper() + \"'\")",
                     "        \"SELECT * FROM usuarios WHERE nome = \\\"\" + nome + \"\\\"\")",
                 },
+                Wrong = new[] { ".upper() só muda as letras: o ' OR '1'='1 do hacker continua colado dentro do SQL.", "Trocar as aspas não resolve: o hacker passa a usar \" no lugar de '. O texto continua colado no comando." },
                 Accept = new[] { "\"SELECT * FROM usuarios WHERE nome = ?\", [nome])", "\"SELECT * FROM usuarios WHERE nome = %s\", (nome,))", "\"SELECT * FROM usuarios WHERE nome = %s\", [nome])" },
                 Explanation = "Colar o texto do usuário direto no SQL deixa ele escrever comandos (SQL injection). Com ? o banco recebe o nome separado, como dado, nunca como comando.",
             },
@@ -371,6 +376,7 @@ namespace ElGato
                     "  await cobrarCartao(cliente); await cobrarCartao(cliente);",
                     "  setTimeout(() => cobrarCartao(cliente), 1000);",
                 },
+                Wrong = new[] { "Agora cada clique cobra DUAS vezes. O cliente vai ficar ainda mais bravo.", "setTimeout só atrasa a cobrança em 1 segundo: dois cliques ainda viram duas cobranças." },
                 Accept = new[] { "if (pagando) return; pagando = true; await cobrarCartao(cliente); pagando = false;", "if (!pagando) { pagando = true; await cobrarCartao(cliente); }", "if (pagando) { return; } pagando = true; await cobrarCartao(cliente);", "if (pagando === true) return; pagando = true; await cobrarCartao(cliente);" },
                 Explanation = "Cada clique começava uma nova cobrança. A variável pagando trava o botão: se já está pagando, o segundo clique é ignorado.",
             },
@@ -406,6 +412,7 @@ namespace ElGato
                 },
                 BugLine = 3,
                 Fixes = new[] { "    banco.salvar(usuario, bcrypt.hashpw(senha.encode(), bcrypt.gensalt()))", "    banco.salvar(usuario, senha[::-1])", "    banco.salvar(usuario, senha.upper())" },
+                Wrong = new[] { "senha[::-1] só escreve a senha de trás para frente: quem pegar o banco desvira em 1 segundo.", ".upper() deixa a senha legível (e ainda perde a diferença entre maiúsculas e minúsculas)." },
                 Accept = new[] { "banco.salvar(usuario, bcrypt.hashpw(senha.encode(\"*\"), bcrypt.gensalt()))" },
                 Explanation = "Senha nunca deve ser salva como texto. bcrypt gera um hash com sal: dá pra conferir a senha no login, mas não dá pra voltar à senha original.",
             },
@@ -420,6 +427,7 @@ namespace ElGato
                 },
                 BugLine = 1,
                 Fixes = new[] { "caixa.textContent = comentario;", "caixa.innerHTML = comentario + \"\";", "caixa.innerHTML = \"<p>\" + comentario + \"</p>\";" },
+                Wrong = new[] { "+ \"\" não muda nada: o innerHTML continua executando o <script> do comentário.", "Embrulhar em <p> não protege: o <script> vai junto, dentro do parágrafo, e roda igual." },
                 Accept = new[] { "caixa.innerText = comentario;" },
                 Explanation = "innerHTML executa o HTML que o usuário escreveu, inclusive scripts (XSS). textContent mostra o comentário só como texto.",
             },
@@ -539,6 +547,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "        tarefas.removeIf(Tarefa::isConcluida); break;", "        tarefas.remove(0);", "        t = null;" },
+                Wrong = new[] { "remove(0) apaga sempre a primeira tarefa, concluída ou não, e ainda mexe na lista durante o for.", "t = null só muda a variável do laço: a tarefa continua na lista." },
                 Accept = new[] { "tarefas.removeIf(x -> x.isConcluida()); break;", "tarefas.removeIf(tarefa -> tarefa.isConcluida()); break;", "tarefas.removeIf(item -> item.isConcluida()); break;" },
                 Explanation = "Não dá para remover itens da lista enquanto o for-each passa por ela. removeIf remove todos os concluídos de uma vez, com segurança.",
             },
@@ -554,6 +563,7 @@ namespace ElGato
                 },
                 BugLine = 2,
                 Fixes = new[] { "JOIN pedidos p ON p.cliente_id = c.id;", "JOIN pedidos p WHERE 1 = 1;", "JOIN pedidos p ORDER BY p.total;" },
+                Wrong = new[] { "WHERE 1 = 1 é sempre verdadeiro: não liga cliente com pedido, e as 9 linhas continuam.", "ORDER BY só ordena as 9 linhas erradas. Falta dizer qual pedido é de qual cliente." },
                 Accept = new[] { "JOIN pedidos p ON c.id = p.cliente_id;", "INNER JOIN pedidos p ON p.cliente_id = c.id;", "INNER JOIN pedidos p ON c.id = p.cliente_id;" },
                 Explanation = "JOIN sem condição junta cada cliente com cada pedido (3 x 3 = 9). O ON diz qual pedido é de qual cliente.",
             },
@@ -575,6 +585,7 @@ namespace ElGato
                     "    BufferedReader leitor = null;",
                     "    BufferedReader leitor = new BufferedReader(new FileReader(caminho + \".bak\"));",
                 },
+                Wrong = new[] { "Com leitor = null o arquivo nem é aberto, e o readLine da linha de baixo dá NullPointerException.", "Abre outro arquivo (o .bak) e também nunca fecha. O vazamento continua." },
                 Accept = new[] { "try (var leitor = new BufferedReader(new FileReader(caminho))) { processar(leitor.readLine()); }" },
                 Explanation = "O arquivo era aberto e nunca fechado. O try-with-resources fecha o arquivo sozinho no fim, mesmo se der erro no meio.",
             },
@@ -596,6 +607,7 @@ namespace ElGato
                     "SELECT nome FROM usuarios WHERE id = ? LIMIT 1000;",
                     "SELECT * FROM usuarios, posts;",
                 },
+                Wrong = new[] { "LIMIT 1000 continua sendo uma consulta por post: as 1.001 idas ao banco não mudam.", "Sem condição, junta cada usuário com cada post. São milhares de linhas: fica pior." },
                 Accept = new[] { "SELECT u.nome, p.texto FROM posts p JOIN usuarios u ON u.id = p.autor_id;", "SELECT p.texto, u.nome FROM posts p JOIN usuarios u ON p.autor_id = u.id;", "SELECT u.nome, p.texto FROM posts p JOIN usuarios u ON p.autor_id = u.id;", "SELECT p.texto, u.nome FROM posts p INNER JOIN usuarios u ON u.id = p.autor_id;" },
                 Explanation = "Esse é o famoso problema N+1: uma consulta por post. Um JOIN busca posts e autores numa consulta só.",
             },
@@ -859,6 +871,7 @@ namespace ElGato
                     "function ehAdulto(idade) {\n  return idade > 18;\n}",
                     "function ehAdulto(idade) {\n  return idade >= 18 ? false : true;\n}",
                 },
+                Wrong = new[] { "> 18 deixa de fora quem tem exatamente 18: ehAdulto(18) passa a dar false.", "? false : true inverte a resposta: o adulto vira false e a criança vira true." },
                 Explanation = "idade >= 18 já É verdadeiro ou falso, então dá para devolver a comparação direto. Trocar por > muda o resultado para quem tem 18 anos, e o ? false : true inverte a resposta.",
             },
             new CodePuzzle
@@ -955,6 +968,7 @@ namespace ElGato
                     "def contar_pares(numeros):\n    return sum(n for n in numeros if n % 2 == 0)",
                     "def contar_pares(numeros):\n    return len(numeros) // 2",
                 },
+                Wrong = new[] { "sum(n ...) soma os VALORES dos pares: [2, 4] daria 6, não 2.", "len // 2 chuta metade da lista: [2, 4, 6] tem 3 pares e daria 1." },
                 Explanation = "sum(1 for ...) soma 1 para cada número par: é a mesma contagem, numa linha. Somar n somaria os VALORES dos pares (não a quantidade), e len // 2 só chuta metade da lista.",
             },
             // ---------- Code review: the client sends code someone else wrote; mark each problem and comment it ----------
@@ -981,7 +995,7 @@ namespace ElGato
                         "Um = só é atribuição. Para comparar é == (ou só \"if tosa:\").",
                         "O if precisa de parênteses: if (tosa = True):",
                         "True tem que ir entre aspas: \"True\".",
-                    } },
+                    }, Wrong = new[] { "Python não pede parênteses no if, e eles não mudam nada: o = continua sendo atribuição.", "Entre aspas vira o TEXTO \"True\", que não é o valor True. O problema é o = sozinho." } },
                     new ReviewIssue { Line = 5, Tag = "a soma se perde",
                         Fix = "        preco = preco + 20", Accept = new[] { "        preco += 20" }, Harness = "{line}\n= preco",
                         Cases = new[] { "banho 30 + tosa | preco = 30 | 50", "banho 45 + tosa | preco = 45 | 65" }, Comments = new[]
@@ -989,7 +1003,7 @@ namespace ElGato
                         "A conta é feita e jogada fora. Faltou guardar: preco = preco + 20.",
                         "O 20 deveria ser 20.0 para dar certo.",
                         "Faltou um print(preco) aqui.",
-                    } },
+                    }, Wrong = new[] { "20 ou 20.0 tanto faz: o resultado da conta nem é guardado.", "print só mostraria a conta na tela. O preco continuaria sem os 20." } },
                 },
                 Explanation = "Revisar é ler o código como o computador lê: \"=\" guarda um valor e \"==\" compara. E uma conta solta (preco + 20) é calculada e esquecida se ninguém guarda o resultado.",
             }),
@@ -1016,13 +1030,13 @@ namespace ElGato
                         "A senha está escrita no código: quem abrir o arquivo (ou o GitHub) vê. Guarde fora do código e com hash.",
                         "Troque const por let, senão a senha não pode mudar.",
                         "A senha é curta: coloque mais números nela.",
-                    } },
+                    }, Wrong = new[] { "let só deixa trocar o valor. A senha continua escrita no código para quem abrir o arquivo.", "Uma senha longa no código continua no código: o problema é onde ela fica, não o tamanho." } },
                     new ReviewIssue { Line = 6, Tag = "senha no log", Comments = new[]
                     {
                         "Nunca escreva a senha no log: quem lê os logs descobre a senha das pessoas.",
                         "Use console.error em vez de console.log.",
                         "Faltou um return antes do console.log.",
-                    } },
+                    }, Wrong = new[] { "console.error também grava a senha no log. Só muda a cor da linha.", "O return false já vem depois. O problema não é a ordem, é a senha indo para o log." } },
                 },
                 Explanation = "Código que funciona ainda pode ser perigoso. Segredo não fica no código-fonte, e senha digitada não vai para log nenhum, nem quando está errada (as pessoas erram por uma letra).",
             }),
@@ -1054,7 +1068,7 @@ namespace ElGato
                         "Com <= o laço vai até qtd.length, que não existe (o último é length - 1). Dá ArrayIndexOutOfBounds. Use <.",
                         "O i deveria começar em 1.",
                         "Faltou o tipo long no total.",
-                    } },
+                    }, Wrong = new[] { "Começar em 1 pula a primeira quantidade (índice 0), e o <= ainda passa do fim.", "long aguenta números maiores, mas o laço continua lendo uma posição que não existe." } },
                     new ReviewIssue { Line = 9, Tag = "== em String",
                         Fix = "    return \"esgotado\".equals(status);", Accept = new[] { "    return status.equals(\"esgotado\");" }, Harness = "{line}\n= __ret",
                         Cases = new[] { "\"esgotado\" vindo do banco → true | status = new String(\"esgotado\") | true", "\"ok\" → false | status = new String(\"ok\") | false" }, Comments = new[]
@@ -1062,7 +1076,7 @@ namespace ElGato
                         "Em Java, == compara se é o MESMO objeto, não o texto. Use \"esgotado\".equals(status).",
                         "Faltou o ponto e vírgula depois do return.",
                         "boolean não pode ser devolvido por um return.",
-                    } },
+                    }, Wrong = new[] { "O ponto e vírgula está lá. O problema é o ==, que compara objetos e não o texto.", "Um método boolean devolve true ou false normalmente. O que falha é o == entre Strings." } },
                 },
                 Explanation = "Listas começam no 0, então o último índice é length - 1. E em Java texto se compara com equals(): == só diz se são o mesmo objeto na memória, e um texto vindo do banco quase nunca é.",
             }),
@@ -1090,13 +1104,13 @@ namespace ElGato
                         "Colar o texto do usuário dentro do SQL abre injeção de SQL (nome = \"' OR 1=1 --\"). Use parâmetro: WHERE nome = @nome.",
                         "Use aspas duplas no SQL em vez de simples.",
                         "SELECT * é proibido em C#.",
-                    } },
+                    }, Wrong = new[] { "Trocar as aspas não impede a injeção: o texto do usuário continua colado no SQL.", "SELECT * funciona em C#. O perigo é o nome do usuário colado direto no comando." } },
                     new ReviewIssue { Line = 5, Tag = "busca a tabela inteira", Comments = new[]
                     {
                         "Traz TODOS os pets do banco para filtrar na memória. Filtre no próprio SQL: WHERE nome = @nome AND ativo = 1.",
                         "foreach não funciona com List, troque por for.",
                         "Faltou as chaves { } no foreach.",
-                    } },
+                    }, Wrong = new[] { "foreach funciona com List. O problema é trazer a tabela inteira para filtrar no código.", "Sem chaves vale só a linha de baixo, e aqui é isso mesmo. O problema é buscar todos os pets." } },
                 },
                 Explanation = "Dado do usuário nunca entra colado no SQL: vai como parâmetro, e o banco trata como texto. E quem filtra é o banco: buscar a tabela toda para filtrar no código fica mais lento a cada pet novo.",
             }),
@@ -1124,7 +1138,7 @@ namespace ElGato
                         "Para cada pedido percorre a lista inteira de VIPs. Transforme vips em set e use \"if p['cliente'] in vips_set\".",
                         "Troque o for por while, que é mais rápido.",
                         "v é um nome curto demais, isso deixa o código lento.",
-                    } },
+                    }, Wrong = new[] { "while faz o mesmo trabalho que o for. O lento é um laço dentro do outro.", "O nome da variável não muda a velocidade. O que pesa é percorrer todos os VIPs para cada pedido." } },
                     new ReviewIssue { Line = 9, Tag = "divide por zero",
                         Fix = "    return sum(valores) / len(valores) if valores else 0",
                         Accept = new[] { "    return 0 if not valores else sum(valores) / len(valores)", "    return sum(valores) / len(valores) if len(valores) > 0 else 0" },
@@ -1133,7 +1147,7 @@ namespace ElGato
                         "Se a lista vier vazia, len é 0 e dá ZeroDivisionError. Trate o caso vazio antes (ex.: devolver 0).",
                         "Use // para a divisão dar certo.",
                         "sum não funciona com listas de números decimais.",
-                    } },
+                    }, Wrong = new[] { "// também divide por len, que continua 0: o erro fica, e ainda some com os centavos.", "sum funciona com decimais. O erro aparece quando a lista vem vazia." } },
                 },
                 Explanation = "Um for dentro de outro multiplica o trabalho: 50 mil pedidos × mil VIPs = 50 milhões de comparações. Um set responde \"está aqui?\" de uma vez. E toda divisão pergunta: e se o divisor for zero?",
             }),
@@ -1164,7 +1178,7 @@ namespace ElGato
                         "O i começa em 1, então o primeiro item (índice 0) nunca entra na conta. Comece em 0.",
                         "Troque let por var no for.",
                         "Use <= para pegar o último item.",
-                    } },
+                    }, Wrong = new[] { "let ou var, o i continua começando em 1 e pulando o primeiro item.", "Com <= o laço passa do fim da lista. O item que falta é o primeiro, não o último." } },
                     new ReviewIssue { Line = 5, Tag = "= dá desconto a todos",
                         Fix = "  if (cupom === \"MIAU10\") {", Accept = new[] { "  if (cupom == \"MIAU10\") {", "  if (\"MIAU10\" === cupom) {" }, Harness = "{line}\n= __cond",
                         Cases = new[] { "cupom MIAU10 → desconto | cupom = \"MIAU10\" | true", "sem cupom → sem desconto | cupom = \"\" | false" }, Comments = new[]
@@ -1172,7 +1186,7 @@ namespace ElGato
                         "cupom = \"MIAU10\" GUARDA o texto (e ele é verdadeiro): todo mundo ganha desconto. Compare com ===.",
                         "Faltou o else depois do if.",
                         "O cupom deveria estar em minúsculas.",
-                    } },
+                    }, Wrong = new[] { "Um else não resolve: com = o if é sempre verdadeiro e todo mundo ganha desconto.", "Minúscula ou maiúscula, o = guarda o texto em vez de comparar." } },
                     new ReviewIssue { Line = 8, Tag = "toFixed devolve texto",
                         Fix = "  const final = total;", Accept = new[] { "  const final = Math.round(total * 100) / 100;" }, Harness = "{line}\n= final",
                         Cases = new[] { "total 90 → o número 90 | total = 90 | 90", "total 12.5 → o número 12.5 | total = 12.5 | 12.5" }, Comments = new[]
@@ -1180,7 +1194,7 @@ namespace ElGato
                         "toFixed devolve uma string: quem somar depois ganha \"90.00\" + 5 = \"90.005\". Devolva o número e formate só na tela.",
                         "toFixed(2) arredonda para 2 itens.",
                         "const não pode receber o resultado de uma função.",
-                    } },
+                    }, Wrong = new[] { "O 2 do toFixed(2) são casas decimais, não itens. E ele devolve texto: esse é o problema.", "const pode receber o resultado de uma função. O problema é que toFixed devolve texto." } },
                 },
                 Explanation = "Três clássicos: começar a contar do 1, usar = no lugar de === (o if fica sempre verdadeiro) e misturar número com texto. Na revisão, leia cada linha perguntando \"e se...?\".",
             }),

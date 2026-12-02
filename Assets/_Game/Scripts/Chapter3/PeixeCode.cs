@@ -560,6 +560,8 @@ namespace ElGato
                 }
                 Sfx.Play("buzz", 0.3f);
                 Log($"<color=#FF747C>× Esse comentário não explica o problema da linha {issue.Line + 1}.</color> Leia de novo o que ela faz.");
+                if (issue.Wrong != null && fix - 1 < issue.Wrong.Length)
+                    Log("<color=#A8B5C8>Por que não:</color> <noparse>" + issue.Wrong[fix - 1] + "</noparse>");
                 return;
             }
             int done = _activeIssue;
@@ -637,6 +639,29 @@ namespace ElGato
                 var row = _rows[index];
                 Tween.Run(0.6f, t => { if (row.bg != null) row.bg.color = Palette.WithAlpha(Error, 0.35f * (1f - t)); }, null, true);
             }
+        }
+
+        // Why a wrong option fails: run it against the client's tests when the job has them, plus the
+        // hand-written reason when there is one. Null when there's nothing concrete to say.
+        public static string WhyWrong(CodePuzzle p, int fix)
+        {
+            if (p == null || p.Fixes == null || fix <= 0 || fix >= p.Fixes.Length) return null;
+            var parts = new List<string>();
+            if (CodeEval.HasCases(p))
+            {
+                var runs = CodeEval.RunCases(p, p.Fixes[fix]);
+                var f = runs.FirstOrDefault(r => !r.Pass);
+                if (f.Label != null)
+                {
+                    bool error = f.Got != null && (f.Got.Contains("Error") || f.Got.Contains("Exception") || f.Got.StartsWith("Loop") || f.Got.StartsWith("erro"));
+                    parts.Add(error
+                        ? $"rodei essa opção: <noparse>{f.Label}</noparse> deu <color=#FF747C><noparse>{f.Got}</noparse></color>."
+                        : $"rodei essa opção: <noparse>{f.Label}</noparse> devolveu <color=#FF747C><noparse>{f.Got}</noparse></color>, o cliente esperava <noparse>{f.Expected}</noparse>.");
+                }
+            }
+            if (p.Wrong != null && fix - 1 < p.Wrong.Length && !string.IsNullOrEmpty(p.Wrong[fix - 1]))
+                parts.Add("<noparse>" + p.Wrong[fix - 1] + "</noparse>");
+            return parts.Count == 0 ? null : "<color=#A8B5C8>Por que não:</color> " + string.Join(" ", parts);
         }
 
         void BuildFixes()
@@ -768,6 +793,8 @@ namespace ElGato
                     ? "<color=#FF747C>× O resultado mudou.</color> Refatorar é deixar mais limpo SEM mudar o que o código faz."
                     : Kind == PuzzleKind.WriteCode ? "<color=#FF747C>× Algum teste do cliente falhou.</color> Leia com calma: a ordem dos if e onde fica o return importam."
                     : "<color=#FF747C>× Teste do cliente: falhou.</color> Essa correção não resolve. Tente outra.");
+                var why = WhyWrong(_p, fix);
+                if (why != null) Log(why);
             }
         }
 
@@ -981,6 +1008,8 @@ namespace ElGato
                 else
                     Log((Kind == PuzzleKind.PassTests ? "<color=#FF747C>× Pelo menos um teste ainda falha.</color> " : "<color=#FF747C>× Teste do cliente: falhou.</color> ") +
                         res.Message + " <color=#A8B5C8>(cada falha reduz um pouco o pagamento)</color>");
+                if (res.WrongFix > 0 && _p.Wrong != null && res.WrongFix - 1 < _p.Wrong.Length)
+                    Log("<color=#A8B5C8>Por que não:</color> <noparse>" + _p.Wrong[res.WrongFix - 1] + "</noparse>");
                 var row = _rows[_p.BugLine];
                 Tween.Run(0.6f, t => { if (row.bg != null) row.bg.color = Palette.WithAlpha(Error, 0.35f * (1f - t)); }, () => RefreshRows(), true);
             }
@@ -1060,7 +1089,7 @@ namespace ElGato
                 Id = _p.Id, Client = _p.Client, Language = _p.Language, Tier = _p.Tier, Reward = _p.Reward, Energy = _p.Energy,
                 Kind = _p.Kind == PuzzleKind.PassTests ? PuzzleKind.PassTests : PuzzleKind.FixBug,
                 Brief = tw.Brief, Lines = lines, BugLine = _p.BugLine, Fixes = tw.Fixes, Accept = tw.Accept,
-                Harness = tw.Harness, Cases = tw.Cases, Tests = tw.Tests, Explanation = tw.Explanation,
+                Harness = tw.Harness, Cases = tw.Cases, Tests = tw.Tests, Explanation = tw.Explanation, Wrong = tw.Wrong,
             };
             _lines = (string[])lines.Clone();
             _draft = solvedLine;

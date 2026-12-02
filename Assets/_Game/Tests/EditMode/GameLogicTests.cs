@@ -939,5 +939,32 @@ namespace ElGato.Tests
                 if (p.Kind == PuzzleKind.WriteCode) Assert.GreaterOrEqual(PeixeCode.RushSeconds(p), 200, p.Id);
             }
         }
-    }
+    
+        [Test]
+        public void WrongOptions_AllExplainWhy()
+        {
+            var jobs = new List<CodePuzzle>(GameData.Puzzles);
+            foreach (var m in GameData.Missions) jobs.Add(m.Puzzle);
+            foreach (var p in jobs.ToArray())
+                if (p.Twist?.Fixes != null)
+                    jobs.Add(new CodePuzzle { Id = p.Id + "~extra", Kind = p.Kind, Language = p.Language, Lines = p.Twist.Lines ?? p.Lines, BugLine = p.BugLine,
+                        Fixes = p.Twist.Fixes, Harness = p.Twist.Harness ?? p.Harness, Cases = p.Twist.Cases, Wrong = p.Twist.Wrong });
+            foreach (var p in jobs)
+            {
+                if (p.Kind == PuzzleKind.OrderLines) continue; // no options: the lines themselves are clicked
+                if (p.Kind == PuzzleKind.Review)
+                {
+                    foreach (var issue in p.Issues)
+                    {
+                        Assert.IsNotNull(issue.Wrong, $"{p.Id} linha {issue.Line}: comentários errados sem explicação");
+                        Assert.AreEqual(issue.Comments.Length - 1, issue.Wrong.Length, $"{p.Id} linha {issue.Line}");
+                    }
+                    continue;
+                }
+                for (int i = 1; i < p.Fixes.Length; i++)
+                    Assert.IsNotNull(PeixeCode.WhyWrong(p, i), $"{p.Id}: a opção {i} não explica por que está errada");
+            }
+            StringAssert.Contains("esperava", PeixeCode.WhyWrong(GameData.Puzzles.First(p => p.Id == "padaria"), 1), "com testes: mostra o que a opção devolveria");
+        }
+}
 }
