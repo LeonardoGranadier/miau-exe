@@ -1257,56 +1257,75 @@ namespace ElGato
         }
 
         // ---------------- Phone keyboard ----------------
-        // The on-screen keyboard covers the bottom half of a landscape phone, where the line being typed and Testar live.
-        // While it is open the whole app slides up so the line sits just above it, with a strip saying how to test/close.
+        // On a landscape phone the on-screen keyboard can cover two thirds of the screen, and Android often reports
+        // its height wrong (without the suggestion row, or not at all). So the size is not trusted: while it is open
+        // the whole app slides up until the line being typed sits at the TOP of the screen, under a strip with the
+        // hint and a Testar button. The top of the screen is free whatever the keyboard's size.
         public static float KeyboardPreviewPx; // > 0: pretend a keyboard this tall is open (Editor previews)
-        float _kbShift;
+        float _kbShift, _kbHold;
         RectTransform _kbStrip;
 
-        float KeyboardPx()
+        bool KeyboardOpen()
         {
-            if (KeyboardPreviewPx > 0f) return _input != null ? KeyboardPreviewPx : 0f;
-            if (!TouchScreenKeyboard.isSupported || _input == null || !_input.isFocused || !TouchScreenKeyboard.visible) return 0f;
-            float h = TouchScreenKeyboard.area.height;
-            return h > 1f ? h : Screen.height * 0.5f; // some keyboards don't report their size: assume half the screen
+            if (_input == null) return false;
+            if (KeyboardPreviewPx > 0f) return true;
+            if (!TouchScreenKeyboard.isSupported || !_input.isFocused) return false;
+            // Some Android keyboards never set "visible": a focused field on a phone means the keyboard is up.
+            return TouchScreenKeyboard.visible || Application.isMobilePlatform;
         }
 
         void FollowKeyboard(float scale)
         {
             float s = Mathf.Max(0.1f, scale);
-            float kb = KeyboardPx() / s; // canvas units
-            float want = 0f;
-            if (kb > 0f && _input != null)
+            // Keep the layout still a moment after the keyboard closes, so a tap on the strip's Testar
+            // (which closes the keyboard on touch-down) still lands on the button at touch-up.
+            bool open = KeyboardOpen();
+            if (open) _kbHold = 0.4f; else _kbHold -= Time.unscaledDeltaTime;
+            bool show = open || (_kbHold > 0f && _kbShift > 0f);
+            float stripH = Mathf.Max(_body * 1.9f, _touch);
+            float want = _kbShift;
+            if (show && _input != null)
             {
-                // Where the line (or the top rows of a function body) is on screen, without the current shift.
-                var c = new Vector3[4];
-                ((RectTransform)_input.transform).GetWorldCorners(c);
-                float bottom = c[0].y / s, top = c[1].y / s;
-                if (Kind == PuzzleKind.WriteCode) bottom = Mathf.Max(bottom, top - _rowH * 4f);
-                float stripH = _body * 1.6f;
-                want = Mathf.Max(0f, kb + stripH + 12f - (bottom - _kbShift));
+                if (open)
+                {
+                    // Where the line (or the top of a function body) is on screen, without the current shift.
+                    var c = new Vector3[4];
+                    ((RectTransform)_input.transform).GetWorldCorners(c);
+                    float top = c[1].y / s - _kbShift;
+                    float screenTop = Screen.height / s;
+                    want = Mathf.Max(0f, screenTop - stripH - 8f - top);
+                }
             }
+            else want = 0f;
             _kbShift = Mathf.Abs(want - _kbShift) < 1f ? want : Mathf.Lerp(_kbShift, want, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
             _root.offsetMin = new Vector2(_root.offsetMin.x, _kbShift);
             _root.offsetMax = new Vector2(_root.offsetMax.x, _kbShift);
 
-            if (kb > 0f && _kbStrip == null)
+            if (show && _kbStrip == null)
             {
                 _kbStrip = UIKit.Panel(_root, "KeyboardStrip", PanelBg, 0).rectTransform;
-                _kbStrip.gameObject.GetComponent<Image>().raycastTarget = false;
                 var t = UIKit.Label(_kbStrip, Kind == PuzzleKind.WriteCode
-                        ? "<color=#56E2EA>Enter</color> pula linha  ·  feche o teclado para <color=#6EE7A3>Testar ▶</color>"
-                        : "<color=#56E2EA>Enter</color> (ou Concluir) roda os testes  ·  toque fora para fechar o teclado",
-                    _body * 0.8f, Comment, TextAlignmentOptions.Center);
-                UIKit.Stretch(t.rectTransform, 12, 12, 0, 0);
+                        ? "<color=#56E2EA>Enter</color> pula linha  ·  toque fora para fechar o teclado"
+                        : "Digite a linha  ·  toque fora para fechar o teclado",
+                    _body * 0.8f, Comment, TextAlignmentOptions.Left);
+                UIKit.Stretch(t.rectTransform, 16, _body * 7f + 24f, 0, 0);
+                t.enableAutoSizing = true;
+                t.fontSizeMin = 12;
+                t.fontSizeMax = _body * 0.8f;
+                var test = SmallButton(_kbStrip, "Testar ▶", Green, Bar, Deliver);
+                var trt = (RectTransform)test.transform;
+                trt.anchorMin = new Vector2(1f, 0f); trt.anchorMax = new Vector2(1f, 1f); trt.pivot = new Vector2(1f, 0.5f);
+                trt.offsetMin = new Vector2(-_body * 7f - 12f, 4f);
+                trt.offsetMax = new Vector2(-12f, -4f);
             }
             if (_kbStrip != null)
             {
-                _kbStrip.gameObject.SetActive(kb > 0f);
+                _kbStrip.gameObject.SetActive(show);
                 _kbStrip.SetAsLastSibling();
-                _kbStrip.anchorMin = new Vector2(0f, 0f); _kbStrip.anchorMax = new Vector2(1f, 0f); _kbStrip.pivot = new Vector2(0.5f, 0f);
-                _kbStrip.offsetMin = new Vector2(0f, kb - _kbShift);
-                _kbStrip.offsetMax = new Vector2(0f, kb - _kbShift + _body * 1.6f);
+                // Pinned to the top of the screen (the root itself is shifted up by _kbShift).
+                _kbStrip.anchorMin = new Vector2(0f, 1f); _kbStrip.anchorMax = new Vector2(1f, 1f); _kbStrip.pivot = new Vector2(0.5f, 1f);
+                _kbStrip.offsetMin = new Vector2(0f, -_kbShift - stripH);
+                _kbStrip.offsetMax = new Vector2(0f, -_kbShift);
             }
         }
 

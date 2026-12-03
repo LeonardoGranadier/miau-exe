@@ -22,6 +22,11 @@ namespace ElGato
         static void OnLoaded(Scene scene, LoadSceneMode mode)
         {
             Time.timeScale = 1f;
+            // The scenes' EventSystem starts a drag after 10 px. On a phone that is under 1 mm, so a normal tap on a
+            // button inside a scrolling list (answer choices, code lines) turns into a scroll and the tap is lost.
+            // Use ~10 dp instead (about 1.6 mm, like Android's own touch slop).
+            foreach (var es in Object.FindObjectsByType<UnityEngine.EventSystems.EventSystem>(FindObjectsSortMode.None))
+                es.pixelDragThreshold = Mathf.Max(10, Mathf.RoundToInt(UIKit.Dp(10f)));
             int chapter = GameSave.ChapterOf(scene.name);
             if (chapter > 0)
             {
