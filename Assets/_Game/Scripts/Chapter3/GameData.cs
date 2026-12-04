@@ -1198,6 +1198,247 @@ namespace ElGato
                 },
                 Explanation = "Três clássicos: começar a contar do 1, usar = no lugar de === (o if fica sempre verdadeiro) e misturar número com texto. Na revisão, leia cada linha perguntando \"e se...?\".",
             }),
+            // ---- Mais pedidos (dezembro) ----
+            new CodePuzzle
+            {
+                Id = "pousada", Client = "Pousada Sete Vidas", Language = "Python", Tier = 0, Reward = 100, Energy = 20,
+                Brief = "\"3 diárias de R$ 100 deram R$ 103 na conta. Assim eu vou à falência!\"",
+                Lines = new[]
+                {
+                    "def total_estadia(diarias, preco):",
+                    "    total = diarias + preco",
+                    "    return total",
+                    "",
+                    "print(total_estadia(3, 100))  # 103?!",
+                },
+                BugLine = 1,
+                Fixes = new[] { "    total = diarias * preco", "    total = diarias + preco * 2", "    total = preco" },
+                Accept = new[] { "total = preco * diarias" },
+                Harness = "{line}\n= total",
+                Cases = new[] { "total_estadia(3, 100) | diarias = 3; preco = 100 | 300", "total_estadia(1, 80) | diarias = 1; preco = 80 | 80", "total_estadia(5, 120) | diarias = 5; preco = 120 | 600" },
+                Twist = new Twist
+                {
+                    Message = "Deu certo! Agora uma promoção: quem fica 7 diárias ou mais ganha 10% de desconto no total. Dá pra fazer?",
+                    Brief = "\"7 diárias ou mais: 10% de desconto no total.\"",
+                    Fixes = new[] { "    total = diarias * preco * (0.9 if diarias >= 7 else 1)", "    total = diarias * preco * 0.9", "    total = diarias * preco * (0.9 if diarias > 7 else 1)" },
+                    Accept = new[] { "    total = diarias * preco * 0.9 if diarias >= 7 else diarias * preco", "    total = diarias * preco * 0.9 if 7 <= diarias else diarias * preco", "    total = diarias * preco if diarias < 7 else diarias * preco * 0.9", "    total = diarias * preco * (0.9 if 7 <= diarias else 1)" },
+                    Harness = "{line}\n= total",
+                    Cases = new[] { "total_estadia(7, 100) | diarias = 7; preco = 100 | 630", "total_estadia(3, 100) | diarias = 3; preco = 100 | 300", "total_estadia(10, 50) | diarias = 10; preco = 50 | 450" },
+                    Explanation = "O 'x if condição else y' do Python escolhe um dos dois valores numa linha só. 'A partir de 7' inclui o 7, então é >=. Multiplicar por 0.9 é o mesmo que tirar 10%.",
+                },
+                Explanation = "Total da estadia é diárias VEZES preço. Com +, o código somava os dois números: 3 + 100 = 103.",
+            },
+            new CodePuzzle
+            {
+                Id = "cineminha", Client = "Cineminha do Bairro", Language = "JavaScript", Tier = 0, Reward = 110, Energy = 20,
+                Brief = "\"Meia-entrada: até 12 anos ou a partir de 60. Uma criança de 12 e um senhor de 60 pagaram inteira!\"",
+                Lines = new[]
+                {
+                    "function precoIngresso(idade) {",
+                    "  if (idade < 12 || idade > 60) {",
+                    "    return 10; // meia",
+                    "  }",
+                    "  return 20;",
+                    "}",
+                },
+                BugLine = 1,
+                Fixes = new[] { "  if (idade <= 12 || idade >= 60) {", "  if (idade <= 12 && idade >= 60) {", "  if (idade >= 12 || idade <= 60) {" },
+                Accept = new[] { "if (idade <= 12 || 60 <= idade) {", "if (idade < 13 || idade > 59) {", "if (idade >= 60 || idade <= 12) {" },
+                Harness = "{line}\n= __cond",
+                Cases = new[] { "12 anos → meia | idade = 12 | true", "60 anos → meia | idade = 60 | true", "30 anos → inteira | idade = 30 | false", "5 anos → meia | idade = 5 | true" },
+                Explanation = "'Até 12' e 'a partir de 60' incluem o próprio número: os sinais certos são <= e >=. E é || (ou): basta uma das condições valer. Ninguém tem até 12 E mais de 60 ao mesmo tempo.",
+            },
+            new CodePuzzle
+            {
+                Id = "ordem_flores", Kind = PuzzleKind.OrderLines, Client = "Floricultura Pétala", Language = "JavaScript", Tier = 0, Reward = 90, Energy = 20,
+                Brief = "\"O código que lista as flores da vitrine ficou todo embaralhado. Põe na ordem?\"",
+                Lines = new[]
+                {
+                    "const flores = [\"rosa\", \"tulipa\"];",
+                    "flores.push(\"girassol\");",
+                    "for (const flor of flores) {",
+                    "  console.log(flor);",
+                    "}",
+                },
+                BugLine = 0,
+                Fixes = new[] { "-", "--", "---" },
+                Explanation = "A lista nasce primeiro (const). Depois o push põe o girassol no fim. Só então o for passa por cada flor, e o } fecha o laço por último.",
+            },
+            new CodePuzzle
+            {
+                Id = "completa_estoque", Kind = PuzzleKind.CompleteLine, Client = "Papelaria Lápis de Cor", Language = "C#", Tier = 1, Reward = 200, Energy = 25,
+                Brief = "\"Quero saber quantos produtos estão acabando: 5 unidades ou menos. Falta a linha de dentro do laço.\"",
+                Lines = new[]
+                {
+                    "int ContarAcabando(int[] estoque)",
+                    "{",
+                    "    int acabando = 0;",
+                    "    foreach (int qtd in estoque)",
+                    "    {",
+                    "        ____",
+                    "    }",
+                    "    return acabando;",
+                    "}",
+                },
+                BugLine = 5,
+                Fixes = new[] { "        if (qtd <= 5) acabando++;", "        if (qtd < 5) acabando++;", "        acabando += qtd;" },
+                Accept = new[] { "if (qtd <= 5) { acabando++; }", "if (qtd <= 5) acabando += 1;", "if (5 >= qtd) acabando++;", "if (qtd < 6) acabando++;", "if (qtd <= 5) { acabando += 1; }" },
+                Harness = "acabando = 0\nqtd = estoque[0]\n{line}\nqtd = estoque[1]\n{line}\nqtd = estoque[2]\n{line}\n= acabando",
+                Cases = new[] { "ContarAcabando({3, 10, 5}) | estoque = [3, 10, 5] | 2", "ContarAcabando({20, 8, 6}) | estoque = [20, 8, 6] | 0", "ContarAcabando({0, 1, 50}) | estoque = [0, 1, 50] | 2" },
+                Explanation = "É o padrão do contador: soma 1 só quando o item passa no teste. '5 ou menos' inclui o 5, então é <=. Somar qtd juntaria as unidades, não os produtos.",
+            },
+            new CodePuzzle
+            {
+                Id = "testes_voto", Kind = PuzzleKind.PassTests, Client = "Grêmio Estudantil Miau", Language = "Java", Tier = 1, Reward = 210, Energy = 25,
+                Brief = "\"Na eleição do grêmio vota quem tem 16 anos ou mais. Os testes estão falhando!\"",
+                Lines = new[]
+                {
+                    "public static boolean podeVotar(int idade) {",
+                    "    return idade > 16;",
+                    "}",
+                },
+                BugLine = 1,
+                Fixes = new[] { "    return idade >= 16;", "    return idade == 16;", "    return idade > 15 && idade < 18;" },
+                Tests = new[] { "podeVotar(16) → true", "podeVotar(15) → false", "podeVotar(40) → true" },
+                Accept = new[] { "return idade > 15;", "return 16 <= idade;", "return !(idade < 16);" },
+                Harness = "{line}\n= __ret",
+                Cases = new[] { "podeVotar(16) | idade = 16 | true", "podeVotar(15) | idade = 15 | false", "podeVotar(40) | idade = 40 | true" },
+                Explanation = "'16 ou mais' inclui o próprio 16: é >=. Os testes mostram os limites (15 e 16) porque é na borda que esse tipo de bug se esconde.",
+            },
+            new CodePuzzle
+            {
+                Id = "ranking_sql", Client = "Sorveteria Gelato Miau (de novo)", Language = "SQL", Tier = 1, Reward = 220, Energy = 25,
+                Brief = "\"Quero o ranking dos sabores com o MAIS vendido em cima. Está saindo ao contrário!\"",
+                Lines = new[]
+                {
+                    "SELECT nome, vendas",
+                    "FROM sabores",
+                    "ORDER BY vendas;",
+                },
+                BugLine = 2,
+                Fixes = new[] { "ORDER BY vendas DESC;", "ORDER BY nome;", "ORDER BY vendas ASC;" },
+                Accept = new[] { "ORDER BY vendas DESC" },
+                Wrong = new[] { "ORDER BY nome ordena em ordem alfabética: Chocolate, Limão, Morango. O mais vendido sai em cima só por sorte.", "ASC é o padrão (do menor para o maior): é exatamente o ranking ao contrário que o cliente reclamou." },
+                Explanation = "ORDER BY ordena do menor para o maior se você não disser nada (é o ASC). DESC inverte: o maior vem primeiro.",
+            },
+            new CodePuzzle
+            {
+                Id = "pagina_js", Client = "Livraria Orelha de Gato", Language = "JavaScript", Tier = 2, Reward = 370, Energy = 30,
+                Brief = "\"A página 1 do site mostra os livros da página 2! E os 10 primeiros livros sumiram.\"",
+                Lines = new[]
+                {
+                    "// as páginas começam em 1, com 10 livros cada",
+                    "function pagina(livros, numero, tamanho) {",
+                    "  const inicio = numero * tamanho;",
+                    "  return livros.slice(inicio, inicio + tamanho);",
+                    "}",
+                },
+                BugLine = 2,
+                Fixes = new[] { "  const inicio = (numero - 1) * tamanho;", "  const inicio = numero * tamanho - 1;", "  const inicio = numero - 1 * tamanho;" },
+                Accept = new[] { "const inicio = numero * tamanho - tamanho;", "const inicio = tamanho * (numero - 1);" },
+                Harness = "{line}\n= inicio",
+                Cases = new[] { "página 1 começa no livro 0 | numero = 1; tamanho = 10 | 0", "página 3 começa no livro 20 | numero = 3; tamanho = 10 | 20", "página 2 de 5 em 5 | numero = 2; tamanho = 5 | 5" },
+                Explanation = "A lista começa no índice 0, mas as páginas começam em 1. Por isso desconta 1 da página antes de multiplicar: página 1 → início 0. E os parênteses importam: sem eles, a multiplicação acontece antes da subtração.",
+            },
+            new CodePuzzle
+            {
+                Id = "escreve_multa", Kind = PuzzleKind.WriteCode, Client = "Biblioteca Municipal", Language = "Java", Tier = 2, Reward = 390, Energy = 30,
+                Brief = "\"Multa por atraso: R$ 2 por dia, mas nunca mais que R$ 20. Escreve essa função pra mim?\"",
+                Lines = new[]
+                {
+                    "public static int multa(int diasAtraso) {",
+                    "    // escreva aqui: 2 reais por dia de atraso, no máximo 20",
+                    "    return 0;",
+                    "}",
+                },
+                BugLine = 1, BodyLines = 2,
+                Fixes = new[]
+                {
+                    "    int valor = diasAtraso * 2;\n    if (valor > 20) {\n        valor = 20;\n    }\n    return valor;",
+                    "    int valor = diasAtraso * 2;\n    return valor;",
+                    "    int valor = diasAtraso * 2;\n    if (valor < 20) {\n        valor = 20;\n    }\n    return valor;",
+                },
+                Accept = new[] { "    return Math.min(diasAtraso * 2, 20);" },
+                Tests = new[] { "multa(0) → 0", "multa(3) → 6", "multa(10) → 20", "multa(15) → 20" },
+                Harness = "{body}\n= __ret",
+                Cases = new[] { "multa(0) | diasAtraso = 0 | 0", "multa(3) | diasAtraso = 3 | 6", "multa(10) | diasAtraso = 10 | 20", "multa(15) | diasAtraso = 15 | 20" },
+                Explanation = "Primeiro calcula a multa normal; depois um if põe o teto: se passou de 20, vira 20. Math.min(conta, 20) faz o mesmo numa linha, porque fica com o MENOR dos dois.",
+            },
+            Review(new CodePuzzle
+            {
+                Id = "revisa_reserva", Client = "Restaurante Bigode de Ouro", Language = "JavaScript", Tier = 2, Reward = 410, Energy = 30,
+                Brief = "\"O estagiário fez a reserva de mesas. Já reservaram a MESMA mesa duas vezes. Revisa? Tem 2 problemas.\"",
+                Lines = new[]
+                {
+                    "function reservar(mesas, pessoas) {",
+                    "  for (let i = 0; i < mesas.length; i++) {",
+                    "    if (mesas[i].lugares >= pessoas) {",
+                    "      mesas[i].livre = false;",
+                    "      return mesas[i].numero;",
+                    "    }",
+                    "  }",
+                    "  return mesas[0].numero;",
+                    "}",
+                },
+                Issues = new[]
+                {
+                    new ReviewIssue { Line = 2, Tag = "não vê se está livre", Comments = new[]
+                    {
+                        "Só olha os lugares, não se a mesa está livre: reserva de novo uma mesa ocupada. Confira mesas[i].livre também.",
+                        "Use > em vez de >=, senão a mesa fica apertada.",
+                        "Troque let por const no for.",
+                    }, Wrong = new[] { "Mesa de 4 lugares serve para 4 pessoas: o >= está certo. O que falta é ver se ela está livre.", "const não deixa o i mudar, e o for quebraria. O problema é reservar mesa ocupada." } },
+                    new ReviewIssue { Line = 7, Tag = "sem mesa, dá a primeira", Comments = new[]
+                    {
+                        "Se nenhuma mesa serve, devolve a mesa 1 mesmo assim (que pode estar ocupada ou ser pequena). Devolva null e avise o cliente.",
+                        "Deveria ser mesas[1], porque a 0 é a do balcão.",
+                        "Faltou um console.log antes do return.",
+                    }, Wrong = new[] { "Trocar de mesa fixa não resolve: qualquer mesa devolvida ali pode estar ocupada ou ser pequena demais.", "Um log não muda o que a função devolve: o cliente continua recebendo uma mesa que não serve." } },
+                },
+                Explanation = "Revisar é perguntar \"e se...?\": e se a mesa já está ocupada? E se nenhuma mesa serve? Quando não há resposta boa, devolver null (\"não tem\") é mais honesto do que inventar uma mesa.",
+            }),
+            new CodePuzzle
+            {
+                Id = "refatora_desconto", Kind = PuzzleKind.Refactor, Client = "Loja de Games Respawn", Language = "Python", Tier = 2, Reward = 380, Energy = 30,
+                Brief = "\"Desconto para estudante ou para quem tem 65 anos ou mais. Funciona, mas está comprido. Enxuga?\"",
+                Lines = new[]
+                {
+                    "def tem_desconto(idade, estudante):",
+                    "    if estudante == True:",
+                    "        return True",
+                    "    if idade >= 65:",
+                    "        return True",
+                    "    return False",
+                },
+                BugLine = 0,
+                Fixes = new[]
+                {
+                    "def tem_desconto(idade, estudante):\n    return estudante or idade >= 65",
+                    "def tem_desconto(idade, estudante):\n    return estudante and idade >= 65",
+                    "def tem_desconto(idade, estudante):\n    return estudante or idade > 65",
+                },
+                Wrong = new[] { "Com and, só ganharia desconto quem é estudante E tem 65 anos ou mais. Os dois ifs separados eram um OU.", "> 65 deixa de fora quem tem exatamente 65, que antes ganhava desconto." },
+                Explanation = "Dois ifs que devolvem True, um depois do outro, são um 'ou': basta um valer. 'estudante or idade >= 65' já é verdadeiro ou falso, então pode ser devolvido direto.",
+            },
+            new CodePuzzle
+            {
+                Id = "carrinho_padrao", Client = "Peixaria Online Maré Cheia", Language = "Python", Tier = 3, Reward = 540, Energy = 35,
+                Brief = "\"O carrinho de um cliente aparece com os peixes de OUTRO cliente! Ninguém entende.\"",
+                Lines = new[]
+                {
+                    "def adicionar_item(item, carrinho=[]):",
+                    "    carrinho.append(item)",
+                    "    return carrinho",
+                    "",
+                    "ana = adicionar_item(\"tilápia\")",
+                    "bia = adicionar_item(\"salmão\")  # ['tilápia', 'salmão'] ?!",
+                },
+                BugLine = 1,
+                Fixes = new[] { "    carrinho = carrinho + [item]", "    carrinho.insert(0, item)", "    carrinho.append(item); carrinho.sort()" },
+                Accept = new[] { "carrinho = [*carrinho, item]", "carrinho = list(carrinho) + [item]", "carrinho = carrinho[:] + [item]" },
+                Wrong = new[] { "insert também mexe na MESMA lista padrão: a Bia continua recebendo a tilápia da Ana (só que no fim).", "Ordenar não separa os carrinhos: o append continua mexendo na lista que todo mundo compartilha." },
+                Explanation = "O [] padrão é criado UMA vez, quando a função é definida, e toda chamada sem carrinho usa a mesma lista. append altera essa lista; carrinho + [item] cria uma lista nova a cada vez. (O jeito clássico é carrinho=None e criar a lista dentro da função.)",
+            },
         };
 
         // Review puzzles keep BugLine/Fixes pointing at the first problem, so code that reads them still works.
