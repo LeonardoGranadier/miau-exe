@@ -1,6 +1,6 @@
 # MIAU.EXE — A Vida de um Dev: progresso do plano de evolução
 
-Plano completo: [EL_GATO_PROMPT_CLAUDE.md](EL_GATO_PROMPT_CLAUDE.md), complementado por [PROMPT_CLAUDE_ATUALIZADO.md](PROMPT_CLAUDE_ATUALIZADO.md) e [MIAU_EXE_NPCS_E_MISSOES.md](MIAU_EXE_NPCS_E_MISSOES.md), e pela reformulação de interface [PROMPT_CLAUDE_UI.md](PROMPT_CLAUDE_UI.md). Cada entrega termina com relatório e commit.
+Plano completo: [EL_GATO_PROMPT_CLAUDE.md](https://github.com/LeonardoGranadier/miau-exe-skills/blob/main/skills/miau-evoluir-jogo/references/EL_GATO_PROMPT_CLAUDE.md), complementado por [PROMPT_CLAUDE_ATUALIZADO.md](https://github.com/LeonardoGranadier/miau-exe-skills/blob/main/skills/miau-evoluir-jogo/references/PROMPT_CLAUDE_ATUALIZADO.md) e [MIAU_EXE_NPCS_E_MISSOES.md](MIAU_EXE_NPCS_E_MISSOES.md), e pela reformulação de interface [PROMPT_CLAUDE_UI.md](https://github.com/LeonardoGranadier/miau-exe-skills/blob/main/skills/miau-interface/references/PROMPT_CLAUDE_UI.md). Cada entrega termina com relatório e commit.
 
 ## Checklist das entregas
 
@@ -529,7 +529,7 @@ Testes: guarda-roupa capturado no menu (3 lugares, poses Feliz, Vitória e Digit
 
 ## Modos extras: Torre infinita e Arena do chefão (+ artes do GPT)
 
-As 21 imagens de `PROMPT_GPT_EXTRAS.md` chegaram completas e estão em `Resources/Icons`, `Resources/Modes` e `Resources/Outfit`.
+As 21 imagens de [PROMPT_GPT_EXTRAS.md](https://github.com/LeonardoGranadier/miau-exe-skills/blob/main/skills/miau-artes-gpt/references/PROMPT_GPT_EXTRAS.md) chegaram completas e estão em `Resources/Icons`, `Resources/Modes` e `Resources/Outfit`.
 
 | Parte | Como ficou |
 |---|---|
@@ -572,13 +572,13 @@ Builds: o APK foi gerado de novo depois da queda do PC (263 MB, 11:25), com a Ca
 
 Testes: painel do desafio no menu, recordes, peixinhos e bug no quarto (Carreira), pegar o peixe (aviso 1/18), contrato secreto aberto, peixe da corrida; 0 erros; 32 testes automáticos (novo: coleção bem posicionada e lembrada; mesmo desafio no mesmo dia, sequência de dias seguidos que zera ao pular). Dados de teste apagados e save conferido igual.
 
-Esperando o GPT (`PROMPT_GPT_TORRE.md`): caixas, terminal, robôs e andares próprios da torre, tela do elevador e telas de fim.
+Esperando o GPT ([PROMPT_GPT_TORRE.md](https://github.com/LeonardoGranadier/miau-exe-skills/blob/main/skills/miau-artes-gpt/references/PROMPT_GPT_TORRE.md)): caixas, terminal, robôs e andares próprios da torre, tela do elevador e telas de fim.
 
 ---
 
 ## Artes próprias da Torre e da Arena
 
-As 14 imagens de `PROMPT_GPT_TORRE.md` chegaram completas e estão em `Resources/Modes`.
+As 14 imagens de [PROMPT_GPT_TORRE.md](https://github.com/LeonardoGranadier/miau-exe-skills/blob/main/skills/miau-artes-gpt/references/PROMPT_GPT_TORRE.md) chegaram completas e estão em `Resources/Modes`.
 
 | Parte | Antes | Agora |
 |---|---|---|
